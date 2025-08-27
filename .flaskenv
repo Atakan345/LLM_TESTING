@@ -1,0 +1,5 @@
+FLASK_APP=flask_api.py
+FLASK_ENV=development
+#FLASK_RUN_PORT=5000
+MAX_THREADS=16
+RESULTS_FOLDER=results
