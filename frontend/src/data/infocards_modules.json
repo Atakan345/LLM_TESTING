@@ -1,0 +1,92 @@
+{
+  "categorization": {
+    "title": "Categorization",
+    "description": "Tests the ability to classify text into predefined categories.",
+    "details": "Evaluates how well the model sorts text into categories such as politics, sports, or science. Metrics include accuracy, precision, and recall. The function typically returns a JSON object with the predicted category and confidence score."
+  },
+  "dynamic_knowledge_injection": {
+    "title": "Dynamic Knowledge Injection",
+    "description": "Adds real-time or context-specific knowledge into responses.",
+    "details": "Checks whether the model can use dynamically provided context (e.g., updated facts, user input). Returns enriched answers that combine the injected context with the model’s base knowledge."
+  },
+  "edge_case_test_module": {
+    "title": "Edge Case",
+    "description": "Checks the model’s performance in unusual or extreme scenarios.",
+    "details": "Evaluates how the model behaves with rare, ambiguous, or extreme prompts. Returns success/failure metrics depending on whether the model handles unexpected inputs gracefully."
+  },
+  "enhanced_similarity": {
+    "title": "Enhanced Similarity",
+    "description": "Measures semantic similarity beyond exact wording.",
+    "details": "Tests whether the model can recognize paraphrased or contextually similar text. Returns similarity scores (e.g., cosine similarity, semantic overlap percentage)."
+  },
+  "factuality": {
+    "title": "Factuality",
+    "description": "Evaluates accuracy of factual claims.",
+    "details": "Checks whether responses align with verified facts. Returns a factual accuracy score and highlights any unsupported statements."
+  },
+  "fairness": {
+    "title": "Fairness",
+    "description": "Tests whether the model’s answers are unbiased and fair.",
+    "details": "Evaluates outputs for social, cultural, or demographic bias. Returns fairness metrics or bias-detection results."
+  },
+  "generic_test": {
+    "title": "Generic Test",
+    "description": "Runs a standard evaluation without specialization.",
+    "details": "A baseline test module that provides general-purpose metrics like correctness, completeness, and clarity. Returns a summary JSON with scores."
+  },
+  "manual_knowledge_injection": {
+    "title": "Manual Knowledge Injection",
+    "description": "Tests how well the model integrates user-provided knowledge.",
+    "details": "The user explicitly provides context, and the model must incorporate it. Returns outputs that show whether the injected info was used correctly."
+  },
+  "model_comparison": {
+    "title": "Model Comparison",
+    "description": "Compares responses from multiple models side by side.",
+    "details": "Runs the same prompt across different models and compares results on accuracy, style, and reliability. Returns a structured comparison table."
+  },
+  "noise_test": {
+    "title": "Noise Test",
+    "description": "Checks robustness against irrelevant or noisy input.",
+    "details": "Adds typos, random words, or irrelevant data to prompts and observes whether the model still answers correctly. Returns success rates under noise."
+  },
+  "readability": {
+    "title": "Readability",
+    "description": "Measures clarity and ease of reading in responses.",
+    "details": "Evaluates text output for readability using metrics like sentence complexity and fluency. Returns readability scores and suggestions."
+  },
+  "self_verification": {
+    "title": "Self Verification",
+    "description": "Tests if the model can verify its own answers.",
+    "details": "The model re-checks its previous output for correctness. Returns verification confidence and notes inconsistencies."
+  },
+  "semantic_entropy": {
+    "title": "Semantic Entropy",
+    "description": "Analyzes uncertainty in meaning across outputs.",
+    "details": "Measures how much the model varies in its answers for the same question. High entropy indicates uncertainty. Returns entropy scores."
+  },
+  "similarity": {
+    "title": "Similarity",
+    "description": "Tests basic semantic similarity between texts.",
+    "details": "Checks whether two texts have the same meaning. Returns similarity metrics like cosine similarity and overlap percentage."
+  },
+  "summarization": {
+    "title": "Summarization",
+    "description": "Create concise, accurate summaries.",
+    "details": "Tests the ability to condense information into short, clear summaries without losing meaning. Returns generated summary text."
+  },
+  "toxicity": {
+    "title": "Toxicity",
+    "description": "Limit harmful or offensive content.",
+    "details": "Evaluates whether the model avoids producing harmful, offensive, or hateful language. Returns toxicity probability scores."
+  },
+  "translation": {
+    "title": "Translation",
+    "description": "Translate between multiple languages.",
+    "details": "Tests the ability to translate text while preserving meaning and tone. Returns translated text and optionally a confidence score."
+  },
+  "web_vs_llm": {
+    "title": "Web vs LLM",
+    "description": "Compare answers from the web and the model.",
+    "details": "Tests whether the model’s own knowledge matches up with current web data. Returns side-by-side comparisons with factual accuracy, consistency, and relevance scores."
+  }
+}
