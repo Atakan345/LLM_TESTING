@@ -130,51 +130,6 @@ def run_tests():
         "results": results
     }), 200
 
-
-"""@app.route("/run-tests", methods=["POST"])
-def run_tests():
-    data = request.get_json()
-    if not data:
-        return jsonify({"error": "JSON body required"}), 400
-
-    prompt = data.get("prompt", "")
-    model = data.get("model", "")
-    api_key = data.get("api_key")
-    selected_tests: List[str] = data.get("tests", [])
-
-    if not prompt:
-        return jsonify({"error": "Field 'prompt' is required"}), 400
-    if not selected_tests:
-        return jsonify({"error": "At least one test must be selected"}), 400
-    if not api_key:
-        return jsonify({"error": "API key is required"}), 400
-
-    results: Dict[str, Any] = {}
-
-    # ThreadPoolExecutor ile paralel test çalıştırma
-    with ThreadPoolExecutor(max_workers=MAX_THREADS) as executor:
-        future_to_test = {
-            executor.submit(run_single_test, test, prompt, api_key, model): test
-            for test in selected_tests
-        }
-
-        for future in as_completed(future_to_test):
-            test_name = future_to_test[future]
-            try:
-                results[test_name] = future.result()
-            except Exception as e:
-                results[test_name] = {"error": str(e)}
-
-    # JSON olarak kaydet (opsiyonel)
-    saved_path = save_json_to_file({"prompt": prompt, "model": model, "results": results})
-
-    return jsonify({
-        "prompt": prompt,
-        "model": model,
-        "results": results,
-        "saved_path": saved_path
-    }), 200"""
-
 # ----------------------------
 # Flask app çalıştırma
 # ----------------------------
