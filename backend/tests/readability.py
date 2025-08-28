@@ -144,7 +144,7 @@ if __name__ == "__main__":
 Students can benefit from this technology even while studying.
 Companies also prefer AI to increase their productivity.
 However, in some cases ethical issues may arise.
-Therefore, it is very very important to develop artificial intelligence carefully.
+Therefore, it is very very  very important to develop artificial intelligence carefully.
 """
     print("=== English Text ===")
     print(readability_analyze(en_text, lang="en"))
