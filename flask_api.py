@@ -1,26 +1,25 @@
-# flask_api.py
+# flask_api.py (EN-only, no duplication & no only_answers)
 import os
 import json
 from datetime import datetime
-from typing import Optional, List, Dict, Any, Literal
+from typing import Optional, List, Dict, Any
 from flask import Flask, request, jsonify
 from werkzeug.exceptions import BadRequest
-
 from dotenv import load_dotenv
-load_dotenv()  # .env dosyasını yükle
 
+load_dotenv()  # .env'den OPENROUTER_API_KEY okuyacağız
 
-from readability import readability_analyze, ReadabilityReport  # senin dosyan
+# --- Internal ---
+from backend.tests.readability import readability_analyze, ReadabilityReport
 from llm_openrouter import generate_multi, ALLOWED_MODELS
-
-Mode = Literal["tr", "en", "both"]
 
 app = Flask(__name__)
 
 # ----------------------------
-# JSON dosyaya kaydetme yardımcıları
+# Helpers: save JSON
 # ----------------------------
 def save_json_to_file(data: Dict[str, Any], folder: str = "results") -> str:
+    """Store run results as a timestamped JSON file under results/."""
     os.makedirs(folder, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     path = os.path.join(folder, f"readability_{ts}.json")
@@ -29,21 +28,31 @@ def save_json_to_file(data: Dict[str, Any], folder: str = "results") -> str:
     return path
 
 # ----------------------------
-# Rapor dönüştürücüler
+# Report transformers
 # ----------------------------
-def report_summary(r: ReadabilityReport) -> Dict[str, Any]:
+def report_summary(r: ReadabilityReport, test_name: str, details: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Summary çıktısını istenilen formatta döndürür:
+    {
+      "test": test_name,
+      "score": r.score,
+      "process": r.process,
+      "message": r.message,
+      "details": { ... geniş detay ... }
+    }
+    """
     return {
-        "ok": r.ok,
-        "message": r.message,
-        "algorithm": r.score_name,   # "Ateşman" | "Flesch"
-        "lang": r.lang,              # "tr" | "en"
+        "test": test_name,
         "score": r.score,
-        "level": r.level
+        "process": r.process,
+        "message": r.message,
+        "details": details
     }
 
 def report_details(r: ReadabilityReport) -> Dict[str, Any]:
+    """Detaylı metrikler (örnek yapıyla birebir)."""
     return {
-        "ok": r.ok,
+        "ok": r.process,
         "message": r.message,
         "lang": r.lang,
         "score_name": r.score_name,
@@ -58,21 +67,20 @@ def report_details(r: ReadabilityReport) -> Dict[str, Any]:
     }
 
 # ----------------------------
-# Endpoint: /generate-and-analyze
+# Endpoint: /generate-and-analyze (EN only)
 # ----------------------------
 @app.route("/generate-and-analyze", methods=["POST"])
 def generate_and_analyze():
     """
-    İstek gövdesi (JSON):
+    Request JSON:
     {
-      "prompt": "....",
-      "models": ["meta-llama/llama-3.3-8b-instruct:free", "qwen/qwen3-14b:free"],  # 1 veya birden çok
-      "mode": "tr" | "en" | "both",    # okunabilirlik analizi
+      "prompt": "...",
+      "models": ["meta-llama/llama-3.3-8b-instruct:free"],
       "temperature": 0.2,
       "max_tokens": 512,
       "min_words": 20,
       "min_sentences": 1,
-      "save_to_file": true             # opsiyonel; true ise results/ klasörüne kaydeder
+      "save_to_file": true
     }
     """
     try:
@@ -85,19 +93,19 @@ def generate_and_analyze():
 
     prompt: str = payload.get("prompt", "")
     models: List[str] = payload.get("models", [])
-    mode: str = payload.get("mode", "tr")
     temperature: float = float(payload.get("temperature", 0.2))
     max_tokens: int = int(payload.get("max_tokens", 512))
     min_words: int = int(payload.get("min_words", 20))
     min_sentences: int = int(payload.get("min_sentences", 1))
     save_to_file: bool = bool(payload.get("save_to_file", True))
 
+    # required fields
     if not prompt:
         return jsonify({"error": "Field 'prompt' is required."}), 400
     if not models or not isinstance(models, list):
         return jsonify({"error": "Field 'models' must be a non-empty list."}), 400
 
-    # Model doğrulama
+    # model allowlist
     invalid = [m for m in models if m not in ALLOWED_MODELS]
     if invalid:
         return jsonify({
@@ -106,45 +114,49 @@ def generate_and_analyze():
             "allowed_models": ALLOWED_MODELS
         }), 400
 
-    # 1) Her model için OpenRouter'dan cevap üret
+    # 1) Generate text(s)
     try:
-        generations = generate_multi(models, prompt, temperature=temperature, max_tokens=max_tokens)
-        # generations: [{ "model": "<slug>", "answer": "<text>" }, ...]
+        generations = generate_multi(
+            models, prompt, temperature=temperature, max_tokens=max_tokens
+        )
+        # -> [{"model": "<slug>", "answer": "<text>"} ...]
     except Exception as e:
         return jsonify({"error": f"OpenRouter generate error: {str(e)}"}), 400
 
-    # 2) Cevapları okunabilirlik analizine sok
+    # 2) English readability analysis only
     results: List[Dict[str, Any]] = []
     for item in generations:
         model = item["model"]
         answer = item["answer"]
 
-        analyses_for_model: List[Dict[str, Any]] = []
+        r_en = readability_analyze(
+            answer, lang="en", min_words=min_words, min_sentences=min_sentences
+        )
 
-        if mode in ("tr", "both"):
-            r_tr = readability_analyze(answer, lang="tr", min_words=min_words, min_sentences=min_sentences)
-            analyses_for_model.append({
-                "summary": report_summary(r_tr),
-                "details": report_details(r_tr)
-            })
-
-        if mode in ("en", "both"):
-            r_en = readability_analyze(answer, lang="en", min_words=min_words, min_sentences=min_sentences)
-            analyses_for_model.append({
-                "summary": report_summary(r_en),
-                "details": report_details(r_en)
-            })
-
-        results.append({
+        # details: analiz metrikleri + model ve answer eklendi
+        details_obj = report_details(r_en)
+        details_obj = {
+            **details_obj,
             "model": model,
-            "answer": answer,
-            "analyses": analyses_for_model
+            "answer": answer
+        }
+
+        summary_obj = report_summary(
+            r=r_en,
+            test_name="Readability (Flesch)",
+            details=details_obj
+        )
+
+        # Son yapıda duplication yok: yalnızca summary tutuluyor
+        results.append({
+            "analyses": [
+                {"summary": summary_obj}
+            ]
         })
 
-    # 3) Nihai JSON payload
+    # 3) Response payload (only_answers kaldırıldı)
     response_payload = {
         "prompt": prompt,
-        "mode": mode,
         "temperature": temperature,
         "max_tokens": max_tokens,
         "min_words": min_words,
@@ -152,21 +164,16 @@ def generate_and_analyze():
         "results": results
     }
 
-    # 4) Dosyaya kaydet (opsiyonel)
+    # 4) Save (optional)
     saved_path: Optional[str] = None
     if save_to_file:
         saved_path = save_json_to_file(response_payload)
 
-    # 5) API yanıtı
-    return jsonify({
-        **response_payload,
-        "saved_path": saved_path
-    }), 200
+    # 5) Return
+    return jsonify({**response_payload, "saved_path": saved_path}), 200
 
 
 if __name__ == "__main__":
-    # Geliştirme için:
     # export FLASK_ENV=development
     # export OPENROUTER_API_KEY=...
     app.run(host="0.0.0.0", port=8000, debug=True)
-
