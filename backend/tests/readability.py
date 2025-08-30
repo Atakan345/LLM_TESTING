@@ -1,3 +1,17 @@
+"""
+Okunabilirlik analizi yardımcıları (yalnızca EN, Flesch Reading Ease).
+
+Bu modül; LLM'den dönen yanıt metnini alıp `textstat` kütüphanesi ile Flesch
+Reading Ease hesaplayan tek bir halka açık fonksiyon (`readability_analyze`)
+sağlar. Dönüş tipi; başarı bilgisini ve detaylı metrikleri içeren
+`ReadabilityReport` dataclass'ıdır.
+
+Temel özellikler
+- Dil: Sadece İngilizce (Flesch skoru).
+- Kısa metin koruması: Minimum kelime/cümle eşikleri ayarlanabilir; eşik
+  altındaysa `process=False` döner ve sayısal alanlar None olur.
+"""
+
 import re
 from dataclasses import dataclass
 from typing import Optional, Literal, Dict, Any
@@ -10,6 +24,11 @@ Lang = Literal["en"]  # Yalnızca İngilizce
 # Yardımcı: basit normalizasyon
 # ----------------------------
 def _normalize(text: str) -> str:
+    """Girdideki boşlukları normalize et.
+
+    - Birden fazla boşluğu tek boşluğa düşürür
+    - Baştaki/sondaki boşlukları kırpar
+    """
     text = re.sub(r"\s+", " ", text.strip())
     return text
 
@@ -20,16 +39,22 @@ _SENT_SPLIT = re.compile(r"[.!?;:…]+(?:\s+|$)")
 _WORD_RE = re.compile(r"[A-Za-zÇĞİIÖŞÜçğıiöşü0-9']+")
 
 def _split_sentences(text: str) -> list[str]:
+    """Noktalama işaretlerine göre basit cümle bölme.
+
+    Girdi boş değilse boş olmayan bir liste döner; aksi halde boş liste döner.
+    """
     parts = [p.strip() for p in _SENT_SPLIT.split(text) if p.strip()]
     return parts if parts else ([text] if text else [])
 
 def _tokenize_words(text: str) -> list[str]:
+    """Sayım için kelimeleri (harf, rakam, kesme işareti) ayrıştır."""
     return _WORD_RE.findall(text)
 
 # ----------------------------
 # Puan yorumlayıcı (EN)
 # ----------------------------
 def _interpret_en(flesch_score: float) -> str:
+    """Flesch skorunu okunabilir zorluk etiketine dönüştür."""
     if flesch_score >= 90:
         return "Very Easy ✅ (5th grade)"
     elif flesch_score >= 70:
@@ -46,6 +71,22 @@ def _interpret_en(flesch_score: float) -> str:
 # ----------------------------
 @dataclass
 class ReadabilityReport:
+    """Yapılandırılmış okunabilirlik sonucu.
+
+    Alanlar
+    - process: Analiz başarılı ve eşikler sağlandıysa True; aksi halde False.
+    - message: Durum veya hata metni (örn. kısa metin nedeni).
+    - lang: Dil etiketi ("en").
+    - score_name: Metrik adı ("Flesch").
+    - score: Flesch skoru (float) ya da uygulanamıyorsa None.
+    - level: İnsan tarafından okunabilir zorluk etiketi ya da None.
+    - sentences: Tespit edilen cümle sayısı.
+    - words: Tespit edilen kelime sayısı.
+    - syllables: Toplam hece sayısı (int) ya da hesaplanmadıysa None.
+    - avg_words_per_sentence: Cümle başına ortalama kelime sayısı (float) ya da None.
+    - avg_syllables_per_word: Kelime başına ortalama hece (float) ya da None.
+    - raw: Düşük seviye meta bilgi (örn. kullanılan kütüphane).
+    """
     process: bool
     message: str
     lang: Lang
@@ -68,10 +109,18 @@ def readability_analyze(
     min_words: int = 20,
     min_sentences: int = 1,
 ) -> ReadabilityReport:
-    """
-    LLM'den dönen **İngilizce** response metnini analiz eder
-    ve Flesch Reading Ease skorunu hesaplar.
-    Not: Bu modül yalnızca EN (Flesch) destekler.
+    """Verilen metin için İngilizce Flesch Reading Ease hesapla.
+
+    Parametreler
+    - text: Değerlendirilecek yanıt metni.
+    - lang: Dil etiketi (şu an yalnızca "en" desteklenir).
+    - min_words: Minimum kelime eşiği; sağlanmazsa kısa-metin raporu döner.
+    - min_sentences: Minimum cümle eşiği; sağlanmazsa kısa-metin raporu döner.
+
+    Dönüş
+    - Başarı bayrağı, skor, seviye, sayaçlar ve ortalamaları içeren
+      ReadabilityReport. Eşikler karşılanmazsa veya hata olursa sayısal alanlar
+      None olur ve `process=False` uygun bir açıklama içerir.
     """
     try:
         if not isinstance(text, str):

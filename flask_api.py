@@ -1,3 +1,17 @@
+"""
+LLM yanıtı üretip okunabilirlik (EN/Flesch) hesaplayan Flask API.
+
+Uç noktalar
+- POST /generate-and-analyze: Kullanıcı prompt'u ve model listesi alır,
+  OpenRouter ile yanıt üretir ve her biri için İngilizce Flesch okunabilirliğini
+  hesaplar.
+
+Kalıcılık
+- `results/` altında zaman damgalı bir JSON dosyası kaydeder. Dosyada yalnızca
+  "summary" anahtarını içeren nesneler listesi bulunur. Summary içindeki
+  "details" alanında okunabilirlik metrikleri yer alır.
+"""
+
 # flask_api.py (EN-only, no duplication & no only_answers)
 import os
 import json
@@ -16,10 +30,19 @@ from llm_openrouter import generate_multi, ALLOWED_MODELS
 app = Flask(__name__)
 
 # ----------------------------
-# Helpers: save JSON
+# Yardımcılar: JSON kaydetme
 # ----------------------------
-def save_json_to_file(data: Dict[str, Any], folder: str = "results") -> str:
-    """Store run results as a timestamped JSON file under results/."""
+def save_json_to_file(data: Any, folder: str = "results") -> str:
+    """JSON serileştirilebilir `data`yı `results/` altında zaman damgalı bir
+    adla kaydet.
+
+    Argümanlar
+    - data: `json.dump` ile serileştirilebilen herhangi bir nesne.
+    - folder: Hedef klasör (varsayılan: results).
+
+    Dönüş
+    - Kaydedilen JSON dosyasının tam yolu.
+    """
     os.makedirs(folder, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     path = os.path.join(folder, f"readability_{ts}.json")
@@ -28,18 +51,17 @@ def save_json_to_file(data: Dict[str, Any], folder: str = "results") -> str:
     return path
 
 # ----------------------------
-# Report transformers
+# Rapor dönüştürücüler
 # ----------------------------
 def report_summary(r: ReadabilityReport, test_name: str, details: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    Summary çıktısını istenilen formatta döndürür:
-    {
-      "test": test_name,
-      "score": r.score,
-      "process": r.process,
-      "message": r.message,
-      "details": { ... geniş detay ... }
-    }
+    """Arayüzün tükettiği kompakt summary nesnesini oluşturur.
+
+    Anahtarlar
+    - test: İnsan tarafından okunabilir test adı (örn. "Readability (Flesch)").
+    - score: Sayısal Flesch skoru ya da None.
+    - process: Analizden gelen başarı bayrağı (bool).
+    - message: Durum ya da hata mesajı.
+    - details: Arayüz için biçimlenmiş tam metrik nesnesi.
     """
     return {
         "test": test_name,
@@ -49,39 +71,52 @@ def report_summary(r: ReadabilityReport, test_name: str, details: Dict[str, Any]
         "details": details
     }
 
-def report_details(r: ReadabilityReport) -> Dict[str, Any]:
-    """Detaylı metrikler (örnek yapıyla birebir)."""
+def report_details(r: ReadabilityReport, *, answer: str, model: str) -> Dict[str, Any]:
+    """İlk anahtar olarak 'answer' bulunan metrik/detay nesnesini oluşturur.
+
+    Toplam metrikleri ve sayaçları, kullanılan modeli ve özgün yanıt metnini
+    içerir.
+    """
     return {
-        "ok": r.process,
-        "message": r.message,
-        "lang": r.lang,
-        "score_name": r.score_name,
-        "score": r.score,
-        "level": r.level,
-        "sentences": r.sentences,
-        "words": r.words,
-        "syllables": r.syllables,
-        "avg_words_per_sentence": r.avg_words_per_sentence,
+        # İstenen: answer başta
+        "answer": answer,
+        # Örnek çıktıyla uyumlu bir sıralama tercih edildi
         "avg_syllables_per_word": r.avg_syllables_per_word,
+        "avg_words_per_sentence": r.avg_words_per_sentence,
+        "lang": r.lang,
+        "level": r.level,
+        "message": r.message,
+        "model": model,
+        "ok": r.process,
         "raw": r.raw,
+        "score": r.score,
+        "score_name": r.score_name,
+        "sentences": r.sentences,
+        "syllables": r.syllables,
+        "words": r.words,
     }
 
 # ----------------------------
-# Endpoint: /generate-and-analyze (EN only)
+# Uç nokta: /generate-and-analyze (yalnızca EN)
 # ----------------------------
 @app.route("/generate-and-analyze", methods=["POST"])
 def generate_and_analyze():
-    """
-    Request JSON:
-    {
-      "prompt": "...",
-      "models": ["meta-llama/llama-3.3-8b-instruct:free"],
-      "temperature": 0.2,
-      "max_tokens": 512,
-      "min_words": 20,
-      "min_sentences": 1,
-      "save_to_file": true
-    }
+    """OpenRouter ile üret ve İngilizce okunabilirliği analiz et.
+
+    İstek JSON
+    - prompt (str, zorunlu): Modele gönderilecek kullanıcı girdisi.
+    - models (list[str], zorunlu): ALLOWED_MODELS içinde olmalı.
+    - temperature (float, opsiyonel): Varsayılan 0.2.
+    - max_tokens (int, opsiyonel): Varsayılan 512.
+    - min_words (int, opsiyonel): Kısa metin eşiği (varsayılan 20).
+    - min_sentences (int, opsiyonel): Kısa metin eşiği (varsayılan 1).
+    - save_to_file (bool, opsiyonel): results/ altına kaydet (varsayılan True).
+
+    Yanıt JSON
+    - Arayüze uygun olacak şekilde istek parametrelerini ve `results` alanını
+      içerir.
+    - Diske; yalnızca [{ "summary": { ...details... } }] içeren bir dosya
+      kaydedilir.
     """
     try:
         payload = request.get_json(force=True, silent=False)
@@ -125,6 +160,7 @@ def generate_and_analyze():
 
     # 2) English readability analysis only
     results: List[Dict[str, Any]] = []
+    file_items: List[Dict[str, Any]] = []  # Kaydedilecek minimal yapı: sadece summary ve details
     for item in generations:
         model = item["model"]
         answer = item["answer"]
@@ -134,12 +170,7 @@ def generate_and_analyze():
         )
 
         # details: analiz metrikleri + model ve answer eklendi
-        details_obj = report_details(r_en)
-        details_obj = {
-            **details_obj,
-            "model": model,
-            "answer": answer
-        }
+        details_obj = report_details(r_en, answer=answer, model=model)
 
         summary_obj = report_summary(
             r=r_en,
@@ -147,11 +178,15 @@ def generate_and_analyze():
             details=details_obj
         )
 
-        # Son yapıda duplication yok: yalnızca summary tutuluyor
+        # API yanıtı için: sadece summary tutuyoruz
         results.append({
             "analyses": [
                 {"summary": summary_obj}
             ]
+        })
+        # Dosyaya yazmak için: yalnızca summary; details bu summary içinde yer alır
+        file_items.append({
+            "summary": summary_obj
         })
 
     # 3) Response payload (only_answers kaldırıldı)
@@ -167,7 +202,8 @@ def generate_and_analyze():
     # 4) Save (optional)
     saved_path: Optional[str] = None
     if save_to_file:
-        saved_path = save_json_to_file(response_payload)
+        # İstenen gereksinim: JSON dosyasında sadece summary ve details bulunsun
+        saved_path = save_json_to_file(file_items)
 
     # 5) Return
     return jsonify({**response_payload, "saved_path": saved_path}), 200

@@ -1,0 +1,28 @@
+[
+  {
+    "summary": {
+      "test": "Readability (Flesch)",
+      "score": 45.44,
+      "process": true,
+      "message": "Success",
+      "details": {
+        "answer": "The city of Paris is known for its stunning architecture, art museums, and romantic atmosphere. Visitors from all over the world flock to the Eiffel Tower, which was built for the 1889 World's Fair and has since become an iconic symbol of the city. The Louvre Museum is another must-see attraction, housing an impressive collection of art and artifacts from ancient civilizations to the 19th century. In addition to its cultural offerings, Paris is also famous for its delicious cuisine, including croissants, baguettes, and cheese. The city's charming streets and picturesque riverside walks are perfect for a leisurely stroll. Whether you're interested in history, art, food, or fashion, Paris has something to offer everyone. From the trendy boutiques of the Marais neighborhood to the historic landmarks of the Latin Quarter, there's no shortage of exciting things to see and do in this vibrant and beautiful city.",
+        "avg_syllables_per_word": 1.658,
+        "avg_words_per_sentence": 21.0,
+        "lang": "en",
+        "level": "Difficult ⚠️ (College)",
+        "message": "Success",
+        "model": "meta-llama/llama-3.3-8b-instruct:free",
+        "ok": true,
+        "raw": {
+          "library": "textstat.flesch_reading_ease"
+        },
+        "score": 45.44,
+        "score_name": "Flesch",
+        "sentences": 7,
+        "syllables": 242,
+        "words": 147
+      }
+    }
+  }
+]

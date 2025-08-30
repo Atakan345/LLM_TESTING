@@ -1,3 +1,15 @@
+"""
+OpenRouter istemci yardımcıları.
+
+Bu modül, OpenRouter Chat Completions API'sini iki işleve sarar:
+- generate_with_openrouter: Tek model + prompt gönderir ve metin döner.
+- generate_multi: Birden fazla model için sırayla üretim yapar ve yanıtları toplar.
+
+Ayrıca, API katmanının gelen istekleri doğrulamak için kullandığı bir
+ALLOWED_MODELS beyaz listesi sunar. Her iki yardımcı da hata durumlarında
+OpenRouterError fırlatır.
+"""
+
 # llm_openrouter.py
 import os
 import requests
@@ -25,11 +37,24 @@ ALLOWED_MODELS: List[str] = [
 ]
 
 class OpenRouterError(RuntimeError):
+    """OpenRouter çağrılarında yapılandırma, HTTP ya da ayrıştırma hataları için."""
     pass
 
 def generate_with_openrouter(model: str, prompt: str, temperature: float = 0.2, max_tokens: int = 512) -> str:
-    """
-    Tek bir model için OpenRouter'dan chat.completions isteği yapar ve cevabı döndürür.
+    """Tek bir model için OpenRouter Chat Completions çağır ve metni döndür.
+
+    Argümanlar
+    - model: Model kısa adı; ALLOWED_MODELS içinde olmalı.
+    - prompt: Kullanıcı mesaj içeriği.
+    - temperature: Örnekleme sıcaklığı (varsayılan 0.2).
+    - max_tokens: Üretilecek maksimum token (varsayılan 512).
+
+    Dönüş
+    - Asistan mesaj içeriği; kırpılmış (strip) halde string.
+
+    Hatalar
+    - OpenRouterError: API anahtarı yoksa, model izinli değilse, HTTP hatası
+      alınırsa ya da yanıt ayrıştırılamazsa.
     """
     api_key = os.getenv(OPENROUTER_API_KEY_ENV)
     if not api_key:
@@ -69,16 +94,19 @@ def generate_with_openrouter(model: str, prompt: str, temperature: float = 0.2, 
 
 
 def generate_multi(models: List[str], prompt: str, temperature: float = 0.2, max_tokens: int = 512) -> List[Dict[str, Any]]:
-    """
-    Birden çok model için sırayla üretim yapar. Dönen her eleman:
-    {
-       "model": "<slug>",
-       "answer": "<text>"
-    }
+    """Birden çok model için sırayla metin üret.
+
+    Argümanlar
+    - models: Model kısa adları listesi; her biri ALLOWED_MODELS'e göre doğrulanır.
+    - prompt: Gönderilecek kullanıcı içerği.
+    - temperature: API'ye iletilecek örnekleme sıcaklığı.
+    - max_tokens: API'ye iletilecek maksimum token.
+
+    Dönüş
+    - Şu yapıda nesneler listesi: {"model": "<slug>", "answer": "<text>"}.
     """
     results: List[Dict[str, Any]] = []
     for m in models:
         answer = generate_with_openrouter(m, prompt, temperature=temperature, max_tokens=max_tokens)
         results.append({"model": m, "answer": answer})
     return results
-
