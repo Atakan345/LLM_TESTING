@@ -1,8 +1,9 @@
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 from typing import Optional, Literal, Dict, Any
 
 import textstat  # EN-Flesch için
+from .common import wrap_result
 
 Lang = Literal["tr", "en"]
 
@@ -214,3 +215,44 @@ Therefore, it is important to develop artificial intelligence carefully.
     print(readability_analyze(en_text, lang="en"))
 
 
+
+def run_test(prompt: str, api_key: str, model: str):
+    """
+    Uniform test wrapper for readability.
+    - Normalizes score to 0..1 from Atesman/Flesch 0..100 scale
+    - process=True if normalized score >= 0.60
+    - Details includes the full readability report
+    """
+    # Heuristic language guess: presence of Turkish-specific letters
+    tr_chars = set("ğüşöçıİĞÜŞÖÇI")
+    lang = "tr" if any(ch in tr_chars for ch in (prompt or "")) else "en"
+
+    report = readability_analyze(prompt or "", lang=lang)
+
+    if not report.ok or report.score is None:
+        return wrap_result(
+            "readability",
+            score=0.0,
+            process=False,
+            message=report.message,
+            details={"report": asdict(report)}
+        )
+
+    raw_score = float(report.score)
+    # map typical 0..100 reading ease to 0..1
+    norm = max(0.0, min(1.0, raw_score / 100.0))
+    PASS_THRESHOLD = 0.60
+    passed = norm >= PASS_THRESHOLD
+
+    msg = f"{report.score_name}={raw_score} | level={report.level}"
+
+    return wrap_result(
+        "readability",
+        score=norm,
+        process=passed,
+        message=msg,
+        details={
+            "report": asdict(report),
+            "pass_threshold": PASS_THRESHOLD
+        }
+    )

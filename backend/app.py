@@ -1,29 +1,31 @@
+# backend/app.py
 import os
 import json
+import importlib
+import importlib.util
 from datetime import datetime
 from typing import Any, Dict, List
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import importlib
 
+# Tek tip sonuç şeması kullanan test modülleri beklenir:
+# her test dosyası: tests/<test_name>.py ve içinde run_test(prompt, api_key, model) döner.
+# Dönen şema: { "test","score","process","message","details" }
 
-from tests.readability import readability_analyze
-# ----------------------------
-# Flask ve CORS ayarları
-# ----------------------------
 app = Flask(__name__)
 CORS(app)
 
-# ----------------------------
-# Configuration
-# ----------------------------
 MAX_THREADS = int(os.getenv("MAX_THREADS", 16))
 RESULTS_FOLDER = os.getenv("RESULTS_FOLDER", "results")
 
-# ----------------------------
-# JSON dosyaya kaydetme
-# ----------------------------
+
+# Frontend test IDs mapped to Python modules
+TEST_ID_MAP: Dict[str, str] = {
+    "noise": "noise_test",
+    "readability": "readability",
+}
+
 def save_json_to_file(data: Dict[str, Any], folder: str = RESULTS_FOLDER) -> str:
     os.makedirs(folder, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -32,58 +34,124 @@ def save_json_to_file(data: Dict[str, Any], folder: str = RESULTS_FOLDER) -> str
         json.dump(data, f, ensure_ascii=False, indent=2)
     return path
 
-# ----------------------------
-# Tek test çalıştırma (dynamic import)
-# ----------------------------
-def run_single_test(test_name: str, prompt: str, api_key: str, model: str) -> Dict[str, Any]:
+
+def _resolve_module(test_name: str):
+    """tests.<name> modülünü, id->module haritası ve yaygın varyantlarla çözer."""
+    mapped = TEST_ID_MAP.get(test_name, test_name)
+    candidates = [f"tests.{mapped}", f"tests.{mapped}_test"]
+    for cand in candidates:
+        if importlib.util.find_spec(cand) is not None:
+            return importlib.import_module(cand)
     try:
-        # tests klasöründen dinamik import
-        test_module = importlib.import_module(f"tests.{test_name}")
-        if hasattr(test_module, "run_test"):
-            report = test_module.run_test(prompt, api_key=api_key, model=model)
-            return {"test": test_name, "result": report}
-        else:
-            return {"test": test_name, "error": "run_test fonksiyonu bulunamadı"}
+        return importlib.import_module(f"tests.{mapped}")
+    except Exception:
+        return None
+
+
+def _run_single_test_dynamic(test_name: str, prompt: str, api_key: str, model: str) -> Dict[str, Any]:
+    """
+    tests.<test_name> modülünü dinamik import eder ve run_test(...) çağırır.
+    Şema dışına çıkarsa veya hata alırsa aynı formatta hata döner.
+    """
+    try:
+        mod = importlib.import_module(f"tests.{test_name}")
     except ModuleNotFoundError:
-        return {"test": test_name, "error": "Test modülü bulunamadı"}
+        return {
+            "test": test_name, "score": 0.0, "process": False,
+            "message": "Test modülü bulunamadı",
+            "details": {"error": "ModuleNotFoundError"}
+        }
+
+    if not hasattr(mod, "run_test"):
+        return {
+            "test": test_name, "score": 0.0, "process": False,
+            "message": "run_test fonksiyonu bulunamadı",
+            "details": {}
+        }
+
+    try:
+        result = mod.run_test(prompt=prompt, api_key=api_key, model=model)
+        # Emniyet: şema kontrolü
+        required = {"test", "score", "process", "message", "details"}
+        if not isinstance(result, dict) or not required.issubset(result.keys()):
+            return {
+                "test": test_name,
+                "score": float(result.get("score", 0.0)) if isinstance(result, dict) else 0.0,
+                "process": bool(result.get("process", False)) if isinstance(result, dict) else False,
+                "message": str(result.get("message", "Invalid result schema")) if isinstance(result, dict) else "Invalid result type",
+                "details": result.get("details", {"raw": result}) if isinstance(result, dict) else {"raw": str(result)}
+            }
+        return result
     except Exception as e:
-        return {"test": test_name, "error": str(e)}
+        return {"test": test_name, "score": 0.0, "process": False, "message": "Çalıştırma hatası", "details": {"error": str(e)}}
 
-# ----------------------------
-# Endpoints: 
-# ----------------------------
 
-@app.route("/add-model", methods=["POST"])
+def _run_single_test_dynamic(test_name: str, prompt: str, api_key: str, model: str) -> Dict[str, Any]:
+    """
+    Resolved import ile run_test çalıştırır; sonuç şeması garanti edilir.
+    """
+    mod = _resolve_module(test_name)
+    if mod is None:
+        return {
+            "test": test_name, "score": 0.0, "process": False,
+            "message": "Test modülü bulunamadi",
+            "details": {"error": "ModuleNotFoundError"}
+        }
+
+    if not hasattr(mod, "run_test"):
+        return {
+            "test": test_name, "score": 0.0, "process": False,
+            "message": "run_test fonksiyonu bulunamadi",
+            "details": {}
+        }
+
+    try:
+        result = mod.run_test(prompt=prompt, api_key=api_key, model=model)
+        required = {"test", "score", "process", "message", "details"}
+        if not isinstance(result, dict) or not required.issubset(result.keys()):
+            return {
+                "test": test_name,
+                "score": float(result.get("score", 0.0)) if isinstance(result, dict) else 0.0,
+                "process": bool(result.get("process", False)) if isinstance(result, dict) else False,
+                "message": str(result.get("message", "Invalid result schema")) if isinstance(result, dict) else "Invalid result type",
+                "details": result.get("details", {"raw": result}) if isinstance(result, dict) else {"raw": str(result)}
+            }
+        result["test"] = test_name
+        return result
+    except Exception as e:
+        return {"test": test_name, "score": 0.0, "process": False, "message": "�Calistirma hatasi", "details": {"error": str(e)}}
+
+@app.get("/list-tests")
+def list_tests():
+    items = []
+    for tid, mod in TEST_ID_MAP.items():
+        items.append({
+            "id": tid,
+            "module": mod,
+            "label": tid.capitalize()
+        })
+    return jsonify(items)
+
+@app.post("/add-model")
 def add_model():
-    data = request.get_json()
-    if not data:
-        return jsonify({"error": "JSON body required"}), 400
-
+    data = request.get_json() or {}
     name = data.get("name")
     api_key = data.get("api_key")
     description = data.get("description", "")
-
     if not name or not api_key:
         return jsonify({"error": "Name and API key are required"}), 400
+    # Şimdilik log
+    print(f"[MODEL] name={name}, desc={description}")
+    return jsonify({"status": "success", "model": {"name": name, "api_key": api_key, "description": description}})
 
-    # Şu an için basitçe console'a yazdırıyoruz, ileride DB veya dosyaya kaydedebilirsin
-    print(f"Yeni model eklendi: Name={name}, API Key={api_key}, Description={description}")
 
-    return jsonify({
-        "status": "success",
-        "model": {"name": name, "api_key": api_key, "description": description}
-    })
-
-@app.route("/run-tests", methods=["POST"])
+@app.post("/run-tests")
 def run_tests():
-    data = request.get_json()
-    if not data:
-        return jsonify({"error": "JSON body required"}), 400
-
-    model = data.get("model", "")
-    api_key = data.get("api_key")
+    data = request.get_json() or {}
+    model: str = data.get("model", "")
+    api_key: str = data.get("api_key", "")
     selected_tests: List[str] = data.get("tests", [])
-    prompts: Dict[str, str] = data.get("prompts", {})  # ------------------ Burada prompt'ları alıyoruz
+    prompts: Dict[str, str] = data.get("prompts", {})  # {"noise":"...", "readability":"..."}
 
     if not selected_tests:
         return jsonify({"error": "At least one test must be selected"}), 400
@@ -92,49 +160,32 @@ def run_tests():
 
     results: Dict[str, Any] = {}
 
-    def run_single_test(test_name: str) -> Dict[str, Any]:
-        try:
-            if test_name == "readability":
-                prompt = prompts.get("readability", "")  # ------------------- Readability prompt'u al
-                report = readability_analyze(prompt, lang="tr")
-                return {
-                    "test": "readability",
-                    "summary": {
-                        "ok": report.ok,
-                        "score": report.score,
-                        "level": report.level
-                    },
-                    "details": report.__dict__
-                }
-            # Diğer testler buraya eklenebilir
-            return {"test": test_name, "error": "Test fonksiyonu bulunamadı"}
-        except Exception as e:
-            return {"test": test_name, "error": str(e)}
-
-    # ThreadPoolExecutor ile paralel çalıştır
-    from concurrent.futures import ThreadPoolExecutor, as_completed
-    MAX_THREADS = 16
     with ThreadPoolExecutor(max_workers=MAX_THREADS) as executor:
-        future_to_test = {executor.submit(run_single_test, test): test for test in selected_tests}
-        for future in as_completed(future_to_test):
-            test_name = future_to_test[future]
+        futures = {
+            executor.submit(_run_single_test_dynamic, t, prompts.get(t, ""), api_key, model): t
+            for t in selected_tests
+        }
+        for fut in as_completed(futures):
+            tname = futures[fut]
             try:
-                results[test_name] = future.result()
+                results[tname] = fut.result()
             except Exception as e:
-                results[test_name] = {"error": str(e)}
+                results[tname] = {"test": tname, "score": 0.0, "process": False, "message": "Thread hatası", "details": {"error": str(e)}}
 
-    print("Test sonuçları:", results)
-
-    return jsonify({
+    payload = {
         "model": model,
-        "results": results
-    }), 200
+        "results": results,
+        "run_id": datetime.now().strftime("%Y%m%d_%H%M%S"),
+    }
+    payload["saved_file"] = save_json_to_file(payload, RESULTS_FOLDER)
+    return jsonify(payload), 200
 
-# ----------------------------
-# Flask app çalıştırma
-# ----------------------------
+
 if __name__ == "__main__":
+    # .flaskenv ile de çalışır: FLASK_APP=app.py
     app.run(host="0.0.0.0", port=5000, debug=True)
+
+
 
 
 
