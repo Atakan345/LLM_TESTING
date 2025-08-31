@@ -20,7 +20,7 @@
         </button>
 
         <!-- Brand/logo area. You can swap this text for a logo image later. -->
-        <router-link to="/info" class="text-lg font-semibold text-gray-900 hover:text-primary">
+        <router-link to="/tests" class="text-lg font-semibold text-gray-900 hover:text-primary">
           AI Test Platform
         </router-link>
       </div>
