@@ -1,4 +1,3 @@
-// stores/results.js
 import { defineStore } from 'pinia'
 
 export const useResultsStore = defineStore('results', {
@@ -18,18 +17,25 @@ export const useResultsStore = defineStore('results', {
     setResults(payload) {
       const rawResults = payload.results || {}
 
-      // summary kısmını objeye çeviriyoruz
+      // Convert backend object keyed by test name into array for details
+      const detailsArray = Object.values(rawResults).map(r => ({
+        name: r.test || "Unknown Test",
+        score: r.score || 0,
+        process: r.process ?? false,
+        message: r.message || "N/A",
+        details: r.details || {},
+      }))
+
+      // Summary: all passed if all messages are "successed"
+      const allPassed = detailsArray.every(d => d.message === "successed")
+
       this.resultsNew = {
         summary: {
-          testName: payload.testName || "Unknown Test",
-          result: payload.result || "N/A",
-          description: `Results for model: ${payload.model}`,
+          testName: "All Tests",
+          result: allPassed ? "Passed ✅" : "Failed ❌",
+          description: `Results for model: ${payload.model || "Unknown"}`,
         },
-        details: Object.values(rawResults).map(r => ({
-          name: r.test,
-          score: r.summary?.score || 0,
-          details: r.details || {},
-        })),
+        details: detailsArray,
       }
     },
     clearResults() {

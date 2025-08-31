@@ -12,7 +12,7 @@ const InfoDetail = () => import('../pages/InfoDetail.vue')
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/info' }, // Redirect root to the Info page
+    { path: '/', redirect: '/tests' }, // Redirect root to the Tests page
     { path: '/info', name: 'Info', component: Info, meta: { title: 'Info' } },
     { path: '/info/:id', name: 'InfoDetail', component: InfoDetail, meta: { title: 'Module Details' } },
     { path: '/results', name: 'Results', component: Results, meta: { title: 'Results' } },
