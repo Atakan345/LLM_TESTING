@@ -158,7 +158,7 @@ def readability_analyze(
 
         # İngilizce: textstat ile Flesch
         flesch = textstat.flesch_reading_ease(text_n)
-        avg_wps = w_count / s_count
+        avg_wps = w_count / s_count # cümle başına ortalama kelime
 
         # Hece metriklerini de hesapla
         syll = int(textstat.syllable_count(text_n))              # toplam hece
@@ -184,16 +184,3 @@ def readability_analyze(
             score=None, level=None, sentences=0, words=0, syllables=None,
             avg_words_per_sentence=None, avg_syllables_per_word=None, raw={}
         )
-
-# ----------------------------
-# Kullanım örneği (CLI/Script) — Yalnızca EN
-# ----------------------------
-if __name__ == "__main__":
-    en_text = """Artificial intelligence is used in many fields today.
-Students can benefit from this technology even while studying.
-Companies also prefer AI to increase their productivity.
-However, in some cases ethical issues may arise.
-Therefore, it is very very  very important to develop artificial intelligence carefully.
-"""
-    print("=== English Text ===")
-    print(readability_analyze(en_text, lang="en"))
