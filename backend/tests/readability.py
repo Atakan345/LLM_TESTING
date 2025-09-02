@@ -16,6 +16,8 @@ import re
 from dataclasses import dataclass
 from typing import Optional, Literal, Dict, Any
 
+from .common import wrap_result  # en üste ekle
+
 import textstat  # EN - Flesch için
 
 Lang = Literal["en"]  # Yalnızca İngilizce
@@ -158,7 +160,7 @@ def readability_analyze(
 
         # İngilizce: textstat ile Flesch
         flesch = textstat.flesch_reading_ease(text_n)
-        avg_wps = w_count / s_count
+        avg_wps = w_count / s_count # cümle başına ortalama kelime
 
         # Hece metriklerini de hesapla
         syll = int(textstat.syllable_count(text_n))              # toplam hece
@@ -184,16 +186,45 @@ def readability_analyze(
             score=None, level=None, sentences=0, words=0, syllables=None,
             avg_words_per_sentence=None, avg_syllables_per_word=None, raw={}
         )
+    
+def run_test(prompt: str, api_key: str, model: str) -> dict:
+    """
+    Backend tarafından çağrılan zorunlu giriş noktası.
+    
+    Parametreler:
+    - prompt: Kullanıcıdan gelen metin (LLM yanıtı)
+    - api_key, model: Şu an kullanılmıyor, interface gereği mevcut
+    
+    Dönüş:
+    - Backend’in beklediği JSON şeması: test, score, process, message, details
+    """
+    try:
+        report = readability_analyze(prompt)
 
-# ----------------------------
-# Kullanım örneği (CLI/Script) — Yalnızca EN
-# ----------------------------
-if __name__ == "__main__":
-    en_text = """Artificial intelligence is used in many fields today.
-Students can benefit from this technology even while studying.
-Companies also prefer AI to increase their productivity.
-However, in some cases ethical issues may arise.
-Therefore, it is very very  very important to develop artificial intelligence carefully.
-"""
-    print("=== English Text ===")
-    print(readability_analyze(en_text, lang="en"))
+        details = {
+            "lang": report.lang,
+            "score_name": report.score_name,
+            "level": report.level,
+            "sentences": report.sentences,
+            "words": report.words,
+            "syllables": report.syllables,
+            "avg_words_per_sentence": report.avg_words_per_sentence,
+            "avg_syllables_per_word": report.avg_syllables_per_word,
+            "raw": report.raw,
+        }
+
+        return wrap_result(
+            test_name="readability",
+            score=report.score if report.score is not None else 0.0,
+            process=report.process,
+            message=report.message,
+            details=details
+        )
+    except Exception as e:
+        return wrap_result(
+            test_name="readability",
+            score=0.0,
+            process=False,
+            message=f"Exception: {e}",
+            details={}
+        )
