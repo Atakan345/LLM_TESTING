@@ -1,0 +1,28 @@
+[
+  {
+    "summary": {
+      "test": "Readability (Flesch)",
+      "score": 47.92,
+      "process": true,
+      "message": "Success",
+      "details": {
+        "answer": "Learning English can be a rewarding and enriching experience, and there are many ways to do it. Here are some tips and resources to help you get started:\n\n1. **Take a course**: Enroll in an English language course at a local language school, community college, or online institution. This will provide you with structured lessons, a teacher, and opportunities to practice with others.\n2. **Language learning apps**: Download apps like Duolingo, Babbel, or Rosetta Stone, which offer interactive lessons and exercises to help you learn English.\n3. **Watch English media**: Watch English movies, TV shows, and videos on YouTube. This will help you improve your listening and comprehension skills.\n4. **Listen to podcasts**: Listen to English podcasts on various topics, such as news, history, or culture.\n5. **Read English books and articles**: Read books, newspapers, and articles in English to improve your reading comprehension and vocabulary.\n6. **Practice speaking and writing**: Find a language exchange partner or tutor to practice speaking and writing in English.\n7. **Immerse yourself in the language**: Surround yourself with English as much as possible, such as by changing your phone settings to English, listening to English music, and speaking with native speakers.\n8. **Focus on grammar and vocabulary**: Learn the grammar rules and vocabulary of English, and practice using them in context.\n9. **Use online resources**: Utilize online resources like English language learning websites, forums, and social media groups.\n10. **Be consistent and persistent**: Learning a language takes time and effort, so be consistent and persistent in your learning.\n\nSome popular online resources for learning English include:\n\n* BBC Learning English\n* English Central\n* English Club\n* Quizlet\n* Coursera\n* edX\n\nRemember, learning a language is a lifelong process, and it's okay to make mistakes. Good luck, and have fun learning English!",
+        "avg_syllables_per_word": 1.659,
+        "avg_words_per_sentence": 7.919,
+        "lang": "en",
+        "level": "Difficult ⚠️ (College)",
+        "message": "Success",
+        "model": "meta-llama/llama-3.3-8b-instruct:free",
+        "ok": true,
+        "raw": {
+          "library": "textstat.flesch_reading_ease"
+        },
+        "score": 47.92,
+        "score_name": "Flesch",
+        "sentences": 37,
+        "syllables": 486,
+        "words": 293
+      }
+    }
+  }
+]

@@ -2,9 +2,9 @@
 LLM yanıtı üretip okunabilirlik (EN/Flesch) hesaplayan Flask API.
 
 Uç noktalar
-- POST /generate-and-analyze: Kullanıcı prompt'u ve model listesi alır,
-  OpenRouter ile yanıt üretir ve her biri için İngilizce Flesch okunabilirliğini
-  hesaplar.
+- POST /generate-and-analyze: Kullanıcı prompt'unu ve tek bir `model` (str)
+  veya çoklu `models` (list[str]) bilgisini alır, LLM ile yanıt üretir ve
+  İngilizce Flesch okunabilirliğini hesaplar.
 
 Kalıcılık
 - `results/` altında zaman damgalı bir JSON dosyası kaydeder. Dosyada yalnızca
@@ -109,11 +109,13 @@ def report_details(r: ReadabilityReport, *, answer: str, model: str) -> Dict[str
 # Bir veya birden fazla seçili yapay zekaya aynı prompt’u gönderir, dönen cevapları İngilizce okunabilirlik (Flesch) açısından analiz eder, sonuçları toparlar ve istenirse dosyaya kaydeder.
 @app.route("/generate-and-analyze", methods=["POST"])
 def generate_and_analyze():
-    """OpenRouter ile üret ve İngilizce okunabilirliği analiz et.
+    """LLM ile üret ve İngilizce okunabilirliği analiz et (tek ya da çoklu model).
 
     İstek JSON
     - prompt (str, zorunlu): Modele gönderilecek kullanıcı girdisi.
-    - models (list[str], zorunlu): ALLOWED_MODELS içinde olmalı.
+    - model (str, opsiyonel): Tek model için kısa yol.
+    - models (list[str], opsiyonel): Bir veya birden fazla model listesi.
+      En az birinden biri (model veya models) sağlanmalıdır.
     - temperature (float, opsiyonel): Varsayılan 0.2.
     - max_tokens (int, opsiyonel): Varsayılan 512.
     - min_words (int, opsiyonel): Kısa metin eşiği (varsayılan 20).
@@ -123,10 +125,8 @@ def generate_and_analyze():
     - api_key (str, opsiyonel): Özel sağlayıcı API anahtarı (liste dışı model için zorunlu).
 
     Yanıt JSON
-    - Arayüze uygun olacak şekilde istek parametrelerini ve `results` alanını
-      içerir.
-    - Diske; yalnızca [{ "summary": { ...details... } }] içeren bir dosya
-      kaydedilir.
+    - İstek parametreleri ve `results` alanını içerir.
+    - Diske; yalnızca [{ "summary": { ...details... } }] içeren bir dosya kaydedilir.
     """
     try:
         payload = request.get_json(force=True, silent=False)
@@ -138,6 +138,7 @@ def generate_and_analyze():
 
     prompt: str = payload.get("prompt", "")
     models: List[str] = payload.get("models", [])
+    model_one: Optional[str] = payload.get("model")
     temperature: float = float(payload.get("temperature", 0.2))
     max_tokens: int = int(payload.get("max_tokens", 512))
     min_words: int = int(payload.get("min_words", 20))
@@ -149,8 +150,12 @@ def generate_and_analyze():
     # required fields
     if not prompt:
         return jsonify({"error": "Field 'prompt' is required."}), 400
+    # Tek model alanını normalize et
+    if (not models or not isinstance(models, list) or len(models) == 0) and model_one:
+        models = [str(model_one)]
+
     if not models or not isinstance(models, list):
-        return jsonify({"error": "Field 'models' must be a non-empty list."}), 400
+        return jsonify({"error": "Provide 'model' (str) or 'models' (non-empty list)."}), 400
 
     # model allowlist
     invalid = [m for m in models if m not in ALLOWED_MODELS]
@@ -239,97 +244,6 @@ def generate_and_analyze():
         saved_path = save_json_to_file(file_items)
 
     # 5) Return
-    return jsonify({**response_payload, "saved_path": saved_path}), 200
-
-
-@app.route("/analyze-single", methods=["POST"])
-def analyze_single():
-    """Tek model için üretim + EN okunabilirlik analizi.
-
-    İstek JSON
-    - prompt (str, zorunlu)
-    - model (str, zorunlu) — ALLOWED_MODELS içinde olmalı
-    - temperature (float, opsiyonel)
-    - max_tokens (int, opsiyonel)
-    - min_words (int, opsiyonel)
-    - min_sentences (int, opsiyonel)
-    - save_to_file (bool, opsiyonel)
-    - api_url (str, opsiyonel): Özel sağlayıcı URL’si (liste dışı model için zorunlu)
-    - api_key (str, opsiyonel): Özel sağlayıcı API anahtarı (liste dışı model için zorunlu)
-
-    Yanıt JSON
-    - results: [ { "summary": { ...details... } } ]
-    - saved_path: Kaydedilen dosya yolu (save_to_file=True ise)
-    - prompt, model, temperature, max_tokens, min_words, min_sentences
-    """
-    try:
-        payload = request.get_json(force=True, silent=False) # UI’den gelen JSON gövde burada Python sözlüğüne (dict) çevrilir.
-    except BadRequest:
-        return jsonify({"error": "Invalid JSON"}), 400
-
-    if not isinstance(payload, dict):
-        return jsonify({"error": "Request body must be a JSON object"}), 400
-
-    prompt = payload.get("prompt", "")
-    model = payload.get("model")
-
-    # Opsiyonel parametreler
-    temperature = float(payload.get("temperature", 0.2))
-    max_tokens = int(payload.get("max_tokens", 512))
-    min_words = int(payload.get("min_words", 20))
-    min_sentences = int(payload.get("min_sentences", 1))
-    save_to_file = bool(payload.get("save_to_file", True))
-    api_url: Optional[str] = payload.get("api_url")
-    api_key: Optional[str] = payload.get("api_key")
-
-    # Doğrulamalar
-    if not prompt:
-        return jsonify({"error": "Field 'prompt' is required."}), 400
-    if not model or not isinstance(model, str):
-        return jsonify({"error": "Field 'model' must be a non-empty string."}), 400
-    if model not in ALLOWED_MODELS and (not api_url or not api_key):
-        return jsonify({
-            "error": "Custom model requires 'api_url' and 'api_key' in payload.",
-            "invalid": [model],
-            "allowed_models": ALLOWED_MODELS
-        }), 400
-
-    # Cevap üretimi
-    try:
-        answer = generate_with_llm(
-            model,
-            prompt,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            api_url=api_url,
-            api_key=api_key,
-        )
-    except Exception as e:
-        return jsonify({"error": f"OpenRouter generate error: {str(e)}"}), 400
-    
-    # İngilizce readability analizi
-    r_en = readability_analyze(answer, lang="en", min_words=min_words, min_sentences=min_sentences)
-
-    details_obj = report_details(r_en, answer=answer, model=model)
-    summary_obj = report_summary(r_en, test_name="Readability (Flesch)", details=details_obj)
-
-    file_items = [{"summary": summary_obj}]
-
-    response_payload = {
-        "prompt": prompt,
-        "model": model,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "min_words": min_words,
-        "min_sentences": min_sentences,
-        "results": file_items,
-    }
-    # Zaman damgalı bir JSON dosyasına kaydeder. Dosya yolu yanıta saved_path olarak eklenir.
-    saved_path = None
-    if save_to_file:
-        saved_path = save_json_to_file(file_items)
-
-    # UI, burada dönen JSON’u ekranda gösterir.
     return jsonify({**response_payload, "saved_path": saved_path}), 200
 
 

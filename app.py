@@ -7,7 +7,9 @@ from flask_cors import CORS
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # Buraya gerçek test fonksiyonlarını import et
-from tests.readability import readability_analyze, ReadabilityReport
+from backend.tests.readability import readability_analyze, ReadabilityReport
+from question_cetegorization import HybridQuestionCategorizer
+from llm_openrouter import generate_with_openrouter
 
 # ----------------------------
 # Flask ve CORS ayarları
@@ -47,6 +49,25 @@ def run_single_test(test_name: str, prompt: str, api_key: str, model: str) -> Di
                     "level": report.level
                 },
                 "details": report.__dict__
+            }
+        elif test_name == "categorization":
+            # Hybrid kategorileme: kural -> ML -> LLM (OpenRouter fallback)
+            class OpenRouterClient:
+                def query_model(self, prompt_text: str, model_name: str, temperature: float = 0.2) -> str:
+                    return generate_with_openrouter(model_name, prompt_text, temperature=temperature, max_tokens=64)
+
+            categorizer = HybridQuestionCategorizer()
+            client = OpenRouterClient()
+            category, method = categorizer.hybrid_categorize(
+                prompt, client, model_name=model, temperature=0.2
+            )
+
+            return {
+                "test": "categorization",
+                "prompt": prompt,
+                "model": model,
+                "category": category,
+                "method": method
             }
         # Buraya diğer test fonksiyonlarını ekleyebilirsin
         return {"test": test_name, "error": "Test fonksiyonu bulunamadı"}

@@ -1,0 +1,28 @@
+[
+  {
+    "summary": {
+      "test": "Readability (Flesch)",
+      "score": 57.67,
+      "process": true,
+      "message": "Success",
+      "details": {
+        "answer": "Paris, the City of Light! Known for its stunning architecture, art museums, and romantic atmosphere, Paris is one of the most visited cities in the world. Here are some highlights:\n\n**Landmarks:**\n\n1. The Eiffel Tower (La Tour Eiffel): An iconic iron lattice tower built for the 1889 World's Fair, offering breathtaking views of the city.\n2. The Louvre Museum (Musée du Louvre): A world-renowned museum housing an impressive collection of art and artifacts, including the Mona Lisa.\n3. Notre-Dame Cathedral (Cathédrale Notre-Dame de Paris): A beautiful Gothic church that was built in the 12th century and is one of the most famous churches in the world.\n4. Arc de Triomphe: A monumental arch that honors the soldiers who fought and died for France, offering stunning views of the city from its top.\n\n**Neighborhoods:**\n\n1. Montmartre: A historic, bohemian neighborhood known for its narrow streets, artist studios, and stunning views of the city.\n2. Le Marais: A trendy neighborhood with a rich history, known for its fashionable boutiques, art galleries, and vibrant nightlife.\n3. Champs-Élysées: A famous avenue lined with cafes, restaurants, and high-end boutiques.\n4. Saint-Germain-des-Prés: A charming neighborhood with a rich history, known for its upscale boutiques, cafes, and historic landmarks.\n\n**Cuisine:**\n\nParis is famous for its cuisine, which includes:\n\n1. Croissants: Flaky, buttery pastries that are a classic French breakfast treat.\n2. Baguettes: Crusty, freshly baked bread that's perfect for sandwiches or on its own.\n3. Escargots: Snails cooked in garlic butter, a classic French appetizer.\n4. Coq au Vin: A rich, flavorful chicken dish cooked in red wine.\n5. Macarons: Delicate meringue-based cookies sandwiched with creamy fillings.\n\n**Culture:**\n\nParis is a city that's steeped in history, art, and culture. From the world-class museums to the street performers and artists, there's always something to see and do. The city is also known for its fashion, with many top designers having flagship stores along the Champs-Élysées.\n\n**Tips:**\n\n1. Learn some basic French phrases, such as \"bonjour\" (hello), \"merci\" (thank you",
+        "avg_syllables_per_word": 1.574,
+        "avg_words_per_sentence": 7.229,
+        "lang": "en",
+        "level": "Fairly Difficult 📖 (10th–12th)",
+        "message": "Success",
+        "model": "meta-llama/llama-3.3-8b-instruct:free",
+        "ok": true,
+        "raw": {
+          "library": "textstat.flesch_reading_ease"
+        },
+        "score": 57.67,
+        "score_name": "Flesch",
+        "sentences": 48,
+        "syllables": 521,
+        "words": 347
+      }
+    }
+  }
+]

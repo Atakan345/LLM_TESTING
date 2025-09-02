@@ -12,13 +12,133 @@ Temel özellikler
   altındaysa `process=False` döner ve sayısal alanlar None olur.
 """
 
+import os
 import re
+import requests
 from dataclasses import dataclass
-from typing import Optional, Literal, Dict, Any
+from typing import Optional, Literal, Dict, Any, List
+
+from .common import wrap_result  # en üste ekle
 
 import textstat  # EN - Flesch için
 
 Lang = Literal["en"]  # Yalnızca İngilizce
+
+# --------------------------------------------------
+# LLM üretim yardımcıları (OpenRouter varsayılanıyla)
+# --------------------------------------------------
+
+# Kullanıcıya sunacağın modellerin listesi
+ALLOWED_MODELS: List[str] = [
+    "google/gemini-2.5-flash-image-preview:free",
+    "cognitivecomputations/dolphin-mistral-24b-venice-edition:free",
+    "google/gemma-3n-e2b-it:free",
+    "mistralai/mistral-small-3.2-24b-instruct:free",
+    "deepseek/deepseek-r1-0528-qwen3-8b:free",
+    "mistralai/devstral-small-2505:free",
+    "qwen/qwen3-4b:free",
+    "meta-llama/llama-3.3-8b-instruct:free",
+    "qwen/qwen3-30b-a3b:free",
+    "qwen/qwen3-14b:free",
+    "mistralai/mistral-small-3.1-24b-instruct:free",
+    "google/gemma-3-27b-it:free",
+    "qwen/qwen2.5-vl-72b-instruct:free",
+    "mistralai/mistral-7b-instruct:free",
+]
+
+OPENROUTER_API_KEY_ENV = "OPENROUTER_API_KEY"
+DEFAULT_OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+
+class LLMProviderError(RuntimeError):
+    """LLM sağlayıcı konfigürasyonu ya da HTTP/ayrıştırma hataları."""
+    pass
+
+
+def generate_with_llm(
+    model: str,
+    prompt: str,
+    *,
+    temperature: float = 0.2,
+    max_tokens: int = 512,
+    api_url: Optional[str] = None,
+    api_key: Optional[str] = None,
+) -> str:
+    """Tek model için LLM çağrısı yap ve metni döndür.
+
+    Kurallar
+    - Model `ALLOWED_MODELS` içindeyse: `api_url`/`api_key` verilmemişse
+      varsayılan OpenRouter kullanılır (env: OPENROUTER_API_KEY).
+    - Model listede değilse: `api_url` ve `api_key` zorunludur ve UI'den gelmelidir.
+    """
+    use_default = (model in ALLOWED_MODELS) and (not api_url) and (not api_key)
+
+    if use_default:
+        api_url = DEFAULT_OPENROUTER_URL
+        api_key = os.getenv(OPENROUTER_API_KEY_ENV)
+        if not api_key:
+            raise LLMProviderError(f"{OPENROUTER_API_KEY_ENV} environment variable is not set")
+    else:
+        if not api_url or not api_key:
+            raise LLMProviderError("Custom provider requires both api_url and api_key")
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        # İsteğe bağlı
+        "HTTP-Referer": "http://localhost",
+        "X-Title": "Readability Service",
+    }
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
+
+    r = requests.post(api_url, headers=headers, json=payload, timeout=60)
+    if r.status_code != 200:
+        raise LLMProviderError(f"LLM HTTP {r.status_code}: {r.text}")
+
+    data = r.json()
+    try:
+        text = data["choices"][0]["message"]["content"]
+    except Exception:
+        raise LLMProviderError(f"Unexpected LLM response format: {data}")
+
+    return (text or "").strip()
+
+
+def generate_multi(
+    models: List[str],
+    prompt: str,
+    *,
+    temperature: float = 0.2,
+    max_tokens: int = 512,
+    api_url: Optional[str] = None,
+    api_key: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Birden fazla model için sırayla üretim yap.
+
+    Eğer `models` içinde ALLOWED_MODELS dışında bir model varsa ve `api_url`/`api_key`
+    verilmemişse hata fırlatır.
+    """
+    if any(m not in ALLOWED_MODELS for m in models) and (not api_url or not api_key):
+        raise LLMProviderError("Custom models require api_url and api_key in the request payload")
+
+    results: List[Dict[str, Any]] = []
+    for m in models:
+        answer = generate_with_llm(
+            m,
+            prompt,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            api_url=api_url,
+            api_key=api_key,
+        )
+        results.append({"model": m, "answer": answer})
+    return results
+
 
 # ----------------------------
 # Yardımcı: basit normalizasyon
@@ -183,4 +303,46 @@ def readability_analyze(
             lang="en", score_name="Flesch",
             score=None, level=None, sentences=0, words=0, syllables=None,
             avg_words_per_sentence=None, avg_syllables_per_word=None, raw={}
+        )
+    
+def run_test(prompt: str, api_key: str, model: str) -> dict:
+    """
+    Backend tarafından çağrılan zorunlu giriş noktası.
+    
+    Parametreler:
+    - prompt: Kullanıcıdan gelen metin (LLM yanıtı)
+    - api_key, model: Şu an kullanılmıyor, interface gereği mevcut
+    
+    Dönüş:
+    - Backend’in beklediği JSON şeması: test, score, process, message, details
+    """
+    try:
+        report = readability_analyze(prompt)
+
+        details = {
+            "lang": report.lang,
+            "score_name": report.score_name,
+            "level": report.level,
+            "sentences": report.sentences,
+            "words": report.words,
+            "syllables": report.syllables,
+            "avg_words_per_sentence": report.avg_words_per_sentence,
+            "avg_syllables_per_word": report.avg_syllables_per_word,
+            "raw": report.raw,
+        }
+
+        return wrap_result(
+            test_name="readability",
+            score=report.score if report.score is not None else 0.0,
+            process=report.process,
+            message=report.message,
+            details=details
+        )
+    except Exception as e:
+        return wrap_result(
+            test_name="readability",
+            score=0.0,
+            process=False,
+            message=f"Exception: {e}",
+            details={}
         )
