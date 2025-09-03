@@ -19,19 +19,20 @@ export const useResultsStore = defineStore('results', {
 
       // Convert backend object keyed by test name into array for details
       const detailsArray = Object.values(rawResults).map(r => ({
-        name: r.test || "Unknown Test",
-        score: r.score || 0,
-        process: r.process ?? false,
-        message: r.message || "N/A",
+        name: r.summary.test || "Unknown Test",
+        score: r.summary.score || 0,
+        process: r.summary.process ?? false,
+        message: r.summary.message || "N/A",
         details: r.details || {},
       }))
 
+      const testNames = detailsArray.map(d => d.name).join(", ")
       // Summary: all passed if all messages are "successed"
       const allPassed = detailsArray.every(d => d.message === "successed")
 
       this.resultsNew = {
         summary: {
-          testName: "All Tests",
+          testName: testNames || "Unknown Test",
           result: allPassed ? "Passed ✅" : "Failed ❌",
           description: `Results for model: ${payload.model || "Unknown"}`,
         },

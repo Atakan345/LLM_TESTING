@@ -116,6 +116,7 @@ async function handleRun() {
 
   try {
     // Call Pinia action which sends data to backend
+    // selected test models and custom prompts
     const data = await store.runAllTests(keys, customPrompts.value)
     
     // Store backend results in resultsStore
