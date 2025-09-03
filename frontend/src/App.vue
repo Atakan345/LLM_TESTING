@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen flex flex-col">
+  <div class="h-screen flex flex-col overflow-hidden">
     <!-- Navbar with toggle button -->
     <Navbar @toggle-sidebar="isSidebarOpen = !isSidebarOpen" />
 
@@ -11,7 +11,7 @@
         class="flex-shrink-0"
       />
 
- <!-- Toggle button positioned at sidebar edge -->
+      <!-- Toggle button -->
       <div class="relative w-10">
         <button
           @click="isSidebarOpen = !isSidebarOpen"
@@ -23,7 +23,6 @@
            transition-all duration-200"
           :aria-label="isSidebarOpen ? 'Close sidebar' : 'Open sidebar'"
         >
-          <!-- Arrow pointing left when open (to close), right when closed (to open) -->
           <svg 
             class="w-3 h-3 text-gray-600 transition-transform duration-200" 
             :class="{ 'rotate-180': !isSidebarOpen }"
@@ -37,14 +36,16 @@
       </div>
 
       <!-- Main content area -->
-      <main class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+      <main class="flex-1 p-4 md:p-6 lg:p-8 flex flex-col overflow-hidden">
         <router-view />
       </main>
+
     </div>
 
     <Footer />
   </div>
 </template>
+
 
 
 <script setup>

@@ -1,14 +1,9 @@
 import { defineStore } from 'pinia'
-import rawModules from '../data/infocards_modules.json'
 import axios from 'axios'
-import { useResultsStore } from './results'
+import rawModules from '../data/infocards_modules.json'
 
-// Utility
-function generateId(prefix = 'id') {
-  return `${prefix}_${Math.random().toString(36).slice(2, 9)}`
-}
-
-// TEST_MODULES
+// TEST_MODULES is an array of test module objects with key, name, description, and sample prompts
+// Loaded from the JSON file in /data
 export const TEST_MODULES = Object.entries(rawModules).map(([id, v]) => ({
   key: id,
   name: v.title,
@@ -16,54 +11,42 @@ export const TEST_MODULES = Object.entries(rawModules).map(([id, v]) => ({
   samplePrompts: v.samplePrompts || [],
 }))
 
+// Pinia store for the app
 export const useAppStore = defineStore('app', {
   state: () => ({
-    models: [],
-    selectedModelId: null,
-    isRunning: false,
-    testProgress: 0,
+    // Single AI model object: name, API key, optional URL
+    model: { name: '', apiKey: '', url: '' },
+    isRunning: false,      // Flag for UI: tests are running
+    testProgress: 0,       // Numeric progress for progress bar
   }),
-  getters: {
-    selectedModel(state) {
-      return state.models.find(m => m.id === state.selectedModelId) || null
-    },
-  },
   actions: {
-    addModel(model) {
-      const withId = { ...model, id: generateId('model') }
-      this.models.push(withId)
-      if (!this.selectedModelId) this.selectedModelId = withId.id
+    // Set model data from Sidebar input
+    setModel({ name, apiKey, url }) {
+      this.model = { name, apiKey, url }
     },
-    deleteModel(id) {
-      this.models = this.models.filter(m => m.id !== id)
-      if (this.selectedModelId === id) {
-        this.selectedModelId = this.models[0]?.id || null
-      }
-    },
-    selectModel(id) {
-      this.selectedModelId = id
-    },
+
+    // Run selected tests by sending model info and prompts to backend
     async runAllTests(selectedTestKeys = [], customPrompts = {}) {
-      const resultsStore = useResultsStore()
-      this.isRunning = true
+      this.isRunning = true      // start running
       this.testProgress = 0
 
-      const keys = selectedTestKeys.length ? selectedTestKeys : TEST_MODULES.map(m => m.key)
-      resultsStore.clearResults()
-
       try {
+        // POST request to backend
+        // The backend expects: model name, API key, optional URL, selected test keys, and custom prompts
         const response = await axios.post("http://localhost:5000/run-tests", {
-          model: this.selectedModel.name,
-          api_key: this.selectedModel.apiKey,
-          tests: keys,
-          prompts: customPrompts
+          model: this.model.name,
+          api_key: this.model.apiKey,
+          url: this.model.url,
+          tests: selectedTestKeys,
+          prompts: customPrompts,
         })
 
-        if (response.data?.results) {
-          resultsStore.setResults(response.data.results)
-        }
+        // Return backend results to component
+        return response.data
+
       } catch (err) {
         console.error("Failed to run tests:", err)
+        throw err     // re-throw for the component to handle
       } finally {
         this.isRunning = false
         this.testProgress = 100
