@@ -1,9 +1,8 @@
-# backend/tests/common.py
+# backend/tests/openrouter.py
 
 import requests
 
-# OpenRouter API URL (default)
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+# OpenRouter API URL (default) OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 class OpenRouterError(RuntimeError):
     """OpenRouter çağrılarında oluşabilecek hatalar için."""
@@ -13,6 +12,7 @@ def generate_with_openrouter(
     model: str,
     prompt: str,
     api_key: str,
+    url: str,
     temperature: float = 0.2,
     max_tokens: int = 512
 ) -> str:
@@ -44,13 +44,14 @@ def generate_with_openrouter(
 
     payload = {
         "model": model,
+        "url": url,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
 
     try:
-        r = requests.post(OPENROUTER_URL, headers=headers, json=payload, timeout=60)
+        r = requests.post(url, headers=headers, json=payload, timeout=60)
     except Exception as e:
         raise OpenRouterError(f"Request failed: {e}")
 

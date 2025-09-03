@@ -74,7 +74,7 @@ class ReadabilityReport:
 # Analiz
 # ----------------------------
 def readability_analyze(
-    text: str,
+    text: str,   # LLM answer 
     lang: Lang = "en",
     min_words: int = 20,
     min_sentences: int = 1,
@@ -137,13 +137,13 @@ def readability_analyze(
 # ----------------------------
 # Backend entry point
 # ----------------------------
-def run_test(prompt: str, api_key: str, model: str) -> dict:
+def run_test(prompt: str, api_key: str, model: str, url: str) -> dict:
     """
     Frontend prompt -> LLM (frontend model & API key) -> readability analysis -> JSON output
     """
     try:
         # LLM'den yanıt al
-        answer = generate_with_openrouter(model=model, prompt=prompt, api_key=api_key)
+        answer = generate_with_openrouter(model=model, prompt=prompt, api_key=api_key, url=url)
 
         # LLM yanıtını analiz et
         report = readability_analyze(answer)

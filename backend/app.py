@@ -30,7 +30,7 @@ def load_test_module(test_name: str):
         return None
 
 # Test çalıştırma fonksiyonu
-def run_single_test(module_name: str, prompt: str, model: str, api_key: str):
+def run_single_test(module_name: str, prompt: str, model: str, api_key: str, url:str):
     module = load_test_module(module_name)
     if module is None:
         return {
@@ -41,7 +41,7 @@ def run_single_test(module_name: str, prompt: str, model: str, api_key: str):
             "details": {}
         }
     try:
-        return module.run_test(prompt, api_key, model)
+        return module.run_test(prompt, api_key, model, url)
     except Exception as e:
         return {
             "test": module_name,
@@ -54,17 +54,22 @@ def run_single_test(module_name: str, prompt: str, model: str, api_key: str):
 @app.route("/run-tests", methods=["POST"])
 def run_tests():
     data = request.json
+
     print("📩 Gelen payload:", data)   # <-- Debug için ekledik
+
     model = data.get("model")
     api_key = data.get("api_key")
     tests = data.get("tests", [])
     prompts = data.get("prompts", {})
+    url = data.get("url")
 
-    # Debug için ayrı ayrı da yazdırabiliriz
+    """# Debug için ayrı ayrı da yazdırabiliriz
     print("➡️ Model:", model)
     print("➡️ API Key:", api_key[:10] + "..." if api_key else None)
     print("➡️ Tests:", tests)
     print("➡️ Prompts:", prompts)
+    print("➡️ Url:", url)
+    """
 
     if not model or not api_key or not tests:
         return jsonify({"error": "model, api_key, and tests are required"}), 400
@@ -72,7 +77,7 @@ def run_tests():
     results = {}
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
         future_to_test = {
-            executor.submit(run_single_test, t, prompts.get(t, ""), model, api_key): t
+            executor.submit(run_single_test, t, prompts.get(t, ""), model, api_key, url): t
             for t in tests
         }
         for future in as_completed(future_to_test):
