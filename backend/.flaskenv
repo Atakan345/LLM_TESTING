@@ -1,0 +1,4 @@
+FLASK_APP=app.py
+FLASK_ENV=development
+MAX_THREADS=16
+RESULTS_FOLDER=results
