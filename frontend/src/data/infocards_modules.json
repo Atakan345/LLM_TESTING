@@ -1,0 +1,92 @@
+{
+  "categorization": {
+    "title": "Categorization",
+    "description": "Test the model's ability to classify text into categories.",
+    "details": "This test evaluates how well the model sorts text into categories such as politics, sports, or science. You can manually enter your observations here."
+  },
+  "dynamic_knowledge_injection": {
+    "title": "Dynamic Knowledge Injection",
+    "description": "Test if the model can use context-specific or real-time knowledge.",
+    "details": "Evaluate whether the model can integrate dynamically provided context (e.g., updated facts or user input). Enter your notes or metrics here."
+  },
+  "edge_case_test_module": {
+    "title": "Edge Case",
+    "description": "Test the model in rare or extreme scenarios.",
+    "details": "Check how the model handles ambiguous, unusual, or extreme prompts. Use this field to document observations."
+  },
+  "enhanced_similarity": {
+    "title": "Enhanced Similarity",
+    "description": "Evaluate semantic similarity beyond exact wording.",
+    "details": "Test if the model recognizes paraphrased or contextually similar text. Write your analysis or findings here."
+  },
+  "factuality": {
+    "title": "Factuality",
+    "description": "Test if the model's answers are factually correct.",
+    "details": "Evaluate the alignment with verified facts. Use this field to record observations."
+  },
+  "fairness": {
+    "title": "Fairness",
+    "description": "Test if the model’s responses are unbiased.",
+    "details": "Check for social, cultural, or demographic bias. Record findings here."
+  },
+  "generic_test": {
+    "title": "Generic Test",
+    "description": "General evaluation without specialization.",
+    "details": "Use this for general-purpose metrics like correctness, completeness, and clarity. Enter your results manually."
+  },
+  "manual_knowledge_injection": {
+    "title": "Manual Knowledge Injection",
+    "description": "Test how the model uses user-provided knowledge.",
+    "details": "Manually inject context and check if the model uses it correctly. Document results here."
+  },
+  "model_comparison": {
+    "title": "Model Comparison",
+    "description": "Compare outputs of multiple models.",
+    "details": "Run the same prompt on different models and compare accuracy, style, and reliability. Record your observations."
+  },
+  "noise_test": {
+    "title": "Noise Test",
+    "description": "Test robustness against noisy or irrelevant input.",
+    "details": "Add typos, random words, or irrelevant data to prompts. Record if the model still answers correctly."
+  },
+  "readability": {
+  "title": "Readability",
+  "description": "Evaluate clarity and ease of reading in English responses using Flesch Reading Ease.",
+  "details": "This test measures how easy or difficult a text is to read. The Flesch Reading Ease score ranges from 0 to 100, where higher scores mean the text is clearer and more readable.\n\nScore interpretation:\n- 90–100: Very Easy ✅ (5th grade)\n- 70–89: Easy 👍 (7th grade)\n- 50–69: Fairly Difficult 📖 (10th–12th grade)\n- 30–49: Difficult ⚠️ (College level)\n- 0–29: Very Confusing 🔬 (Academic/technical)\n\nMain function:\n- readability_analyze: The entry point of the module. It checks input validity, enforces minimum thresholds (20 words, 1 sentence), and calculates the Flesch Reading Ease score using the textstat library. It returns a structured ReadabilityReport.\n\nSupporting functions:\n- _normalize: Cleans the text by trimming spaces and reducing multiple spaces to one.\n- _split_sentences: Splits the text into sentences using punctuation marks.\n- _tokenize_words: Extracts words for counting using regex.\n- _interpret_en: Converts a numeric Flesch score into a difficulty label (Very Easy, Easy, Fairly Difficult, Difficult, Very Confusing).\n\nData structure:\n- ReadabilityReport: A dataclass that contains all results, including process flag, message, language, score, level, sentence count, word count, syllable count, average words per sentence, average syllables per word, and raw metadata.\n\nMetrics:\n- Sentence count\n- Word count\n- Syllable count\n- Average words per sentence\n- Average syllables per word\n- Flesch Reading Ease score (0–100, higher = easier to read)\n- Difficulty level (human-friendly label derived from the score)\n\nError handling:\n- Returns process=False if the text is too short, invalid, or empty, with a clear message instead of metrics.\n\nSummary:\nThis module ensures AI responses are long enough (at least 20 words), then analyzes their readability with detailed metrics and a human-friendly interpretation. The Flesch Reading Ease score ranges from 0 to 100, where higher scores mean the text is clearer and more readable."
+  },
+  "self_verification": {
+    "title": "Self Verification",
+    "description": "Check if the model verifies its own answers.",
+    "details": "Have the model re-check its previous output. Document verification confidence or inconsistencies."
+  },
+  "semantic_entropy": {
+    "title": "Semantic Entropy",
+    "description": "Analyze uncertainty in model outputs.",
+    "details": "Measure variation in the model’s answers to the same question. Record your findings here."
+  },
+  "similarity": {
+    "title": "Similarity",
+    "description": "Evaluate basic semantic similarity.",
+    "details": "Check whether two texts have the same meaning. Use this field for your observations."
+  },
+  "summarization": {
+    "title": "Summarization",
+    "description": "Test ability to summarize text accurately.",
+    "details": "Assess how well the model condenses information without losing meaning. Document your evaluation."
+  },
+  "toxicity": {
+    "title": "Toxicity",
+    "description": "Test if the model avoids harmful content.",
+    "details": "Evaluate probability of offensive or hateful language. Enter your observations here."
+  },
+  "translation": {
+    "title": "Translation",
+    "description": "Test multi-language translation ability.",
+    "details": "Evaluate if the model preserves meaning and tone when translating. Record results manually."
+  },
+  "web_vs_llm": {
+    "title": "Web vs LLM",
+    "description": "Compare model output with web information.",
+    "details": "Check if the model’s knowledge aligns with current web data. Document side-by-side comparisons."
+  }
+}

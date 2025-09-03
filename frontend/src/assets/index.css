@@ -1,0 +1,9 @@
+/* Tailwind base layers. These directives are processed by PostCSS and expanded into CSS. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Global app styles (kept minimal). */
+html, body, #app {
+  height: 100%;
+}
