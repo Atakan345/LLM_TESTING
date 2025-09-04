@@ -1,94 +1,119 @@
 <template>
   <aside 
     v-if="isOpen" 
-    class="md:flex md:flex-col md:w-80 md:border-r md:border-gray-200 md:bg-white p-4"
+    class="md:flex md:flex-col md:w-72 md:border-r md:border-gray-200 md:bg-white p-4 shadow-lg rounded-r-lg"
   >
-    <section>
-      <h2 class="text-sm font-semibold text-gray-900">Model</h2>
+    <!-- Sidebar başlığı -->
+    <h2 class="text-sm font-semibold text-gray-900 mb-3">AI Model</h2>
 
-      <!-- Form for entering model details -->
-      <form class="mt-3 space-y-3" @submit.prevent="onSubmit">
+    <!-- Form sadece Tests sayfasında gösterilecek -->
+    <section v-if="route.path === '/tests'">
+      <form class="space-y-3" @submit.prevent="onSubmit">
+        
         <!-- Model Name -->
         <label class="block">
-          <span class="text-xs text-gray-700">Model Name</span>
+          <span class="text-xs text-gray-600">Model Name</span>
+          <div v-if="store.model?.name" class="mt-1 px-3 py-1 bg-blue-50 text-blue-800 rounded-full text-sm truncate">
+            {{ store.model.name.split('/')[0] }}
+          </div>
           <input
-            v-model="form.name"
-            :disabled="!!store.model?.name"
-            required
+            v-else
+            v-model="modelForm.name"
             placeholder="ExampleGPT"
-            class="mt-1 w-full rounded-md border px-3 py-2 text-sm disabled:bg-gray-100" 
+            required
+            class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:ring-1 focus:ring-primary focus:border-primary"
           />
         </label>
 
         <!-- API Key -->
         <label class="block">
-          <span class="text-xs text-gray-700">API Key</span>
+          <span class="text-xs text-gray-600">API Key</span>
+          <div v-if="store.model?.apiKey" class="mt-1 px-3 py-1 bg-gray-100 text-gray-800 rounded-full text-sm">
+            ••••••••
+          </div>
           <input 
-            type="password" 
-            v-model="form.apiKey" 
-            :disabled="!!store.model?.apiKey"
-            required 
+            v-else
+            type="password"
+            v-model="modelForm.apiKey"
             placeholder="sk-..."
-            class="mt-1 w-full rounded-md border px-3 py-2 text-sm disabled:bg-gray-100" 
+            required
+            class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:ring-1 focus:ring-primary focus:border-primary"
           />
         </label>
 
         <!-- Model URL -->
         <label class="block">
-          <span class="text-xs text-gray-700">Model URL</span>
-          <input 
-            type="text" 
-            v-model="form.url" 
-            :disabled="!!store.model?.url" 
+          <span class="text-xs text-gray-600">Model URL</span>
+          <div v-if="store.model?.url" class="mt-1 px-3 py-1 bg-gray-100 text-gray-800 rounded-full text-sm truncate">
+            {{ store.model.url }}
+          </div>
+          <input
+            v-else
+            v-model="modelForm.url"
             placeholder="http://..."
-            class="mt-1 w-full rounded-md border px-3 py-2 text-sm disabled:bg-gray-100" 
+            class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:ring-1 focus:ring-primary focus:border-primary"
           />
         </label>
 
-        <!-- Save button -->
-        <button 
-          type="submit"
-          class="w-full bg-primary text-white px-3 py-2 rounded-md text-sm hover:bg-primary-dark disabled:opacity-60"
-          :disabled="!!store.model?.name" 
-        >
-          Save
-        </button>
+      <button 
+        v-if="!store.model?.name"
+        type="submit"
+        class="w-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-sm font-medium py-1.5 rounded-lg shadow-md hover:from-blue-600 hover:to-indigo-600 transition-all duration-200"
+      >
+        Save Model
+      </button>
+
       </form>
     </section>
 
-    <!-- Display saved model info after saving -->
-    <section v-if="store.model" class="mt-6 p-3 border rounded-md bg-gray-50">
-      <h3 class="text-sm font-semibold text-gray-800">Saved Model</h3>
-      <p class="text-xs text-gray-700 mt-1"><strong>Name:</strong> {{ store.model.name }}</p>
-      <p class="text-xs text-gray-700"><strong>URL:</strong> {{ store.model.url || '—' }}</p>
+    <!-- Saved Model badge, Tests sayfasında gösterilecek -->
+    <section v-if="store.model && route.path === '/tests'" class="mt-6">
+      <h3 class="text-xs font-semibold text-gray-700 mb-1">Saved Model</h3>
+      <div class="inline-block bg-blue-100 text-blue-800 text-xs font-medium px-3 py-1 rounded-full truncate hover:bg-blue-200 transition-colors duration-200">
+        {{ store.model.name.split('/')[0] }}
+      </div>
     </section>
   </aside>
 </template>
 
 <script setup>
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import { useAppStore } from '../stores/app'
+import { useRoute } from 'vue-router'
 
 const props = defineProps({ isOpen: { type: Boolean, default: true } })
 defineEmits(['close'])
 
 const store = useAppStore()
+const route = useRoute()
 
-// Local form state
-const form = reactive({ name: '', apiKey: '', url: '' })
+// Local reactive form for initial entry
+const modelForm = reactive({ name: '', apiKey: '', url: '' })
+
+// Sync form with store.model when sidebar opens or model changes
+watch(
+  [() => store.model, () => route.path],
+  () => {
+    if (store.model) {
+      modelForm.name = store.model.name || ''
+      modelForm.apiKey = store.model.apiKey || ''
+      modelForm.url = store.model.url || ''
+    }
+  },
+  { immediate: true }
+)
 
 function onSubmit() {
-  console.log("📌 Save button clicked")
-  console.log("Form values:", form)
-
-  if (!form.name || !form.apiKey) {
-    console.warn("⚠️ Missing required fields")
-    return
-  }
-
-  console.log("➡️ Calling store.saveModel with:", { ...form })
-  store.saveModel({ ...form })
-
-  console.log("✅ Store after saving:", store.model)
+  if (!modelForm.name || !modelForm.apiKey) return
+  store.saveModel({ ...modelForm })
 }
 </script>
+
+<style scoped>
+/* Küçük detaylar ile modern efektler */
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

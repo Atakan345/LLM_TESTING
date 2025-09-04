@@ -3,18 +3,32 @@
   <div class="flex-1 flex items-center justify-center overflow-hidden">
     <!-- Big card -->
     <div class="w-full max-w-5xl bg-white border border-gray-200 rounded-lg p-6 shadow-sm flex flex-col gap-6 h-full">
+      
+      <!-- Header with title + Run button -->
+      <div class="flex items-center justify-between">
+        <h1 class="text-xl font-bold text-gray-900">Tests</h1>
+        <button
+          type="button"
+          class="inline-flex items-center justify-center rounded-md bg-primary text-white text-sm font-medium px-4 py-2 hover:bg-primary-dark disabled:opacity-60 disabled:cursor-not-allowed"
+          :disabled="store.isRunning"
+          @click="handleRun"
+        >
+          Run All Tests
+        </button>
+      </div>
+
+      <!-- Info text -->
+      <p class="text-sm text-gray-600">
+        Select which modules to run. If none are selected, all will run.
+      </p>
+
       <!-- Test modules -->
       <div class="flex-1 overflow-hidden flex flex-col">
-        <h1 class="text-xl font-bold text-gray-900">Tests</h1>
-        <p class="text-sm text-gray-600 mt-1">
-          Select which modules to run. If none are selected, all will run.
-        </p>
-
         <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 overflow-y-auto pr-2">
           <div
             v-for="module in modules"
             :key="module.key"
-            class="border border-gray-200 rounded-md p-3"
+            class="border border-gray-200 rounded-md p-3 relative group"
           >
             <label class="flex items-start gap-2">
               <input
@@ -24,7 +38,12 @@
               />
               <div>
                 <div class="text-sm font-medium text-gray-900">{{ module.name }}</div>
-                <div class="text-xs text-gray-600">{{ module.description }}</div>
+                <!-- Description only on hover -->
+                <div
+                  class="absolute left-2 top-full mt-1 hidden group-hover:block bg-gray-800 text-white text-xs rounded-md px-2 py-1 shadow-md z-10"
+                >
+                  {{ module.description }}
+                </div>
               </div>
             </label>
 
@@ -43,29 +62,14 @@
         </div>
       </div>
 
-      <!-- Runner -->
-      <div class="border-t pt-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-lg font-semibold text-gray-900">Runner</h2>
-          <span class="text-sm text-gray-600" v-if="store.isRunning">
+      <!-- Runner compact -->
+      <div v-if="store.isRunning" class="border-t pt-3">
+        <div class="flex items-center gap-3">
+          <ProgressBar :value="store.testProgress" class="flex-1" />
+          <span class="text-sm text-gray-600 w-12 text-right">
             {{ store.testProgress }}%
           </span>
         </div>
-
-        <!-- Progress bar -->
-        <div class="mt-3" v-if="store.isRunning">
-          <ProgressBar :value="store.testProgress" />
-        </div>
-
-        <!-- Run button -->
-        <button
-          type="button"
-          class="mt-4 inline-flex items-center justify-center rounded-md bg-primary text-white text-sm font-medium px-4 py-2 hover:bg-primary-dark disabled:opacity-60 disabled:cursor-not-allowed"
-          :disabled="store.isRunning"
-          @click="handleRun"
-        >
-          Run Tests
-        </button>
       </div>
     </div>
   </div>
@@ -115,14 +119,8 @@ async function handleRun() {
   const keys = selected.value.size ? Array.from(selected.value) : TEST_MODULES.map(m => m.key)
 
   try {
-    // Call Pinia action which sends data to backend
-    // selected test models and custom prompts
     const data = await store.runAllTests(keys, customPrompts.value)
-    
-    // Store backend results in resultsStore
     resultsStore.setResults(data)
-    
-    // Navigate to Results page
     router.push("/results")
   } catch (err) {
     console.error("Error running tests:", err)
@@ -132,5 +130,4 @@ async function handleRun() {
     store.testProgress = 100
   }
 }
-
 </script>
