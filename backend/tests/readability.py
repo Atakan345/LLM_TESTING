@@ -162,7 +162,7 @@ def run_test(prompt: str, api_key: str, model: str, url: str) -> dict:
         }
 
         return wrap_result(
-            test_name="readability",
+            test_name="Readability",
             score=report.score if report.score is not None else 0.0,
             process=report.process,
             message=report.message,
@@ -172,7 +172,7 @@ def run_test(prompt: str, api_key: str, model: str, url: str) -> dict:
 
     except Exception as e:
         return wrap_result(
-            test_name="readability",
+            test_name="Readability",
             score=0.0,
             process=False,
             message=f"Exception: {e}",

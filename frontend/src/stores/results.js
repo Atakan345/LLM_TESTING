@@ -35,20 +35,24 @@ export const useResultsStore = defineStore('results', {
         model: r.summary?.model || "Unknown",
       }))
 
-      // Join all test names for summary
-      const testNames = detailsArray.map(d => d.name).join(", ")
+      // Split into passed and failed arrays
+      const passed = detailsArray
+        .filter(d => d.message?.toLowerCase().includes("success"))
+        .map(d => d.name)
 
-      // Determine if all tests passed
-      const allPassed = detailsArray.every(d => d.message.toLowerCase() === "success")
+      const failed = detailsArray
+        .filter(d => !d.message?.toLowerCase().includes("success"))
+        .map(d => d.name)
 
-      const modelsUsed = [...new Set(detailsArray.map(d => d.model))].join(", ") // benzersiz modelleri listele
+      // Since there’s only one model, just grab it from the first detail
+      const modelName = detailsArray[0]?.model || "Unknown"
 
       // Update the new results store
       this.resultsNew = {
         summary: {
-          testName: testNames || "Unknown Test",
-          result: allPassed ? "Passed ✅" : "Failed ❌",
-          description: `Results for model: ${modelsUsed || "Unknown"}`, // Include model name
+          modelName: modelName,
+          passed,
+          failed,
         },
         details: detailsArray,
       }

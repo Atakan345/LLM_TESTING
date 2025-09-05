@@ -59,7 +59,7 @@ const isSidebarOpen = ref(true) // default open for web
 const route = useRoute()
 
 // Sidebar'ın görünmemesi gereken sayfalar
-const noSidebarPages = ['Info', 'Results']
+const noSidebarPages = ['Info', 'Results', 'InfoDetail']
 
 const store = useAppStore()
 onMounted(() => {

@@ -57,7 +57,9 @@
           <!-- Top: test name and score -->
           <div>
             <h3 class="font-semibold text-gray-900 text-lg">{{ item.name }}</h3>
-            <p class="text-sm text-gray-700 mt-1">Score: <span class="font-medium">{{ item.score }}</span></p>
+            <p class="text-sm text-gray-700 mt-1">
+              Score: <span class="font-medium">{{ item.score }}</span>
+            </p>
           </div>
 
           <!-- Bottom: collapsible details -->

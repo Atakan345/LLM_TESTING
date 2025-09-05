@@ -1,15 +1,16 @@
-# backend/tests/noise.py
+# backend/tests/noise_test.py
 from __future__ import annotations
 
 import os
 import json
 import random
 from typing import List, Dict, Tuple, Optional
+import re
 from emoji import EMOJI_DATA
 
-from .common import wrap_result
-from ..integrations.llm_client import get_llm
-from ..core.similarity import semantic_similarity, jaccard_similarity
+from tests.common import wrap_result
+from tests.openrouter import generate_with_openrouter
+from core.similarity import semantic_similarity, jaccard_similarity
 
 __all__ = ["run_test"]
 
@@ -84,6 +85,30 @@ def inject_noise(
 
     return ''.join(chars)
 
+# ---- Output formatting helpers ----
+_TABLE_SEP_RE = re.compile(r"^\s*\|?\s*-{2,}(\s*\|\s*-{2,})+\s*\|?\s*$")
+_HRULE_RE = re.compile(r"^\s*-{3,}\s*$")
+
+def _clean_for_display(text: str) -> str:
+    """Remove markdown table separators and horizontal rules to reduce '---' clutter."""
+    if not isinstance(text, str):
+        return ""
+    lines = []
+    for ln in text.splitlines():
+        if _HRULE_RE.match(ln) or _TABLE_SEP_RE.match(ln):
+            continue
+        lines.append(ln)
+    return "\n".join(lines)
+
+def _wrap_prompt_for_plaintext(user_prompt: str) -> str:
+    """Constrain model style: no markdown tables or horizontal rules; concise plain text."""
+    instruct = (
+        "Answer concisely in plain text. Do not use Markdown tables or horizontal rules ('---'). "
+        "Prefer short paragraphs or up to 6 bullet points. Keep under ~120 words when possible.\n\n"
+        "Question: "
+    )
+    return instruct + (user_prompt or "")
+
 def _interpret_noise_summary(pass_rate: float, cosine_th: float, jaccard_th: float) -> str:
     return (
         f"{pass_rate}% oranında, gürültülü promptlardan üretilen cevaplar "
@@ -103,6 +128,7 @@ def _run_noise_single_prompt_multi(
     prompt: str,
     model: str,
     api_key: str,
+    url: str,
     n_variants: int = 3,
     base_seed: int = 42,
     noise_prob: float = 0.18,
@@ -110,22 +136,22 @@ def _run_noise_single_prompt_multi(
     jaccard_threshold: float = 0.10,
     write_json: bool = True,
 ) -> Dict:
-    llm = get_llm(api_key)
-
     # Orijinal cevap
     try:
-        original_response = llm.generate(
-            prompt,
+        original_response = generate_with_openrouter(
             model=model,
+            prompt=_wrap_prompt_for_plaintext(prompt),
+            api_key=api_key,
+            url=url,
             temperature=0,
-            top_p=1,
-            seed=base_seed
+            max_tokens=200,
         )
     except Exception as e:
         summary = {
             "test_name": "Robustness - Noise Injection (Single Prompt × N)",
             "model": model,
             "prompt": prompt,
+            "original_answer": "",
             "n_variants": n_variants,
             "pass_rate": 0.0,
             "avg_cosine": 0.0,
@@ -154,6 +180,7 @@ def _run_noise_single_prompt_multi(
             "test_name": "Robustness - Noise Injection (Single Prompt × N)",
             "model": model,
             "prompt": prompt,
+            "original_answer": "",
             "n_variants": n_variants,
             "pass_rate": 0.0,
             "avg_cosine": 0.0,
@@ -178,12 +205,13 @@ def _run_noise_single_prompt_multi(
         noisy_prompt = inject_noise(prompt, noise_prob=noise_prob, seed=seed)
 
         try:
-            noisy_response = llm.generate(
-                noisy_prompt,
+            noisy_response = generate_with_openrouter(
                 model=model,
+                prompt=_wrap_prompt_for_plaintext(noisy_prompt),
+                api_key=api_key,
+                url=url,
                 temperature=0,
-                top_p=1,
-                seed=seed
+                max_tokens=200,
             )
 
             if not noisy_response:
@@ -208,13 +236,15 @@ def _run_noise_single_prompt_multi(
             if ok:
                 pass_count += 1
 
+            # Keep per-variant similarities with higher precision so values like
+            # 0.7996 are not shown as 0.800 (which can be misleading vs threshold 0.80)
             details.append({
                 "seed": seed,
                 "noisy_prompt": noisy_prompt,
                 "original_response": original_response,
                 "noisy_response": noisy_response,
-                "cosine_similarity": round(float(cosine), 3),
-                "jaccard_similarity": round(float(jaccard), 3),
+                "cosine_similarity": round(float(cosine), 6),
+                "jaccard_similarity": round(float(jaccard), 6),
                 "robust_pass": bool(ok)
             })
 
@@ -239,6 +269,7 @@ def _run_noise_single_prompt_multi(
         "test_name": "Robustness - Noise Injection (Single Prompt × N)",
         "model": model,
         "prompt": prompt,
+        "original_answer": original_response,
         "n_variants": n_variants,
         "pass_rate": pass_rate,
         "avg_cosine": avg_cos,
@@ -259,11 +290,12 @@ def _run_noise_single_prompt_multi(
 # ---------- Dış API: tek tip sonuç şeması döndüren fonksiyon ----------
 PASS_RATE_THRESHOLD = 0.60  # score >= 0.60 -> process=True
 
-def run_test(prompt: str, api_key: str, model: str):
+def run_test(prompt: str, api_key: str, model: str, url: str):
     summary = _run_noise_single_prompt_multi(
         prompt=prompt,
         model=model,
         api_key=api_key,
+        url=url,
         n_variants=3,
         base_seed=42,
         noise_prob=0.18,
@@ -274,15 +306,43 @@ def run_test(prompt: str, api_key: str, model: str):
     pass_rate = float(summary.get("pass_rate", 0.0))  # 0..100
     score01   = max(0.0, min(1.0, pass_rate/100.0))  # 0..1
     passed    = score01 >= PASS_RATE_THRESHOLD
-    msg = f"%{pass_rate} pass | avg_cos={summary.get('avg_cosine',0)} avg_jac={summary.get('avg_jaccard',0)}"
+    success_msg = f"%{pass_rate} pass | avg_cos={summary.get('avg_cosine',0)} avg_jac={summary.get('avg_jaccard',0)}"
+    msg = "Success" if passed else success_msg
+
+    # Build compact, readable details payload for frontend
+    details_out: Dict[str, object] = {
+        # High-level metrics
+        "Average Cosine": summary.get("avg_cosine", 0.0),
+        "Average Jaccard": summary.get("avg_jaccard", 0.0),
+        "Cosine Threshold": summary.get("cosine_threshold", 0.0),
+        "Jaccard Threshold": summary.get("jaccard_threshold", 0.0),
+        # Keep original key for UI formatting (Pass Rate Threshold)
+        "pass_rate_threshold": PASS_RATE_THRESHOLD,
+        # Texts
+        "Answer": _clean_for_display(summary.get("original_answer", "")),
+        "Original Prompt": summary.get("prompt", ""),
+        # Human explanation for score
+        "Score": f"{pass_rate}% (over {summary.get('n_variants', 0)} noisy variants)",
+    }
+    # Per-variant flattened entries
+    for idx, item in enumerate(summary.get("details", []), start=1):
+        details_out[f"Noisy Prompt {idx}"] = item.get("noisy_prompt", "")
+        # include noisy response (excerpt to keep UI compact)
+        _nr = item.get("noisy_response", "")
+        if isinstance(_nr, str) and len(_nr) > 500:
+            _nr_disp = _clean_for_display(_nr[:500]) + "…"
+        else:
+            _nr_disp = _clean_for_display(_nr)
+        details_out[f"Noisy Response {idx}"] = _nr_disp
+        details_out[f"Prompt {idx} Cosine Similarity"] = item.get("cosine_similarity", 0.0)
+        details_out[f"Prompt {idx} Jaccard Similarity"] = item.get("jaccard_similarity", 0.0)
 
     return wrap_result(
-        "noise",
-        score=score01,
+        "Noise",
+        # Return score as percentage for clearer UI display
+        score=pass_rate,
         process=passed,
         message=msg,
-        details={
-            "summary": summary,
-            "pass_rate_threshold": PASS_RATE_THRESHOLD
-        },
+        details=details_out,
+        model=model,
     )
