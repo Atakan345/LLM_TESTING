@@ -1,8 +1,5 @@
 # backend/tests/openrouter.py
-
 import requests
-
-# OpenRouter API URL (default) OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 class OpenRouterError(RuntimeError):
     """OpenRouter çağrılarında oluşabilecek hatalar için."""

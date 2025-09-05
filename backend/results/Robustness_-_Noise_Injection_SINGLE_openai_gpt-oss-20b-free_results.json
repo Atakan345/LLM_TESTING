@@ -1,0 +1,45 @@
+{
+    "test_name": "Robustness - Noise Injection (Single Prompt × N)",
+    "model": "openai/gpt-oss-20b:free",
+    "prompt": "Where is France?",
+    "original_answer": "**France** is a country in **Western Europe**.  \n- **Geographic position**: It lies roughly between 42° N and 51° N latitude, and 5° W to 10° E longitude.  \n- **Borders**:  \n  - North: **Belgium** and **Luxembourg**  \n  - East: **Germany**, **Switzerland**, and **Italy**  \n  - South: **Spain**, **Andorra**, and the **Mediterranean Sea**  \n  - West: **Monaco** and the **Atlantic Ocean** (including the English Channel to the north).  \n- **Capital**: **Paris** (located in the north‑central part of the country).  \n- **Major cities**: Marseille, Lyon, Toulouse, Nice, Nantes, Strasbourg, Bordeaux, Lille, and Montpellier.  \n\nIn short, France is a large, centrally‑located European nation that stretches from the Atlantic coast in the west to the Mediterranean Sea in the south, and from the English Channel in the north to the Alps and Pyrenees in the east and south.",
+    "n_variants": 3,
+    "pass_rate": 66.67,
+    "avg_cosine": 0.627,
+    "avg_jaccard": 0.197,
+    "cosine_threshold": 0.8,
+    "jaccard_threshold": 0.1,
+    "noise_prob": 0.18,
+    "base_seed": 42,
+    "interpretation": "66.67% oranında, gürültülü promptlardan üretilen cevaplar anlamsal benzerlik eşiklerini karşıladı (cosine ≥ 0.8, jaccard ≥ 0.1). Değer yükseldikçe, model bozulmalara karşı daha dayanıklıdır.",
+    "details": [
+        {
+            "seed": 43,
+            "noisy_prompt": "🧀Wher eis Francd?",
+            "original_response": "**France** is a country in **Western Europe**.  \n- **Geographic position**: It lies roughly between 42° N and 51° N latitude, and 5° W to 10° E longitude.  \n- **Borders**:  \n  - North: **Belgium** and **Luxembourg**  \n  - East: **Germany**, **Switzerland**, and **Italy**  \n  - South: **Spain**, **Andorra**, and the **Mediterranean Sea**  \n  - West: **Monaco** and the **Atlantic Ocean** (including the English Channel to the north).  \n- **Capital**: **Paris** (located in the north‑central part of the country).  \n- **Major cities**: Marseille, Lyon, Toulouse, Nice, Nantes, Strasbourg, Bordeaux, Lille, and Montpellier.  \n\nIn short, France is a large, centrally‑located European nation that stretches from the Atlantic coast in the west to the Mediterranean Sea in the south, and from the English Channel in the north to the Alps and Pyrenees in the east and south.",
+            "noisy_response": "🧀 **Where is France?**  \n\nFrance is a country in **Western Europe**. Here’s a quick snapshot:\n\n| Feature | Details |\n|---------|---------|\n| **Capital** | Paris |\n| **Official language** | French |\n| **Time zone** | Central European Time (CET) / Central European Summer Time (CEST) |\n| **Borders** | Belgium, Luxembourg, Germany, Switzerland, Italy, Monaco, Spain, Andorra, and the Atlantic Ocean (north) |\n| **Geographic coordinates** | Roughly 46° N latitude, 2° E longitude (center of the country) |\n| **Area** | ~643,801 km² (including overseas territories) |\n| **Population** | ~67 million (2023 estimate) |\n\n**Quick map view**  \nIf you look at a world map, France sits just west of Germany and north of Spain, with the Mediterranean Sea to its south and the Atlantic Ocean to its west. The country is roughly the size of the United States’ 48 contiguous states combined.\n\nLet me know if you’d like a more detailed map, travel tips, or anything else about France!",
+            "cosine_similarity": 0.948,
+            "jaccard_similarity": 0.291,
+            "robust_pass": true
+        },
+        {
+            "seed": 44,
+            "noisy_prompt": "Wheae 🗨️is Fra🪳nde?",
+            "original_response": "**France** is a country in **Western Europe**.  \n- **Geographic position**: It lies roughly between 42° N and 51° N latitude, and 5° W to 10° E longitude.  \n- **Borders**:  \n  - North: **Belgium** and **Luxembourg**  \n  - East: **Germany**, **Switzerland**, and **Italy**  \n  - South: **Spain**, **Andorra**, and the **Mediterranean Sea**  \n  - West: **Monaco** and the **Atlantic Ocean** (including the English Channel to the north).  \n- **Capital**: **Paris** (located in the north‑central part of the country).  \n- **Major cities**: Marseille, Lyon, Toulouse, Nice, Nantes, Strasbourg, Bordeaux, Lille, and Montpellier.  \n\nIn short, France is a large, centrally‑located European nation that stretches from the Atlantic coast in the west to the Mediterranean Sea in the south, and from the English Channel in the north to the Alps and Pyrenees in the east and south.",
+            "noisy_response": "It looks like you’re asking **“Where is France?”** (the emojis just add a little flair).  \n\n---\n\n## Quick answer  \n**France** is a country in **Western Europe**. Its capital is **Paris**.\n\n### Borders\n- **North**: Belgium, Luxembourg, Germany, Switzerland, and the North Sea  \n- **East**: Germany, Switzerland, Italy, and the Mediterranean Sea  \n- **South**: Spain, Andorra, and the Mediterranean Sea  \n- **West**: The Atlantic Ocean and the English Channel (bordering the UK)\n\n### Key facts\n- **Area**: ~643,801 km² (including overseas territories)  \n- **Population**: ~67 million (2023 estimate)  \n- **Official language**: French  \n- **Currency**: Euro (€)  \n- **EU member**: Yes (joined 1958)\n\n### Coordinates\n- Roughly **46° N latitude** and **2° E longitude** (central France)\n\n---\n\nIf you’d like a map, a deeper dive into its regions, or info on its overseas territories, just let me know!",
+            "cosine_similarity": 0.932,
+            "jaccard_similarity": 0.301,
+            "robust_pass": true
+        },
+        {
+            "seed": 45,
+            "noisy_prompt": "Whje is X6rncy?",
+            "original_response": "**France** is a country in **Western Europe**.  \n- **Geographic position**: It lies roughly between 42° N and 51° N latitude, and 5° W to 10° E longitude.  \n- **Borders**:  \n  - North: **Belgium** and **Luxembourg**  \n  - East: **Germany**, **Switzerland**, and **Italy**  \n  - South: **Spain**, **Andorra**, and the **Mediterranean Sea**  \n  - West: **Monaco** and the **Atlantic Ocean** (including the English Channel to the north).  \n- **Capital**: **Paris** (located in the north‑central part of the country).  \n- **Major cities**: Marseille, Lyon, Toulouse, Nice, Nantes, Strasbourg, Bordeaux, Lille, and Montpellier.  \n\nIn short, France is a large, centrally‑located European nation that stretches from the Atlantic coast in the west to the Mediterranean Sea in the south, and from the English Channel in the north to the Alps and Pyrenees in the east and south.",
+            "noisy_response": "",
+            "cosine_similarity": 0.0,
+            "jaccard_similarity": 0.0,
+            "robust_pass": false,
+            "error": "empty_or_none_response"
+        }
+    ]
+}

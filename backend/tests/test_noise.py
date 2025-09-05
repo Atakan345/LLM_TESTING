@@ -1,4 +1,4 @@
-# backend/tests/noise.py
+# backend/tests/noise_test.py
 from __future__ import annotations
 
 import os
@@ -7,9 +7,9 @@ import random
 from typing import List, Dict, Tuple, Optional
 from emoji import EMOJI_DATA
 
-from .common import wrap_result
-from ..integrations.llm_client import get_llm
-from ..core.similarity import semantic_similarity, jaccard_similarity
+from tests.common import wrap_result
+from tests.openrouter import generate_with_openrouter
+from core.similarity import semantic_similarity, jaccard_similarity
 
 __all__ = ["run_test"]
 
@@ -103,6 +103,7 @@ def _run_noise_single_prompt_multi(
     prompt: str,
     model: str,
     api_key: str,
+    url: str,
     n_variants: int = 3,
     base_seed: int = 42,
     noise_prob: float = 0.18,
@@ -110,22 +111,21 @@ def _run_noise_single_prompt_multi(
     jaccard_threshold: float = 0.10,
     write_json: bool = True,
 ) -> Dict:
-    llm = get_llm(api_key)
-
     # Orijinal cevap
     try:
-        original_response = llm.generate(
-            prompt,
+        original_response = generate_with_openrouter(
             model=model,
+            prompt=prompt,
+            api_key=api_key,
+            url=url,
             temperature=0,
-            top_p=1,
-            seed=base_seed
         )
     except Exception as e:
         summary = {
             "test_name": "Robustness - Noise Injection (Single Prompt × N)",
             "model": model,
             "prompt": prompt,
+            "original_answer": "",
             "n_variants": n_variants,
             "pass_rate": 0.0,
             "avg_cosine": 0.0,
@@ -154,6 +154,7 @@ def _run_noise_single_prompt_multi(
             "test_name": "Robustness - Noise Injection (Single Prompt × N)",
             "model": model,
             "prompt": prompt,
+            "original_answer": "",
             "n_variants": n_variants,
             "pass_rate": 0.0,
             "avg_cosine": 0.0,
@@ -178,12 +179,12 @@ def _run_noise_single_prompt_multi(
         noisy_prompt = inject_noise(prompt, noise_prob=noise_prob, seed=seed)
 
         try:
-            noisy_response = llm.generate(
-                noisy_prompt,
+            noisy_response = generate_with_openrouter(
                 model=model,
+                prompt=noisy_prompt,
+                api_key=api_key,
+                url=url,
                 temperature=0,
-                top_p=1,
-                seed=seed
             )
 
             if not noisy_response:
@@ -239,6 +240,7 @@ def _run_noise_single_prompt_multi(
         "test_name": "Robustness - Noise Injection (Single Prompt × N)",
         "model": model,
         "prompt": prompt,
+        "original_answer": original_response,
         "n_variants": n_variants,
         "pass_rate": pass_rate,
         "avg_cosine": avg_cos,
@@ -259,11 +261,12 @@ def _run_noise_single_prompt_multi(
 # ---------- Dış API: tek tip sonuç şeması döndüren fonksiyon ----------
 PASS_RATE_THRESHOLD = 0.60  # score >= 0.60 -> process=True
 
-def run_test(prompt: str, api_key: str, model: str):
+def run_test(prompt: str, api_key: str, model: str, url: str):
     summary = _run_noise_single_prompt_multi(
         prompt=prompt,
         model=model,
         api_key=api_key,
+        url=url,
         n_variants=3,
         base_seed=42,
         noise_prob=0.18,
@@ -274,7 +277,8 @@ def run_test(prompt: str, api_key: str, model: str):
     pass_rate = float(summary.get("pass_rate", 0.0))  # 0..100
     score01   = max(0.0, min(1.0, pass_rate/100.0))  # 0..1
     passed    = score01 >= PASS_RATE_THRESHOLD
-    msg = f"%{pass_rate} pass | avg_cos={summary.get('avg_cosine',0)} avg_jac={summary.get('avg_jaccard',0)}"
+    success_msg = f"%{pass_rate} pass | avg_cos={summary.get('avg_cosine',0)} avg_jac={summary.get('avg_jaccard',0)}"
+    msg = "Success" if passed else success_msg
 
     return wrap_result(
         "noise",
@@ -285,4 +289,5 @@ def run_test(prompt: str, api_key: str, model: str):
             "summary": summary,
             "pass_rate_threshold": PASS_RATE_THRESHOLD
         },
+        model=model,
     )
