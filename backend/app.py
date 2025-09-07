@@ -93,7 +93,6 @@ def run_tests():
                     "details": {}
                 }
 
-    print("Test sonuçları:", results)  # <-- Test sonuçlarını yazdır
     return jsonify({"results": results})
 
 if __name__ == "__main__":
