@@ -1,0 +1,27 @@
+{
+    "test_name": "Robustness - Noise Injection (Single Prompt × N)",
+    "model": "openai/gpt-oss-120b:free",
+    "prompt": "What are the benefits of renewable energy sources?",
+    "original_answer": "",
+    "n_variants": 3,
+    "pass_rate": 0.0,
+    "avg_cosine": 0.0,
+    "avg_jaccard": 0.0,
+    "cosine_threshold": 0.8,
+    "jaccard_threshold": 0.1,
+    "noise_prob": 0.18,
+    "base_seed": 42,
+    "interpretation": "Orijinal yanıt alınamadı: OpenRouter HTTP 404: {\"error\":{\"message\":\"No endpoints found matching your data policy (Free model publication). Configure: https://openrouter.ai/settings/privacy\",\"code\":404}}",
+    "details": [
+        {
+            "seed": 42,
+            "noisy_prompt": "What are the benefits of renewable energy sources?",
+            "original_response": "",
+            "noisy_response": "",
+            "cosine_similarity": 0.0,
+            "jaccard_similarity": 0.0,
+            "robust_pass": false,
+            "error": "OpenRouter HTTP 404: {\"error\":{\"message\":\"No endpoints found matching your data policy (Free model publication). Configure: https://openrouter.ai/settings/privacy\",\"code\":404}}"
+        }
+    ]
+}

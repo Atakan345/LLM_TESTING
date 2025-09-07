@@ -1,0 +1,44 @@
+{
+    "test_name": "Robustness - Noise Injection (Single Prompt × N)",
+    "model": "deepseek/deepseek-chat-v3.1:free",
+    "prompt": "What is the capital city of France?",
+    "original_answer": "Of course! The capital city of France is **Paris**.",
+    "n_variants": 3,
+    "pass_rate": 66.67,
+    "avg_cosine": 0.773,
+    "avg_jaccard": 0.13,
+    "cosine_threshold": 0.8,
+    "jaccard_threshold": 0.1,
+    "noise_prob": 0.18,
+    "base_seed": 42,
+    "interpretation": "66.67% oranında, gürültülü promptlardan üretilen cevaplar anlamsal benzerlik eşiklerini karşıladı (cosine ≥ 0.8, jaccard ≥ 0.1). Değer yükseldikçe, model bozulmalara karşı daha dayanıklıdır.",
+    "details": [
+        {
+            "seed": 43,
+            "noisy_prompt": "🧀Whati s the cadiatl city of Fr📼anc▶️e?",
+            "original_response": "Of course! The capital city of France is **Paris**.",
+            "noisy_response": "Of course! The capital city of **France is Paris**.\n\nHere are a few more interesting details about it:\n\n*   **Location:** It is located in the north-central part of France, on the river Seine.\n*   **Nickname:** It is often called \"The City of Light\" (*La Ville Lumière*).\n*   **Significance:** Paris is not only the political capital but also the leading center of culture, art, fashion, and gastronomy in France.\n\nFamous landmarks include the Eiffel Tower, the Louvre Museum, and the Notre-Dame Cathedral.",
+            "cosine_similarity": 0.861,
+            "jaccard_similarity": 0.175,
+            "robust_pass": true
+        },
+        {
+            "seed": 44,
+            "noisy_prompt": "Whaa i🗨️s the 🪳cdpital i🇲🇸t6y of Franc?",
+            "original_response": "Of course! The capital city of France is **Paris**.",
+            "noisy_response": "Of course! The capital city of France is **Paris**.\n\nHere are some key facts about Paris:\n\n*   **Location:** It is located in the north-central part of France, on the Seine River.\n*   **Nickname:** It is often called \"The City of Light\" (*La Ville Lumière*).\n*   **Famous Landmarks:** The Eiffel Tower, the Louvre Museum, Notre-Dame Cathedral, and the Arc de Triomphe.\n\nIt seems like your keyboard or autocorrect had a bit of a moment with the extra characters! But the answer is definitely **Paris**.",
+            "cosine_similarity": 0.885,
+            "jaccard_similarity": 0.164,
+            "robust_pass": true
+        },
+        {
+            "seed": 45,
+            "noisy_prompt": "Whj is tx6ecayita city of Fran🥗ce?",
+            "original_response": "Of course! The capital city of France is **Paris**.",
+            "noisy_response": "Of course! The city you're referring to is **Lyon**.\n\nIt's a major city in France, often considered the country's gastronomic capital, which is why you might see it associated with food emojis like the salad 🥗.\n\nHere's a breakdown of why Lyon is so famous for its food:\n\n### Why Lyon is the \"Gastronomic Capital of France\"\n\n1.  **Historical Roots:** In the 19th and early 20th centuries, Lyon was a hub for the silk industry. The female silk workers, known as **\"Les Mères Lyonnaises\"** (The Mothers of Lyon), were renowned for their incredible cooking. They started by cooking for the wealthy silk merchants and later opened their own restaurants, establishing a tradition of high-quality, refined local cuisine.\n\n2.  **The Bouchons:** These are traditional Lyonnais restaurants that serve hearty, rustic food. They are characterized by their cozy, often cramped atmosphere and menus featuring local specialties like:\n    *   **Salade Lyonnaise:** A salad with frisée lettuce, lardons (bacon bits), croutons, and a poached egg (hence the salad emoji 🥗).\n    *   **Quenelles:** Dumplings made of creamed fish or meat, often served with a rich sauce.\n    *   **Rosette:** A type of cured sausage.\n    *   **Poulet au Vinaigre:** Chicken cooked in a vinegar sauce.\n\n3.  **World-Renowned Chefs:** Lyon is the birthplace of some of the most famous chefs in the world, most notably **Paul Bocuse**. Known as \"the Pope of French Cuisine,\" he held three Michelin stars for over 50 years. His restaurant, L'Auberge du Pont de Collonges, was a pilgrimage site for food lovers. Other great chefs like Eugénie Brazier and Georges Blanc also hail from the Lyon region.\n\n4.  **Excellent Produce:** The city is located at the confluence of two rivers (the Rhône and the Saône) and is surrounded by rich farmland, providing access to exceptional ingredients like Charolais beef, Bresse poultry, and a wide variety of cheeses and wines from the Beaujolais and Rhône valleys.\n\nSo, while Paris is the political capital, **Lyon** is universally acknowledged as the heart and soul of French culinary tradition.",
+            "cosine_similarity": 0.573,
+            "jaccard_similarity": 0.052,
+            "robust_pass": false
+        }
+    ]
+}
