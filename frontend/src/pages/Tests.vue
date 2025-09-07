@@ -13,7 +13,7 @@
           :disabled="store.isRunning"
           @click="handleRun"
         >
-          Run All Tests
+          Run Tests
         </button>
       </div>
 

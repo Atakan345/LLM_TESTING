@@ -29,17 +29,18 @@
           {{ activeResults.summary.failed?.join(', ') || 'None' }}
         </p>
 
-        <!-- Success rate visualization -->
+        <!-- Tests execution rate visualization -->
         <div class="mt-4">
-          <span class="font-medium">Success Rate:</span>
+          <span class="font-medium">Tests Executed:</span>
           <div class="w-full h-4 bg-gray-200 rounded-full mt-1">
             <div
               class="h-4 bg-green-500 rounded-full"
               :style="{ width: successRate + '%' }"
             ></div>
           </div>
-          <p class="text-sm text-gray-600 mt-1">{{ successRate }}% passed</p>
+          <p class="text-sm text-gray-600 mt-1">{{ successRate }}% executed</p>
         </div>
+
       </div>
     </section>
 

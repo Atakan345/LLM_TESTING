@@ -11,7 +11,7 @@
     "jaccard_threshold": 0.1,
     "noise_prob": 0.18,
     "base_seed": 42,
-    "interpretation": "Orijinal yanıt alınamadı: OpenRouter HTTP 404: {\"error\":{\"message\":\"No endpoints found matching your data policy (Free model publication). Configure: https://openrouter.ai/settings/privacy\",\"code\":404}}",
+    "interpretation": "Orijinal yanıt alınamadı: OpenRouter HTTP 401: {\"error\":{\"message\":\"User not found.\",\"code\":401}}",
     "details": [
         {
             "seed": 42,
@@ -21,7 +21,7 @@
             "cosine_similarity": 0.0,
             "jaccard_similarity": 0.0,
             "robust_pass": false,
-            "error": "OpenRouter HTTP 404: {\"error\":{\"message\":\"No endpoints found matching your data policy (Free model publication). Configure: https://openrouter.ai/settings/privacy\",\"code\":404}}"
+            "error": "OpenRouter HTTP 401: {\"error\":{\"message\":\"User not found.\",\"code\":401}}"
         }
     ]
 }
