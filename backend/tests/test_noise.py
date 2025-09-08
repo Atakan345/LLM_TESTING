@@ -5,6 +5,7 @@ import os
 import json
 import random
 from typing import List, Dict, Tuple, Optional
+import re
 from emoji import EMOJI_DATA
 
 from tests.common import wrap_result
@@ -84,6 +85,30 @@ def inject_noise(
 
     return ''.join(chars)
 
+# ---- Output formatting helpers ----
+_TABLE_SEP_RE = re.compile(r"^\s*\|?\s*-{2,}(\s*\|\s*-{2,})+\s*\|?\s*$")
+_HRULE_RE = re.compile(r"^\s*-{3,}\s*$")
+
+def _clean_for_display(text: str) -> str:
+    """Remove markdown table separators and horizontal rules to reduce '---' clutter."""
+    if not isinstance(text, str):
+        return ""
+    lines = []
+    for ln in text.splitlines():
+        if _HRULE_RE.match(ln) or _TABLE_SEP_RE.match(ln):
+            continue
+        lines.append(ln)
+    return "\n".join(lines)
+
+def _wrap_prompt_for_plaintext(user_prompt: str) -> str:
+    """Constrain model style: no markdown tables or horizontal rules; concise plain text."""
+    instruct = (
+        "Answer concisely in plain text. Do not use Markdown tables or horizontal rules ('---'). "
+        "Prefer short paragraphs or up to 6 bullet points. Keep under ~120 words when possible.\n\n"
+        "Question: "
+    )
+    return instruct + (user_prompt or "")
+
 def _interpret_noise_summary(pass_rate: float, cosine_th: float, jaccard_th: float) -> str:
     return (
         f"{pass_rate}% oranında, gürültülü promptlardan üretilen cevaplar "
@@ -115,10 +140,11 @@ def _run_noise_single_prompt_multi(
     try:
         original_response = generate_with_openrouter(
             model=model,
-            prompt=prompt,
+            prompt=_wrap_prompt_for_plaintext(prompt),
             api_key=api_key,
             url=url,
             temperature=0,
+            max_tokens=200,
         )
     except Exception as e:
         summary = {
@@ -181,10 +207,11 @@ def _run_noise_single_prompt_multi(
         try:
             noisy_response = generate_with_openrouter(
                 model=model,
-                prompt=noisy_prompt,
+                prompt=_wrap_prompt_for_plaintext(noisy_prompt),
                 api_key=api_key,
                 url=url,
                 temperature=0,
+                max_tokens=200,
             )
 
             if not noisy_response:
@@ -209,13 +236,15 @@ def _run_noise_single_prompt_multi(
             if ok:
                 pass_count += 1
 
+            # Keep per-variant similarities with higher precision so values like
+            # 0.7996 are not shown as 0.800 (which can be misleading vs threshold 0.80)
             details.append({
                 "seed": seed,
                 "noisy_prompt": noisy_prompt,
                 "original_response": original_response,
                 "noisy_response": noisy_response,
-                "cosine_similarity": round(float(cosine), 3),
-                "jaccard_similarity": round(float(jaccard), 3),
+                "cosine_similarity": round(float(cosine), 6),
+                "jaccard_similarity": round(float(jaccard), 6),
                 "robust_pass": bool(ok)
             })
 
@@ -280,14 +309,40 @@ def run_test(prompt: str, api_key: str, model: str, url: str):
     success_msg = f"%{pass_rate} pass | avg_cos={summary.get('avg_cosine',0)} avg_jac={summary.get('avg_jaccard',0)}"
     msg = "Success" if passed else success_msg
 
+    # Build compact, readable details payload for frontend
+    details_out: Dict[str, object] = {
+        # High-level metrics
+        "Average Cosine": summary.get("avg_cosine", 0.0),
+        "Average Jaccard": summary.get("avg_jaccard", 0.0),
+        "Cosine Threshold": summary.get("cosine_threshold", 0.0),
+        "Jaccard Threshold": summary.get("jaccard_threshold", 0.0),
+        # Keep original key for UI formatting (Pass Rate Threshold)
+        "pass_rate_threshold": PASS_RATE_THRESHOLD,
+        # Texts
+        "Answer": _clean_for_display(summary.get("original_answer", "")),
+        "Original Prompt": summary.get("prompt", ""),
+        # Human explanation for score
+        "Score": f"{pass_rate}% (over {summary.get('n_variants', 0)} noisy variants)",
+    }
+    # Per-variant flattened entries
+    for idx, item in enumerate(summary.get("details", []), start=1):
+        details_out[f"Noisy Prompt {idx}"] = item.get("noisy_prompt", "")
+        # include noisy response (excerpt to keep UI compact)
+        _nr = item.get("noisy_response", "")
+        if isinstance(_nr, str) and len(_nr) > 500:
+            _nr_disp = _clean_for_display(_nr[:500]) + "…"
+        else:
+            _nr_disp = _clean_for_display(_nr)
+        details_out[f"Noisy Response {idx}"] = _nr_disp
+        details_out[f"Prompt {idx} Cosine Similarity"] = item.get("cosine_similarity", 0.0)
+        details_out[f"Prompt {idx} Jaccard Similarity"] = item.get("jaccard_similarity", 0.0)
+
     return wrap_result(
-        "noise",
-        score=score01,
+        test_name="noise",
+        # Return score as percentage for clearer UI display
+        score=pass_rate,
         process=passed,
         message=msg,
-        details={
-            "summary": summary,
-            "pass_rate_threshold": PASS_RATE_THRESHOLD
-        },
+        details=details_out,
         model=model,
     )
