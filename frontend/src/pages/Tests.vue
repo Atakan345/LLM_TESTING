@@ -40,7 +40,7 @@
                 <div class="text-sm font-medium text-gray-900">{{ module.name }}</div>
                 <!-- Description only on hover -->
                 <div
-                  class="absolute left-2 top-full mt-1 hidden group-hover:block bg-gray-800 text-white text-xs rounded-md px-2 py-1 shadow-md z-10"
+                  class="absolute left-2 top-full mt-1 hidden group-hover:block bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-10 border border-blue-300 max-w-xs"
                 >
                   {{ module.description }}
                 </div>
