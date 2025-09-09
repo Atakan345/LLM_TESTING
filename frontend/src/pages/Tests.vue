@@ -121,13 +121,17 @@ async function handleRun() {
   try {
     const data = await store.runAllTests(keys, customPrompts.value)
     resultsStore.setResults(data)
-    router.push("/results")
+    
+    // Wait for the progress bar animation to complete before navigating
+    setTimeout(() => {
+      router.push("/results")
+    }, 400) // Small delay to show 100% completion
+    
   } catch (err) {
     console.error("Error running tests:", err)
     alert("Failed to run tests. Check console.")
-  } finally {
     store.isRunning = false
-    store.testProgress = 100
+    store.testProgress = 0
   }
 }
 </script>
