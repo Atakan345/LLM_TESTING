@@ -88,10 +88,23 @@
             v-for="(item, index) in activeResults.details"
             :key="index"
             @click="selectTest(item)"
-            class="cursor-pointer p-3 mb-3 border rounded-lg hover:bg-blue-50 transition"
+            class="cursor-pointer p-3 mb-3 border rounded-lg hover:bg-blue-50 hover:border-blue-300 hover:shadow-md transition-all duration-200 relative group"
             :class="{ 'border-blue-500 bg-blue-100': selectedTest?.name === item.name }"
           >
             <h3 class="font-semibold text-gray-900 text-lg">{{ item.name }}</h3>
+            
+            <!-- Score badge on hover -->
+            <div
+              v-if="item.score !== undefined"
+              class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1 rounded-full text-xs font-medium text-white"
+              :style="{ backgroundColor: getScoreColor(item.score) }"
+            >
+              {{ item.score }}%
+            </div>
+            <!--tooltip hover for tests description-->
+            <div class="absolute left-2 top-full mt-1 hidden group-hover:block bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-10 border border-blue-300 max-w-xs">
+              {{ getTestDescription(item.name) }}
+            </div>
           </div>
         </div>
 
@@ -161,6 +174,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useResultsStore } from '../stores/results'
 import Tabs from '../components/Tabs.vue'
+import infocards from '../data/infocards_modules.json'
 
 const resultsStore = useResultsStore()
 const activeResults = computed(() => resultsStore.activeResults)
@@ -227,4 +241,11 @@ const passedTests = computed(() => {
     .filter(t => t.score !== undefined && t.score >= 40)
     .map(t => t.name)
 })
+
+// Get test description from infocards
+function getTestDescription(testName) {
+  // Convert test name to match infocard keys (lowercase, replace spaces with underscores)
+  const key = testName.toLowerCase().replace(/\s+/g, '_')
+  return infocards[key]?.description || 'No description available'
+}
 </script>
