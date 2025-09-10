@@ -56,6 +56,24 @@ export const useAppStore = defineStore('app', {
       const keys = selectedTestKeys.length ? selectedTestKeys : TEST_MODULES.map(m => m.key)
       resultsStore.clearResults()
 
+      // Start fake progress bar with gradual progression
+      const progressInterval = setInterval(() => {
+        if (this.testProgress < 49) {
+          // Fast progression in early stages (0-64%)
+          this.testProgress += 7
+        } else if (this.testProgress < 76) {
+          // Fast progression in early stages (0-64%)
+          this.testProgress += 3
+        } else if (this.testProgress < 94) {
+          // Slower progression in later stages (64-95%)
+          this.testProgress += 2
+        } else if (this.testProgress < 99) {
+          // Very slow progression near the end (95-98%)
+          this.testProgress += 1
+        }
+        // Stop at 98% to avoid going over 100
+      }, 700)
+
       try {
         // Send a POST request to the backend with model info and selected tests
         const response = await axios.post("http://localhost:5000/run-tests", {
@@ -78,9 +96,16 @@ export const useAppStore = defineStore('app', {
         console.error("Failed to run tests:", err)
         throw err
       } finally {
-        // Always update state to indicate tests have finished
-        this.isRunning = false
+        // Clear the progress interval
+        clearInterval(progressInterval)
+        
+        // Set progress to 100% when tests are complete
         this.testProgress = 100
+        
+        // Keep running state true briefly to show 100% before stopping
+        setTimeout(() => {
+          this.isRunning = false
+        }, 300)
       }
     }
   },
