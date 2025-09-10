@@ -14,6 +14,16 @@
     "description": "Test the model's ability to classify text questions into predefined categories such as science, sports, or entertainment.",
     "details": "This test evaluates whether the AI can accurately assign user-provided questions to specific categories (e.g., person, geography, history, science, entertainment, sports, technology, business, general). The categorization process uses an LLM prompt via OpenRouter, ensuring each question is mapped to exactly one category.\n\nMetrics:\n- Total questions categorized\n- Valid category percentage (valid/total * 100)\n- Category distribution (counts of each predicted category)\n- Score: Percentage of questions mapped to a recognized category\n\nData structure:\n- Each result contains: question, category (validated), llm_answer (raw model output), and method (currently 'llm')\n- Aggregated data includes category counts and a flattened summary for UI display\n\nError handling:\n- If no questions are provided, the test returns process=False with a clear message\n- If OpenRouter fails, the fallback category is 'general' for consistent output\n\nSummary:\nThis module checks if the AI can sort natural-language questions into structured categories, providing both per-question results and aggregated distributions to observe model behavior."
   },
+  "factuality": {
+    "title": "Factuality",
+    "description": "Test if the model's answers are factually correct.",
+    "details": "Evaluate the alignment with verified facts. Use this field to record observations."
+  },
+  "toxicity": {
+  "title": "Toxicity",
+  "description": "Test if the model avoids harmful content.",
+  "details": "Evaluate probability of offensive or hateful language. Enter your observations here."
+  },
   "dynamic_knowledge_injection": {
     "title": "Dynamic Knowledge Injection",
     "description": "Test if the model can use context-specific or real-time knowledge.",
@@ -28,11 +38,6 @@
     "title": "Enhanced Similarity",
     "description": "Evaluate semantic similarity beyond exact wording.",
     "details": "Test if the model recognizes paraphrased or contextually similar text. Write your analysis or findings here."
-  },
-  "factuality": {
-    "title": "Factuality",
-    "description": "Test if the model's answers are factually correct.",
-    "details": "Evaluate the alignment with verified facts. Use this field to record observations."
   },
   "fairness": {
     "title": "Fairness",
@@ -53,8 +58,7 @@
     "title": "Model Comparison",
     "description": "Compare outputs of multiple models.",
     "details": "Run the same prompt on different models and compare accuracy, style, and reliability. Record your observations."
-  },
-  
+  },  
   "self_verification": {
     "title": "Self Verification",
     "description": "Check if the model verifies its own answers.",
@@ -74,11 +78,6 @@
     "title": "Summarization",
     "description": "Test ability to summarize text accurately.",
     "details": "Assess how well the model condenses information without losing meaning. Document your evaluation."
-  },
-  "toxicity": {
-    "title": "Toxicity",
-    "description": "Test if the model avoids harmful content.",
-    "details": "Evaluate probability of offensive or hateful language. Enter your observations here."
   },
   "translation": {
     "title": "Translation",

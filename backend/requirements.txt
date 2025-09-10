@@ -7,4 +7,5 @@ textstat>=0.7
 nltk>=3.8
 numpy>=1.24
 sentence-transformers>=2.6
-torch
+textblob>=0.17
+better-profanity>=0.7

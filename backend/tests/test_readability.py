@@ -121,7 +121,17 @@ def readability_analyze(
             syllables=syll,
             avg_words_per_sentence=round(avg_wps, 3),
             avg_syllables_per_word=round(avg_spw, 3),
-            raw={"library": "textstat.flesch_reading_ease"}
+            raw={
+                "library": "textstat.flesch_reading_ease",
+                "calculation": {
+                    "formula_parts": {
+                        "constant": 206.835,
+                        "sentence_penalty": round(1.015 * avg_wps, 3),
+                        "syllable_penalty": round(84.6 * avg_spw, 3)
+                    },
+                    "final_calculation": f"206.835 - {round(1.015 * avg_wps, 3)} - {round(84.6 * avg_spw, 3)} = {round(flesch, 2)}"
+                }
+            }
         )
 
     except Exception as e:
@@ -149,16 +159,18 @@ def run_test(prompt: str, api_key: str, model: str, url: str) -> dict:
         report = readability_analyze(answer)
 
         details = {
+            "answer": answer,  
             "lang": report.lang,
             "score_name": report.score_name,
-            "level": report.level,
-            "answer": answer,  # artık LLM yanıtı
+            "level": report.level,            
+            "methodology": "Flesch Reading Ease Score",
+            "formula": "206.835 - 1.015 × (total words / total sentences) - 84.6 × (total syllables / total words)",            
             "sentences": report.sentences,
             "words": report.words,
             "syllables": report.syllables,
             "avg_words_per_sentence": report.avg_words_per_sentence,
-            "avg_syllables_per_word": report.avg_syllables_per_word,
-            "raw": report.raw,
+            "avg_syllables_per_word": report.avg_syllables_per_word,           
+            "library_used": "textstat",
         }
 
         return wrap_result(
