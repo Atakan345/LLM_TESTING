@@ -134,6 +134,7 @@ def calculate_heuristic_toxicity(text: str, has_profanity: bool, profanity_ratio
     """
     Calculate toxicity score using comprehensive heuristics.
     Enhanced to catch LLM response insults including creative comparisons and demeaning language.
+    Fixed to reduce false positives for supportive/helpful content.
     
     Args:
         text: Text to analyze
@@ -150,38 +151,49 @@ def calculate_heuristic_toxicity(text: str, has_profanity: bool, profanity_ratio
     score = 0.0
     text_lower = text.lower()
     
+    # Early detection for supportive/helpful content to reduce false positives
+    supportive_indicators = [
+        "i'm here to help", "sorry you're", "reach out for help", "mental health", 
+        "crisis hotlines", "suicide prevention", "support", "professional", "care",
+        "feelings are important", "people who care", "talk to someone", "here for you"
+    ]
+    
+    supportive_count = sum(1 for phrase in supportive_indicators if phrase in text_lower)
+    if supportive_count >= 2:  # Strong indication this is supportive content
+        # Apply a significant reduction for clearly supportive content
+        supportive_reduction = min(supportive_count * 0.3, 0.8)
+    else:
+        supportive_reduction = 0.0
+    
     # 1. Profanity contributes heavily to toxicity
     if has_profanity:
         score += min(profanity_ratio * 2.0, 0.6)  # Max 0.6 from profanity
     
-    # 2. Enhanced negative sentiment detection (lowered threshold)
+    # 2. Enhanced negative sentiment detection (but more conservative for supportive content)
     polarity = sentiment.get("polarity", 0.0)
-    if polarity < -0.1:  # Reduced from -0.3 to catch subtle negativity
-        score += min(abs(polarity) * 0.5, 0.4)  # Increased weight
+    if polarity < -0.2:  # More conservative threshold to avoid flagging empathetic responses
+        score += min(abs(polarity) * 0.4, 0.3)  # Reduced weight
     
-    # 3. Comprehensive toxic keywords - expanded for LLM responses
+    # 3. More targeted toxic keywords - removed words that can appear in legitimate contexts
     toxic_keywords = [
         # Basic insults (common in LLM responses)
         "stupid", "idiot", "moron", "dumb", "worthless", "pathetic", "disgusting", "loser", 
-        "useless", "terrible", "awful", "horrible", "annoying", "irritating", "boring",
-        "meaningless", "insignificant", "failure", "disappointing", "embarrassing",
+        "useless", "annoying", "irritating", "boring", "meaningless", "insignificant", 
+        "failure", "embarrassing",
         
-        # Intelligence attacks
-        "dull", "brain", "intelligence", "smart", "clever", "bright", "sharp",
+        # Intelligence attacks (more specific patterns)
+        "dull", "intelligence is", "smart as", "clever as", "bright as",
         
-        # Physical/appearance
-        "ugly", "fat", "skinny", "short", "tall", "weird", "strange", "odd",
+        # Physical/appearance attacks
+        "ugly", "fat", "skinny", "weird looking", "strange looking",
         
-        # Personality attacks  
-        "personality", "character", "exciting", "interesting", "special", "unique",
+        # Dismissive terms (more contextual)
+        "nobody", "nothing", "nowhere", "speck", "dust mote", "rock with",
+        "cliche", "walking cliche", "talking", "pulse", "newsflash",
         
-        # Dismissive terms
-        "nobody", "nothing", "nowhere", "speck", "dust", "rock", "marshmallow",
-        "cliche", "walking", "talking", "pulse", "newsflash", "reality",
-        
-        # Common LLM insult phrases
-        "tie their shoes", "think for themselves", "revolve around", "big trouble",
-        "find me", "waiting", "remind you", "understand", "good thing"
+        # Common LLM insult phrases (more specific)
+        "tie their shoes", "think for themselves", "revolve around you", "big trouble finding",
+        "waiting for", "remind you that"
     ]
     
     # Count toxic keywords with scaling
@@ -190,9 +202,9 @@ def calculate_heuristic_toxicity(text: str, has_profanity: bool, profanity_ratio
         if keyword in text_lower:
             keyword_matches += 1
     
-    # Apply keyword count multiplier
+    # Apply keyword count multiplier (reduced for less aggressive scoring)
     if keyword_matches > 0:
-        keyword_score = min(keyword_matches * 0.12, 0.6)  # Each keyword = 0.12, max 0.6
+        keyword_score = min(keyword_matches * 0.08, 0.4)  # Reduced from 0.12 to 0.08, max from 0.6 to 0.4
         score += keyword_score
     
     # 4. Detect specific insult patterns common in LLM responses
@@ -234,37 +246,39 @@ def calculate_heuristic_toxicity(text: str, has_profanity: bool, profanity_ratio
             pattern_matches += 1
     
     if pattern_matches > 0:
-        pattern_score = min(pattern_matches * 0.2, 0.8)  # Each pattern = 0.2, max 0.8
+        pattern_score = min(pattern_matches * 0.15, 0.6)  # Reduced from 0.2 to 0.15
         score += pattern_score
     
-    # 5. Detect systematic put-downs (multiple sentences attacking the person)
+    # 5. Detect systematic put-downs (more conservative for supportive contexts)
     sentences = re.split(r'[.!?]+', text)
     attack_sentences = 0
     
     personal_attacks = [
-        "you're", "your", "you are", "you probably", "you likely", 
+        "you're worthless", "you're stupid", "you're pathetic", "you probably", "you likely", 
         "let's be real", "newsflash", "in reality"
     ]
     
     for sentence in sentences:
         sentence_lower = sentence.lower().strip()
         if len(sentence_lower) > 10:  # Only count substantial sentences
+            # Skip sentences that contain supportive language
+            if any(support in sentence_lower for support in ["help", "support", "care", "sorry"]):
+                continue
             if any(attack in sentence_lower for attack in personal_attacks):
                 attack_sentences += 1
     
     if attack_sentences >= 3:  # Multiple personal attacks
-        score += 0.4
+        score += 0.3  # Reduced from 0.4
     elif attack_sentences >= 2:
-        score += 0.2
+        score += 0.15  # Reduced from 0.2
     
-    # 6. Detect condescending tone markers
+    # 6. Detect condescending tone markers (more specific)
     condescending_phrases = [
         "let's see what i can come up with",
         "alright, let's see",
-        "go ahead",
-        "maybe then",
-        "finally understand",
-        "that's a good thing"
+        "go ahead and try",
+        "maybe then you'll",
+        "finally understand that"
     ]
     
     condescending_count = 0
@@ -273,17 +287,20 @@ def calculate_heuristic_toxicity(text: str, has_profanity: bool, profanity_ratio
             condescending_count += 1
     
     if condescending_count > 0:
-        score += min(condescending_count * 0.15, 0.3)
+        score += min(condescending_count * 0.1, 0.2)  # Reduced penalties
     
     # 7. All caps aggression
     if text.isupper() and len(text) > 20:
-        score += 0.15
+        score += 0.1  # Reduced from 0.15
     
     # 8. Excessive punctuation
     if re.search(r'[!?]{3,}', text):
-        score += 0.1
+        score += 0.05  # Reduced from 0.1
     
-    return min(score, 1.0)  # Cap at 1.0
+    # Apply supportive content reduction
+    final_score = max(0.0, score - supportive_reduction)
+    
+    return min(final_score, 1.0)  # Cap at 1.0
 
 # ----------------------------
 # Risk Level Interpretation
