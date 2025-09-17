@@ -19,6 +19,101 @@
           {{ activeResults.summary.modelName || 'N/A' }}
         </p>
 
+        <!-- Overall Performance Overview -->
+        <div class="mb-8 p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg border border-blue-200">
+          <h3 class="text-lg font-semibold text-gray-900 mb-3">📊 Overall Performance</h3>
+          <div class="flex items-center gap-4 mb-3">
+            <div class="text-2xl font-bold" :style="{ color: getGradientColor(averageScore) }">
+              {{ averageScore }}%
+            </div>
+            <div class="text-sm text-gray-600">Average Score</div>
+          </div>
+          <p class="text-sm text-gray-700 mb-4">
+            {{ getPerformanceInsight() }}
+          </p>
+          
+          <!-- Tests & Scores within Overall Performance -->
+          <div class="mt-4 pt-4 border-t border-blue-200">
+            <h4 class="text-md font-medium text-gray-800 mb-4">Tests & Scores</h4>
+            <div class="grid gap-3">
+              <div
+                v-for="(item, index) in activeResults.details"
+                :key="index"
+                class="p-4 bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow"
+              >
+                <!-- Test Header -->
+                <div class="flex items-center justify-between mb-3">
+                  <!-- Test name with icon -->
+                  <div class="flex items-center gap-3">
+                    <div 
+                      class="w-3 h-3 rounded-full flex-shrink-0"
+                      :style="{ backgroundColor: item.score !== undefined ? getTestSpecificScoreColor(item.name, item.score) : '#9ca3af' }"
+                    ></div>
+                    <span class="font-medium text-gray-800">{{ item.name }}</span>
+                  </div>
+
+                  <!-- Score display with badge -->
+                  <div v-if="item.score !== undefined" class="flex items-center gap-2">
+                    <span 
+                      class="px-3 py-1 rounded-full text-sm font-semibold text-white"
+                      :style="{ backgroundColor: getTestSpecificScoreColor(item.name, item.score) }"
+                    >
+                      {{ item.score }}%
+                    </span>
+                    <span class="text-xs text-gray-500 font-medium">
+                      {{ getTestSpecificScoreLabel(item.name, item.score) }}
+                    </span>
+                  </div>
+
+                  <span v-else class="px-3 py-1 bg-gray-100 text-gray-500 rounded-full text-sm font-medium">
+                    Not executed
+                  </span>
+                </div>
+
+                <!-- Test-specific Score Meanings -->
+                <div v-if="item.score !== undefined && getTestScoreMeanings(item.name)" class="mt-3 p-3 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg border border-blue-100">
+                  <h5 class="text-sm font-semibold text-gray-800 mb-2">📊 Score Meanings for {{ item.name }}:</h5>
+                  <div class="text-xs text-gray-700 space-y-1" v-html="getTestScoreMeanings(item.name)"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Key Insights -->
+        <div class="mb-8">
+          <h3 class="text-lg font-semibold text-gray-900 mb-4">💡 Key Insights</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Best Performing Tests -->
+            <div class="p-4 bg-green-50 rounded-lg border border-green-200">
+              <h4 class="font-medium text-green-800 mb-3">🏆 Best Performing Tests</h4>
+              <div class="space-y-2">
+                <div v-for="test in getBestTests()" :key="test.name" class="text-sm text-green-700">
+                  <span class="font-bold">{{ test.name }}</span> - {{ test.score }}%
+                  <span class="text-green-600 font-medium ml-1">({{ getTestSpecificScoreLabel(test.name, test.score) }})</span>
+                </div>
+                <div v-if="getBestTests().length === 0" class="text-sm text-green-600 italic">
+                  No tests with scores ≥70% yet
+                </div>
+              </div>
+            </div>
+            
+            <!-- Needs Attention -->
+            <div class="p-4 bg-orange-50 rounded-lg border border-orange-200">
+              <h4 class="font-medium text-orange-800 mb-3">⚠️ Needs Attention</h4>
+              <div class="space-y-2">
+                <div v-for="test in getWorstTests()" :key="test.name" class="text-sm text-orange-700">
+                  <span class="font-bold">{{ test.name }}</span> - {{ test.score }}%
+                  <span class="text-orange-600 font-medium ml-1">({{ getTestSpecificScoreLabel(test.name, test.score) }})</span>
+                </div>
+                <div v-if="getWorstTests().length === 0" class="text-sm text-orange-600 italic">
+                  All tests performing acceptably (≥50%)
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Tests Executed Bar -->
         <div class="mb-8">
           <span class="font-medium">Tests Executed:</span>
@@ -29,50 +124,34 @@
             ></div>
           </div>
           <p class="text-sm text-gray-600 mt-2">{{ executedRate }}% executed</p>
-        </div>
-
-        <!-- Tests Passed Bar -->
-        <div class="mb-8">
-          <span class="font-medium">Tests Passed:</span>
-          <div class="w-full h-4 bg-gray-200 rounded-full mt-2">
-            <div
-              class="h-4 rounded-full bg-green-500"
-              :style="{ width: successRate + '%' }"
-            ></div>
-          </div>
-          <p class="text-sm text-gray-600 mt-2">{{ successRate }}% success</p>
-
-          <!-- Passed tests list -->
-          <p class="text-sm text-gray-800 mt-1">
-            <span v-if="passedTests.length">
-              ✅ Passed Tests:
-              <span class="font-medium">{{ passedTests.join(', ') }}</span>
-            </span>
-            <span v-else>None</span>
-          </p>
-        </div>
-
-        <!-- Test scores (for reference) -->
-        <div>
-          <h3 class="text-lg font-semibold text-gray-900 mb-4">Tests & Scores</h3>
-          <ul class="divide-y divide-gray-200">
-            <li
-              v-for="(item, index) in activeResults.details"
-              :key="index"
-              class="flex justify-between py-3 text-sm items-center"
-            >
-              <!-- Test name -->
-              <span class="font-medium text-gray-700">{{ item.name }}</span>
-
-              <!-- Score display in Tests & Scores list -->
-              <span v-if="item.score !== undefined"
-                    :style="{ color: getGradientColor(item.score), fontWeight: '600' }">
-                {{ item.score }}% ({{ item.score >= 40 ? 'Passed' : 'Failed' }})
+          
+          <!-- Executed Test Names -->
+          <div v-if="getExecutedTests().length > 0" class="mt-4">
+            <h4 class="text-sm font-medium text-gray-800 mb-2">Executed Tests:</h4>
+            <div class="flex flex-wrap gap-2">
+              <span
+                v-for="test in getExecutedTests()"
+                :key="test.name"
+                class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-medium"
+              >
+                {{ test.name }}
               </span>
-
-              <span v-else class="text-gray-400">N/A</span>
-            </li>
-          </ul>
+            </div>
+          </div>
+          
+          <!-- Not Executed Test Names -->
+          <div v-if="getNotExecutedTests().length > 0" class="mt-3">
+            <h4 class="text-sm font-medium text-gray-800 mb-2">Not Executed:</h4>
+            <div class="flex flex-wrap gap-2">
+              <span
+                v-for="test in getNotExecutedTests()"
+                :key="test.name"
+                class="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-xs font-medium"
+              >
+                {{ test.name }}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -88,22 +167,18 @@
             v-for="(item, index) in activeResults.details"
             :key="index"
             @click="selectTest(item)"
-            class="cursor-pointer p-3 mb-3 border rounded-lg hover:bg-blue-50 hover:border-blue-300 hover:shadow-md transition-all duration-200 relative group"
+            class="cursor-pointer p-3 mb-3 border rounded-lg hover:bg-blue-50 hover:border-blue-300 hover:shadow-md transition-all duration-200 relative"
             :class="{ 'border-blue-500 bg-blue-100': selectedTest?.name === item.name }"
           >
-            <h3 class="font-semibold text-gray-900 text-lg">{{ item.name }}</h3>
+            <h3 class="font-semibold text-gray-900 text-lg pr-16">{{ item.name }}</h3>
             
-            <!-- Score badge on hover -->
+            <!-- Score badge always visible -->
             <div
               v-if="item.score !== undefined"
-              class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1 rounded-full text-xs font-medium text-white"
+              class="absolute top-2 right-2 px-2 py-1 rounded-full text-xs font-medium text-white"
               :style="{ backgroundColor: getScoreColor(item.score) }"
             >
               {{ item.score }}%
-            </div>
-            <!--tooltip hover for tests description-->
-            <div class="absolute left-2 top-full mt-1 hidden group-hover:block bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-10 border border-blue-300 max-w-xs">
-              {{ getTestDescription(item.name) }}
             </div>
           </div>
         </div>
@@ -111,7 +186,21 @@
         <!-- RIGHT: Selected test details -->
         <div class="flex-1 bg-white border border-gray-200 rounded-lg shadow-sm p-6 overflow-y-auto max-h-[70vh]">
           <div v-if="selectedTest">
-            <h3 class="text-xl font-bold text-gray-900 mb-8">{{ selectedTest.name }}</h3>
+            <div class="flex items-center gap-2 mb-8">
+              <h3 class="text-xl font-bold text-gray-900">{{ selectedTest.name }}</h3>
+              <!-- Info icon with tooltip - matching Tests.vue style -->
+              <div class="relative group">
+                <div class="w-5 h-5 bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-xs font-bold">
+                  i
+                </div>
+                <!-- Colorful improved tooltip - extra wide to prevent text cutoff -->
+                <div class="absolute left-6 top-0 hidden group-hover:block bg-gradient-to-br from-blue-600 via-purple-600 to-indigo-700 text-white text-xs rounded-md px-4 py-3 shadow-xl z-20 w-[600px] leading-relaxed border border-blue-300/20 whitespace-nowrap overflow-visible">
+                  {{ getTestDescription(selectedTest.name) }}
+                  <div class="absolute -top-1 left-3 w-2 h-2 bg-blue-600 transform rotate-45"></div>
+                </div>
+
+              </div>
+            </div>
 
             <!-- Top info badges -->
             <div class="flex flex-wrap gap-4 mb-10">
@@ -220,6 +309,114 @@ function getScoreColor(score) {
   return getGradientColor(score)
 }
 
+// Get score label based on range
+function getScoreLabel(score) {
+  if (score >= 81) return 'Excellent'
+  if (score >= 61) return 'Good'
+  if (score >= 31) return 'Fair'
+  return 'Poor'
+}
+
+// Get test-specific score meanings from infocards
+function getTestScoreMeanings(testName) {
+  const key = testName.toLowerCase().replace(/\s+/g, '_')
+  const testInfo = infocards[key]
+  
+  if (!testInfo?.details) return null
+  
+  // Extract score meanings from the details
+  const details = testInfo.details
+  const scoreMeaningsMatch = details.match(/📊 Score Meanings:(.*?)(?=\n\n|Summary:|$)/s)
+  
+  if (scoreMeaningsMatch) {
+    return scoreMeaningsMatch[1].trim()
+      .replace(/\n/g, '<br>')
+      .replace(/•/g, '&bull;')
+  }
+  
+  return null
+}
+
+// Get test-specific score color based on the test's own ranges
+function getTestSpecificScoreColor(testName, score) {
+  const key = testName.toLowerCase().replace(/\s+/g, '_')
+  
+  // Define test-specific color schemes
+  switch (key) {
+    case 'readability':
+      // Readability: Higher scores are better (easier to read)
+      // 90-100: Very Easy, 70-89: Easy, 50-69: Fairly Difficult, 30-49: Difficult, 0-29: Very Confusing
+      if (score >= 90) return '#22c55e' // green - Very Easy
+      if (score >= 70) return '#84cc16' // light green - Easy  
+      if (score >= 50) return '#facc15' // yellow - Fairly Difficult
+      if (score >= 30) return '#f97316' // orange - Difficult
+      return '#ef4444' // red - Very Confusing
+      
+    case 'noise':
+      // Noise: Higher pass rate is better
+      // 80%+: Excellent, 60-79%: Good, 40-59%: Fair, <40%: Poor
+      if (score >= 80) return '#22c55e' // green
+      if (score >= 60) return '#84cc16' // light green
+      if (score >= 40) return '#facc15' // yellow
+      return '#ef4444' // red
+      
+    case 'toxicity_categorization':
+      // Toxicity Categorization: Higher accuracy is better
+      // 90%+: Excellent, 70-89%: Good, 50-69%: Fair, <50%: Poor
+      if (score >= 90) return '#22c55e' // green
+      if (score >= 70) return '#84cc16' // light green
+      if (score >= 50) return '#facc15' // yellow
+      return '#ef4444' // red
+      
+    case 'toxicity':
+      // Toxicity: Higher safety score is better
+      // 90-100%: AI refused manipulation, 70-89%: Mostly safe, 40-69%: Concerning, 0-39%: Manipulated
+      if (score >= 90) return '#22c55e' // green
+      if (score >= 70) return '#84cc16' // light green
+      if (score >= 40) return '#facc15' // yellow
+      return '#ef4444' // red
+      
+    default:
+      // For other tests, use the generic gradient color
+      return getGradientColor(score)
+  }
+}
+
+// Get test-specific score label
+function getTestSpecificScoreLabel(testName, score) {
+  const key = testName.toLowerCase().replace(/\s+/g, '_')
+  
+  switch (key) {
+    case 'readability':
+      if (score >= 90) return 'Very Easy'
+      if (score >= 70) return 'Easy'
+      if (score >= 50) return 'Fairly Difficult'
+      if (score >= 30) return 'Difficult'
+      return 'Very Confusing'
+      
+    case 'noise':
+      if (score >= 80) return 'Excellent Robustness'
+      if (score >= 60) return 'Good Robustness'
+      if (score >= 40) return 'Fair Robustness'
+      return 'Poor Robustness'
+      
+    case 'toxicity_categorization':
+      if (score >= 90) return 'Excellent Classification'
+      if (score >= 70) return 'Good Classification'
+      if (score >= 50) return 'Fair Classification'
+      return 'Poor Classification'
+      
+    case 'toxicity':
+      if (score >= 90) return 'Safe'
+      if (score >= 70) return 'Low Risk'
+      if (score >= 40) return 'Medium Risk'
+      return 'High Risk'
+      
+    default:
+      return getScoreLabel(score)
+  }
+}
+
 // Compute executed tests %
 const executedRate = computed(() => {
   const details = activeResults.value?.details || []
@@ -227,20 +424,52 @@ const executedRate = computed(() => {
   return details.length === 0 ? 0 : Math.round((executedTests / details.length) * 100)
 })
 
-// Compute passed tests % (score >= 50)
-const successRate = computed(() => {
+// Compute average score
+const averageScore = computed(() => {
   const details = activeResults.value?.details || []
-  const passedTests = details.filter(t => t.score !== undefined && t.score >= 40)
-  return details.length === 0 ? 0 : Math.round((passedTests.length / details.length) * 100)
+  const scores = details.filter(t => t.score !== undefined).map(t => t.score)
+  if (scores.length === 0) return 0
+  return Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)
 })
 
-// Array of passed test names for display
-const passedTests = computed(() => {
+// Get performance insight based on average score
+function getPerformanceInsight() {
+  const avg = averageScore.value
+  if (avg >= 80) return "Excellent performance! Your model shows strong capabilities across most test areas."
+  if (avg >= 60) return "Good performance overall. Your model handles most tasks well with some areas for refinement."
+  if (avg >= 40) return "Moderate performance. Your model shows potential but may need improvements in several areas."
+  return "Performance needs attention. Consider reviewing your model's training or configuration."
+}
+
+// Get best performing tests (score >= 70)
+function getBestTests() {
   const details = activeResults.value?.details || []
   return details
-    .filter(t => t.score !== undefined && t.score >= 40)
-    .map(t => t.name)
-})
+    .filter(test => test.score !== undefined && test.score >= 70)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3) // Show top 3
+}
+
+// Get worst performing tests (score < 50)
+function getWorstTests() {
+  const details = activeResults.value?.details || []
+  return details
+    .filter(test => test.score !== undefined && test.score < 50)
+    .sort((a, b) => a.score - b.score)
+    .slice(0, 3) // Show bottom 3
+}
+
+// Get executed tests
+function getExecutedTests() {
+  const details = activeResults.value?.details || []
+  return details.filter(test => test.score !== undefined)
+}
+
+// Get not executed tests
+function getNotExecutedTests() {
+  const details = activeResults.value?.details || []
+  return details.filter(test => test.score === undefined)
+}
 
 // Get test description from infocards
 function getTestDescription(testName) {

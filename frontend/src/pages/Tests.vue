@@ -28,27 +28,34 @@
           <div
             v-for="module in modules"
             :key="module.key"
-            class="border border-gray-200 rounded-md p-3 relative group"
+            class="border border-gray-200 rounded-md p-3 relative"
           >
-            <label class="flex items-start gap-2">
+            <!-- Info icon positioned at top-right of card -->
+            <div class="absolute top-3 right-3 group">
+              <div class="w-5 h-5 bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-xs font-bold">
+                i
+              </div>
+              <!-- Colorful improved tooltip - extra wide to prevent text cutoff -->
+              <div class="absolute right-0 top-7 hidden group-hover:block bg-gradient-to-br from-blue-600 via-purple-600 to-indigo-700 text-white text-xs rounded-md px-4 py-3 shadow-xl z-20 w-96 leading-relaxed border border-blue-300/20 whitespace-nowrap overflow-visible">
+                {{ module.description }}
+                <!-- Tooltip arrow -->
+                <div class="absolute -top-1 right-3 w-2 h-2 bg-blue-600 transform rotate-45"></div>
+              </div>
+            </div>
+
+            <label class="flex items-start gap-2 pr-8">
               <input
                 type="checkbox"
                 :checked="selected.has(module.key)"
                 @change="toggle(module.key)"
               />
-              <div>
+              <div class="flex-1">
                 <div class="text-sm font-medium text-gray-900">{{ module.name }}</div>
-                <!-- Description only on hover -->
-                <div
-                  class="absolute left-2 top-full mt-1 hidden group-hover:block bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-10 border border-blue-300 max-w-xs"
-                >
-                  {{ module.description }}
-                </div>
               </div>
             </label>
 
-            <!-- Expandable custom prompt -->
-            <Expandable class="mt-2" :title="'Custom prompt'">
+            <!-- Expandable prompt -->
+            <Expandable class="mt-2" title="Prompt">
               <ul class="list-disc list-inside text-xs text-gray-700 space-y-1">
                 <li v-for="(p, idx) in module.samplePrompts" :key="idx">{{ p }}</li>
               </ul>
