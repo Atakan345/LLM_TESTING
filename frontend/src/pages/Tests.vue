@@ -172,13 +172,22 @@
                 </div>
               </div>
 
-              <textarea
-                v-model="customPrompts[module.key]"
-                placeholder="Enter prompt (optional)"
-                class="w-full p-2 text-sm border rounded-md"
-                rows="4"
-              />
+            <textarea
+              v-model="customPrompts[module.key]"
+              placeholder="Enter prompt (optional)"
+              class="w-full p-2 text-sm border rounded-md bg-white text-gray-900"
+              rows="4"
+            />
             </Expandable>
+
+            <button
+              v-if="module.key === 'readability' && selected.has(module.key) && store.model?.name && store.model?.url"
+              type="button"
+              class="mt-2 inline-flex items-center justify-center rounded-md bg-green-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-green-700"
+              @click="openReadabilityChat"
+            >
+              Readability Chat
+            </button>
           </div>
         </div>
       </div>
@@ -203,6 +212,7 @@ import { useRouter } from "vue-router"
 import { TEST_MODULES } from "../stores/app"
 import { useAppStore } from "../stores/app"
 import { useResultsStore } from "../stores/results"
+import { useReadabilityChatStore } from "../stores/readabilityChat"
 // Import infocards to get sample prompts
 import infocards from "../data/infocards_modules.json"
 
@@ -213,6 +223,7 @@ const modules = TEST_MODULES
 const store = useAppStore()
 const resultsStore = useResultsStore()
 const router = useRouter()
+const chatStore = useReadabilityChatStore()
 
 // Selected test keys
 const selected = ref(new Set())
@@ -369,6 +380,20 @@ async function handleRun() {
     alert("Failed to run tests. Check console.")
     store.isRunning = false
     store.testProgress = 0
+  }
+}
+
+async function openReadabilityChat() {
+  if (!store.model?.name || !store.model?.url) {
+    alert('Please save a model first!')
+    return
+  }
+  try {
+    const sid = await chatStore.startSession({ name: store.model.name, url: store.model.url })
+    router.push(`/readability-chat/${sid}`)
+  } catch (err) {
+    console.error('Failed to start readability chat:', err)
+    alert('Failed to start readability chat. Check console.')
   }
 }
 </script>

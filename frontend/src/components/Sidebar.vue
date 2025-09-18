@@ -67,7 +67,7 @@
     </section>
 
     <!-- Saved Model badge, Tests sayfasında gösterilecek -->
-    <section v-if="store.model && route.path === '/tests'" class="mt-6">
+    <section v-if="store.model && route.path === '/tests'" class="mt-6 space-y-3">
       <h3 class="text-xs font-semibold text-gray-700 mb-1">Saved Model</h3>
       <div class="inline-block bg-blue-100 text-blue-800 text-xs font-medium px-3 py-1 rounded-full truncate hover:bg-blue-200 transition-colors duration-200">
         {{ store.model.name.split('/')[0] }}

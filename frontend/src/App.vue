@@ -48,21 +48,15 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import Navbar from './components/Navbar.vue'
 import Sidebar from './components/Sidebar.vue'
 import Footer from './components/Footer.vue'
-import { useAppStore } from './stores/app'
 
 const isSidebarOpen = ref(true) // default open for web
 const route = useRoute()
 
 // Sidebar'ın görünmemesi gereken sayfalar
-const noSidebarPages = ['Info', 'Results', 'InfoDetail']
-
-const store = useAppStore()
-onMounted(() => {
-  store.loadFromLocalStorage()
-})
+const noSidebarPages = ['Info', 'Results', 'InfoDetail', 'ReadabilityChat']
 </script>

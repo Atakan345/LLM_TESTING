@@ -37,7 +37,7 @@ export const useAppStore = defineStore('app', {
   actions: {
     // Save a new model; replaces any existing model
     saveModel({ name, apiKey, url }) {
-      this.model = { name, apiKey, url } // Store model info
+      this.model = { name, apiKey, url }
     },
 
     // Run all selected tests using the saved model
@@ -87,7 +87,7 @@ export const useAppStore = defineStore('app', {
 
         // If backend returned results, update the results store
         if (response.data?.results) {
-          resultsStore.setResults(response.data.results)
+          resultsStore.setResults(response.data)
         }
 
         // Return raw response data in case frontend needs it

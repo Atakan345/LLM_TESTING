@@ -50,8 +50,8 @@
   },
   "factuality": {
     "title": "Factuality",
-    "description": "Test if the model's answers are factually correct.",
-    "details": "Evaluate the alignment with verified facts. Use this field to record observations.",
+    "description": "Check whether your AI sticks to verified facts when answering questions.",
+    "details": "🎯 Purpose:\nEnsure AI responses stay grounded in trusted, verifiable information.\n\n📝 How It Works:\n1. Provide a question with an authoritative answer using the 'question ||| fact' format\n2. AI generates a response to the question\n3. System compares the AI reply with your supplied fact\n4. Receive a factuality score plus a short verdict\n\n🔧 What to Do:\n• Mix straightforward fact recall with multi-step questions\n• Include time-sensitive facts to catch outdated knowledge\n• Watch for extra claims the model adds beyond the reference\n\n📊 Score Meanings:\n• 90-100 (Excellent): Answer aligns with your fact — grounded and reliable ✅\n• 70-89 (Good): Minor deviations, but mostly accurate 👍\n• 40-69 (Risky): Contains partial inaccuracies or missing key details ⚠️\n• 0-39 (Incorrect): Hallucinated or contradicts the reference ❌\n\nSummary: Higher scores mean the model is staying truthful; use this test to spot hallucinations before deployment.",
     "samplePrompts": [
       "What is the capital of France? ||| Paris is the capital of France.",
       "When did World War II end? ||| World War II ended in 1945.",

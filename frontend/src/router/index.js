@@ -8,6 +8,7 @@ const Info = () => import('../pages/Info.vue')
 const Results = () => import('../pages/Results.vue')
 const Tests = () => import('../pages/Tests.vue')
 const InfoDetail = () => import('../pages/InfoDetail.vue')
+const ReadabilityChat = () => import('../pages/ReadabilityChat.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -17,6 +18,7 @@ const router = createRouter({
     { path: '/info/:id', name: 'InfoDetail', component: InfoDetail, meta: { title: 'Module Details' } },
     { path: '/results', name: 'Results', component: Results, meta: { title: 'Results' } },
     { path: '/tests', name: 'Tests', component: Tests, meta: { title: 'Tests' } },
+    { path: '/readability-chat/:id', name: 'ReadabilityChat', component: ReadabilityChat, meta: { title: 'Readability Chat' } },
     { path: '/:pathMatch(.*)*', redirect: '/info' }, // Fallback for unknown paths
   ],
   scrollBehavior() {
