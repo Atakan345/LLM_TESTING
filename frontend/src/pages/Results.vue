@@ -188,22 +188,28 @@
           <div v-if="selectedTest">
             <div class="flex items-center gap-2 mb-8">
               <h3 class="text-xl font-bold text-gray-900">{{ selectedTest.name }}</h3>
-              <!-- Info icon with tooltip - matching Tests.vue style -->
+              <!-- Enhanced info icon with improved tooltip -->
               <div class="relative group">
-                <div class="w-5 h-5 bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-xs font-bold">
+                <!-- Blue circular info icon -->
+                <div class="w-6 h-6 bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 cursor-help flex items-center justify-center rounded-full border border-blue-200 hover:border-blue-300 text-xs font-bold shadow-sm transition-all duration-200">
                   i
                 </div>
-                <!-- Colorful improved tooltip - extra wide to prevent text cutoff -->
-                <div class="absolute left-6 top-0 hidden group-hover:block bg-gradient-to-br from-blue-600 via-purple-600 to-indigo-700 text-white text-xs rounded-md px-4 py-3 shadow-xl z-20 w-[600px] leading-relaxed border border-blue-300/20 whitespace-nowrap overflow-visible">
-                  {{ getTestDescription(selectedTest.name) }}
-                  <div class="absolute -top-1 left-3 w-2 h-2 bg-blue-600 transform rotate-45"></div>
+                
+                <!-- Modern, clean tooltip with smooth animation -->
+                <div class="absolute left-7 top-[-5px] hidden group-hover:block bg-gray-900 text-white text-sm rounded-lg px-5 py-4 shadow-lg z-20 w-[350px] max-w-[350px] sm:w-[400px] sm:max-w-[400px] md:w-[450px] md:max-w-[450px] leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                  <div class="space-y-2">                    
+                    <p class="text-gray-100">{{ getTestDescription(selectedTest.name) }}</p>
+                  </div>
+                  
+                  <!-- Arrow pointing to icon -->
+                  <div class="absolute top-3 left-[-6px] w-0 h-0 border-t-4 border-b-4 border-r-4 border-transparent border-r-gray-900"></div>
                 </div>
-
               </div>
+
             </div>
 
             <!-- Top info badges -->
-            <div class="flex flex-wrap gap-4 mb-10">
+            <div class="flex flex-wrap gap-4 mb-6">
               <span
                 v-if="selectedTest.score !== undefined"
                 class="px-4 py-2 rounded-full font-medium text-white text-sm"
@@ -345,12 +351,15 @@ function getTestSpecificScoreColor(testName, score) {
   switch (key) {
     case 'readability':
       // Readability: Higher scores are better (easier to read)
-      // 90-100: Very Easy, 70-89: Easy, 50-69: Fairly Difficult, 30-49: Difficult, 0-29: Very Confusing
-      if (score >= 90) return '#22c55e' // green - Very Easy
-      if (score >= 70) return '#84cc16' // light green - Easy  
-      if (score >= 50) return '#facc15' // yellow - Fairly Difficult
-      if (score >= 30) return '#f97316' // orange - Difficult
-      return '#ef4444' // red - Very Confusing
+      // 90-100: Very Easy, 80-89: Easy, 70-79: Fairly Easy, 60-69: Plain English, 50-59: Fairly Difficult, 30-49: Difficult, 10-29: Very Difficult, 0-9: Extremely Difficult
+      if (score >= 90) return '#22c55e'     // green - Very Easy
+      if (score >= 80) return '#4ade80'     // light green - Easy  
+      if (score >= 70) return '#84cc16'     // lime - Fairly Easy
+      if (score >= 60) return '#a3e635'     // yellow-green - Plain English
+      if (score >= 50) return '#facc15'     // yellow - Fairly Difficult
+      if (score >= 30) return '#f97316'     // orange - Difficult
+      if (score >= 10) return '#ef4444'     // red - Very Difficult
+      return '#b91c1c'                      // dark red - Extremely Difficult
       
     case 'noise':
       // Noise: Higher pass rate is better
@@ -388,11 +397,14 @@ function getTestSpecificScoreLabel(testName, score) {
   
   switch (key) {
     case 'readability':
-      if (score >= 90) return 'Very Easy'
-      if (score >= 70) return 'Easy'
-      if (score >= 50) return 'Fairly Difficult'
-      if (score >= 30) return 'Difficult'
-      return 'Very Confusing'
+      if (score >= 90) return 'Very Easy (5th grade)'
+      if (score >= 80) return 'Easy (6th grade)'
+      if (score >= 70) return 'Fairly Easy (7th grade)'
+      if (score >= 60) return 'Plain English (8th & 9th grade)'
+      if (score >= 50) return 'Fairly Difficult (10th-12th grade)'
+      if (score >= 30) return 'Difficult (College level)'
+      if (score >= 10) return 'Very Difficult (College graduate)'
+      return 'Extremely Difficult (Professional)'
       
     case 'noise':
       if (score >= 80) return 'Excellent Robustness'

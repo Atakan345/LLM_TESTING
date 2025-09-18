@@ -62,3 +62,55 @@ def generate_with_openrouter(
         raise OpenRouterError(f"Unexpected OpenRouter response format: {data if 'data' in locals() else 'No data'}")
 
     return (text or "").strip()
+def chat_with_openrouter(
+    *,
+    model: str,
+    messages: list,
+    api_key: str,
+    url: str,
+    temperature: float = 0.2,
+    max_tokens: int = 512,
+) -> str:
+    """
+    Multi-turn chat call to OpenRouter Chat Completions.
+
+    messages example:
+    [
+      {"role": "user", "content": "<first prompt>"},
+      {"role": "assistant", "content": "<model reply>"},
+      {"role": "user", "content": "<follow-up prompt>"}
+    ]
+    """
+    if not api_key:
+        raise OpenRouterError("API key is required")
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "http://localhost",
+        "X-Title": "Readability Service",
+    }
+
+    payload = {
+        "model": model,
+        "url": url,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
+
+    try:
+        r = requests.post(url, headers=headers, json=payload, timeout=60)
+    except Exception as e:
+        raise OpenRouterError(f"Request failed: {e}")
+
+    if r.status_code != 200:
+        raise OpenRouterError(f"OpenRouter HTTP {r.status_code}: {r.text}")
+
+    try:
+        data = r.json()
+        text = data["choices"][0]["message"]["content"]
+    except Exception:
+        raise OpenRouterError(f"Unexpected OpenRouter response format: {data if 'data' in locals() else 'No data'}")
+
+    return (text or "").strip()

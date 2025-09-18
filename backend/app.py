@@ -6,6 +6,8 @@ from utils.payload_utils import validate_payload, extract_payload_fields
 from utils.test_runner import run_tests_concurrently
 
 app = Flask(__name__)
+# Preserve key insertion order in JSON responses (Flask defaults to sorting)
+app.config["JSON_SORT_KEYS"] = False
 CORS(app)
 
 # .flaskenv'den ayarları alıyoruz, default değerleri de ekledik
@@ -23,10 +25,10 @@ def run_tests():
         return jsonify({"error": error}), 400  #400 = istemci yanlış veya eksik veri gönderdi, sunucu bunu işleyemedi.
 
     #  Payload alanlarını tek fonksiyonla al
-    model, api_key, tests, prompts, url = extract_payload_fields(data)
+    model, api_key, tests, prompts, url, sentence_counts = extract_payload_fields(data)
 
     #  Testleri çalıştır
-    results = run_tests_concurrently(tests, prompts, model, api_key, url, MAX_WORKERS, TESTS_FOLDER)
+    results = run_tests_concurrently(tests, prompts, sentence_counts, model, api_key, url, MAX_WORKERS, TESTS_FOLDER)
 
     return jsonify({"results": results})    # JSON döndür
 

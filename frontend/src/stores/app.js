@@ -41,7 +41,7 @@ export const useAppStore = defineStore('app', {
     },
 
     // Run all selected tests using the saved model
-    async runAllTests(selectedTestKeys = [], customPrompts = {}) {
+    async runAllTests(selectedTestKeys = [], customPrompts = {}, sentenceCounts = {}) {
       // Throw an error if no model is saved
       if (!this.model) {
         throw new Error("No model saved yet")
@@ -82,6 +82,7 @@ export const useAppStore = defineStore('app', {
           url: this.model.url,          // Optional backend URL
           tests: keys,      // Array of test keys to run
           prompts: customPrompts,       // Optional custom prompts
+          sentence_counts: sentenceCounts, // Optional sentence counts for toxicity tests
         })
 
         // If backend returned results, update the results store

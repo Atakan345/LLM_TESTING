@@ -19,7 +19,7 @@
 
       <!-- Info text -->
       <p class="text-sm text-gray-600">
-        Select which modules to run. If none are selected, all will run.
+        Select which modules to run. If none are selected, all will run. Custom prompts are optional - if not provided, default sample prompts will be used automatically.
       </p>
 
       <!-- Test modules -->
@@ -30,39 +30,153 @@
             :key="module.key"
             class="border border-gray-200 rounded-md p-3 relative"
           >
-            <!-- Info icon positioned at top-right of card -->
-            <div class="absolute top-3 right-3 group">
-              <div class="w-5 h-5 bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-xs font-bold">
-                i
-              </div>
-              <!-- Colorful improved tooltip - extra wide to prevent text cutoff -->
-              <div class="absolute right-0 top-7 hidden group-hover:block bg-gradient-to-br from-blue-600 via-purple-600 to-indigo-700 text-white text-xs rounded-md px-4 py-3 shadow-xl z-20 w-96 leading-relaxed border border-blue-300/20 whitespace-nowrap overflow-visible">
-                {{ module.description }}
-                <!-- Tooltip arrow -->
-                <div class="absolute -top-1 right-3 w-2 h-2 bg-blue-600 transform rotate-45"></div>
-              </div>
-            </div>
-
-            <label class="flex items-start gap-2 pr-8">
+            <label class="flex items-start gap-3 cursor-pointer">
+              <!-- Simple checkbox -->
               <input
                 type="checkbox"
+                class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2 mt-0.5 flex-shrink-0"
                 :checked="selected.has(module.key)"
                 @change="toggle(module.key)"
               />
-              <div class="flex-1">
+              
+              <div class="flex items-center justify-between w-full">
                 <div class="text-sm font-medium text-gray-900">{{ module.name }}</div>
+                <!-- Enhanced info icon with tooltip -->
+                <div class="relative group">
+                  <!-- Blue circular info icon -->
+                  <div class="w-6 h-6 bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 cursor-help flex items-center justify-center rounded-full border border-blue-200 hover:border-blue-300 text-xs font-bold shadow-sm transition-all duration-200">
+                    i
+                  </div>
+                  <!-- Modern, clean tooltip with smooth animation -->
+                  <div class="absolute right-7 top-[-5px] hidden group-hover:block bg-gray-900 text-white text-sm rounded-lg px-5 py-4 shadow-lg z-20 w-[350px] leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                    <!-- Tooltip content with improved typography -->
+                    <div class="space-y-2">
+                      <h4 class="text-blue-300 text-base font-medium">{{ module.name }}</h4>
+                      <p class="text-gray-100">{{ module.description }}</p>
+                    </div>
+                    
+                    <!-- Arrow pointing to icon -->
+                    <div class="absolute top-3 -right-2 w-0 h-0 border-t-4 border-b-4 border-l-4 border-transparent border-l-gray-900"></div>
+                  </div>
+                </div>
               </div>
             </label>
 
-            <!-- Expandable prompt -->
-            <Expandable class="mt-2" title="Prompt">
-              <ul class="list-disc list-inside text-xs text-gray-700 space-y-1">
-                <li v-for="(p, idx) in module.samplePrompts" :key="idx">{{ p }}</li>
-              </ul>
+            <!-- Expandable custom prompt -->
+            <Expandable
+              class="mt-2"
+              :title="'Prompt'"
+              :open="expanded[module.key] || false"
+              @update:open="val => expanded[module.key] = val"
+            >
+              <!-- Sentence count input for toxicity_categorization (inside expandable) -->
+              <div v-if="module.key === 'toxicity_categorization' && !useSample[module.key]" class="mb-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                <div class="flex items-center gap-3">
+                  <label :for="'sentence-count-' + module.key" class="text-sm font-medium text-gray-700 flex items-center gap-1">
+                    Number of sentences to send:
+                    <div class="relative group">
+                      <svg 
+                        class="w-4 h-4 text-gray-400 hover:text-gray-600 cursor-help transition-colors" 
+                        fill="none" 
+                        viewBox="0 0 24 24" 
+                        stroke="currentColor"
+                      >
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-10 max-w-xs whitespace-normal">
+                        The system will randomly select this many sentences from the sample prompts.
+                        <div class="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                      </div>
+                    </div>
+                  </label>
+                  <input
+                    :id="'sentence-count-' + module.key"
+                    type="number"
+                    v-model.number="sentenceCounts[module.key]"
+                    min="1"
+                    max="23"
+                    placeholder="23"
+                    class="w-20 p-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                  <span class="text-xs text-gray-600">out of 23 available</span>
+                </div>
+              </div>
+
+              <!-- Use sample prompts toggle -->
+              <div class="flex items-center gap-2 mb-3">
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    class="sr-only peer"
+                    v-model="useSample[module.key]"
+                    @change="() => fillFromSamples(module.key)"
+                  />
+                  <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                  <span class="ml-3 text-sm font-medium text-gray-700">Use sample prompt(s)</span>
+                </label>
+              </div>
+
+              <!-- Show available sample prompts -->
+              <div v-if="getSamplePrompts(module.key).length > 0" class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                <h5 class="text-xs font-semibold text-blue-800 mb-2">Available sample prompts (click to select/deselect multiple):</h5>
+                <div class="space-y-1">
+                  <div 
+                    v-for="(prompt, idx) in getSamplePrompts(module.key)" 
+                    :key="idx"
+                    class="text-xs text-blue-700 p-2 rounded border cursor-pointer transition-all flex items-center gap-2"
+                    :class="isSampleSelected(module.key, prompt) ? 'bg-blue-200 border-blue-400 font-medium' : 'bg-white border-blue-100 hover:bg-blue-100 hover:border-blue-300'"
+                    @click="toggleSamplePrompt(module.key, prompt)"
+                  >
+                    <!-- Checkbox indicator -->
+                    <div class="w-3 h-3 border border-blue-400 rounded-sm flex items-center justify-center flex-shrink-0"
+                         :class="isSampleSelected(module.key, prompt) ? 'bg-blue-500' : 'bg-white'">
+                      <svg v-if="isSampleSelected(module.key, prompt)" class="w-2 h-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                      </svg>
+                    </div>
+                    <span class="flex-1">{{ prompt }}</span>
+                  </div>
+                </div>
+                
+                <!-- Sentence count input for toxicity_categorization when using sample prompts -->
+                <div v-if="module.key === 'toxicity_categorization' && useSample[module.key]" class="mt-3 pt-3 border-t border-blue-200">
+                  <div class="flex items-center gap-3">
+                    <label :for="'sample-sentence-count-' + module.key" class="text-xs font-medium text-blue-800 flex items-center gap-1">
+                      How many sentences do you want to send?
+                      <div class="relative group">
+                        <svg 
+                          class="w-3 h-3 text-blue-600 hover:text-blue-800 cursor-help transition-colors" 
+                          fill="none" 
+                          viewBox="0 0 24 24" 
+                          stroke="currentColor"
+                        >
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-10 max-w-xs whitespace-normal">
+                          Choose how many of your selected sample prompts to send for testing.
+                          <div class="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                        </div>
+                      </div>
+                    </label>
+                    <input
+                      :id="'sample-sentence-count-' + module.key"
+                      type="number"
+                      v-model.number="sentenceCounts[module.key]"
+                      min="1"
+                      :max="getSelectedSampleCount(module.key)"
+                      :placeholder="String(getSelectedSampleCount(module.key))"
+                      class="w-16 p-1 text-xs border border-blue-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <span class="text-xs text-blue-600">out of {{ getSelectedSampleCount(module.key) }} selected</span>
+                  </div>
+                </div>
+              </div>
+
               <textarea
                 v-model="customPrompts[module.key]"
-                placeholder="Enter custom prompt (optional)"
-                class="w-full mt-2 p-2 text-sm border rounded-md"
+                placeholder="Enter prompt (optional)"
+                class="w-full p-2 text-sm border rounded-md"
+                rows="4"
               />
             </Expandable>
           </div>
@@ -89,6 +203,8 @@ import { useRouter } from "vue-router"
 import { TEST_MODULES } from "../stores/app"
 import { useAppStore } from "../stores/app"
 import { useResultsStore } from "../stores/results"
+// Import infocards to get sample prompts
+import infocards from "../data/infocards_modules.json"
 
 import ProgressBar from "../components/ProgressBar.vue"
 import Expandable from "../components/Expandable.vue"
@@ -102,12 +218,100 @@ const router = useRouter()
 const selected = ref(new Set())
 // Optional custom prompts for each test
 const customPrompts = ref({})
+// Track which module's expandable is open
+const expanded = ref({})
+// Checkbox state for using samples
+const useSample = ref({})
+// Track selected sample prompts for each module (multiple selection)
+const selectedSamples = ref({})
+// Sentence count for toxicity test
+const sentenceCounts = ref({})
+
+// Get sample prompts for a module from infocards
+function getSamplePrompts(moduleKey) {
+  const infocard = infocards[moduleKey]
+  return infocard?.samplePrompts || []
+}
+
+function fillFromSamples(key) {
+  // If unchecked, clear the textarea and selected samples
+  if (!useSample.value?.[key]) {
+    customPrompts.value[key] = ''
+    selectedSamples.value[key] = new Set()
+    return
+  }
+  
+  // Initialize selected samples set if not exists
+  if (!selectedSamples.value[key]) {
+    selectedSamples.value[key] = new Set()
+  }
+  
+  // When toggling ON, put a random sample prompt in the textarea
+  const samplePrompts = getSamplePrompts(key)
+  if (samplePrompts.length > 0) {
+    const randomIndex = Math.floor(Math.random() * samplePrompts.length)
+    const randomPrompt = samplePrompts[randomIndex]
+    customPrompts.value[key] = randomPrompt
+    
+    // Also add it to selected samples
+    selectedSamples.value[key].add(randomPrompt)
+  }
+}
+
+// Function to toggle a specific sample prompt selection
+function toggleSamplePrompt(key, prompt) {
+  if (!selectedSamples.value[key]) {
+    selectedSamples.value[key] = new Set()
+  }
+  
+  const currentSelected = selectedSamples.value[key]
+  if (currentSelected.has(prompt)) {
+    currentSelected.delete(prompt)
+  } else {
+    currentSelected.add(prompt)
+  }
+  
+  // Update the custom prompts textarea with selected samples
+  const selectedArray = Array.from(currentSelected)
+  customPrompts.value[key] = selectedArray.join('\n')
+  
+  // Keep useSample checked if any samples are selected
+  useSample.value[key] = selectedArray.length > 0
+}
+
+// Check if a sample prompt is selected
+function isSampleSelected(key, prompt) {
+  return selectedSamples.value[key]?.has(prompt) || false
+}
+
+// Get count of selected sample prompts
+function getSelectedSampleCount(key) {
+  return selectedSamples.value[key]?.size || 0
+}
+
+// Handle expandable toggle
+function handleExpandableToggle(key, isOpen) {
+  expanded.value[key] = isOpen
+  // If user manually closes the expandable, also uncheck the test
+  if (!isOpen && selected.has(key)) {
+    const next = new Set(selected.value)
+    next.delete(key)
+    selected.value = next
+  }
+}
 
 // Toggle checkbox selection
 function toggle(key) {
   const next = new Set(selected.value)
-  if (next.has(key)) next.delete(key)
-  else next.add(key)
+  if (next.has(key)) {
+    next.delete(key)
+    // Close expandable when unchecking
+    expanded.value[key] = false
+  } else {
+    next.add(key)
+    // Open expandable when checking
+    expanded.value[key] = true
+  }
   selected.value = next
 }
 
@@ -125,8 +329,34 @@ async function handleRun() {
   // If no tests selected, run all
   const keys = selected.value.size ? Array.from(selected.value) : TEST_MODULES.map(m => m.key)
 
+  // Prepare prompts: use custom prompts if provided, otherwise use sample prompts from infocards
+  const finalPrompts = {}
+  for (const key of keys) {
+    if (customPrompts.value[key] && customPrompts.value[key].trim()) {
+      // Use custom prompt if provided
+      finalPrompts[key] = customPrompts.value[key]
+    } else {
+      // Use sample prompts from infocards if no custom prompt
+      const samplePrompts = getSamplePrompts(key)
+      if (samplePrompts.length > 0) {
+        if (key === 'toxicity_categorization') {
+          // For toxicity categorization: use specified count or all prompts
+          const requestedCount = sentenceCounts.value[key] || samplePrompts.length
+          const selectedPrompts = samplePrompts
+            .sort(() => 0.5 - Math.random()) // Shuffle randomly
+            .slice(0, Math.min(requestedCount, samplePrompts.length))
+          finalPrompts[key] = selectedPrompts.join('\n')
+        } else {
+          // For other tests: pick just ONE random prompt
+          const randomIndex = Math.floor(Math.random() * samplePrompts.length)
+          finalPrompts[key] = samplePrompts[randomIndex]
+        }
+      }
+    }
+  }
+
   try {
-    const data = await store.runAllTests(keys, customPrompts.value)
+    const data = await store.runAllTests(keys, finalPrompts, sentenceCounts.value)
     resultsStore.setResults(data)
     
     // Wait for the progress bar animation to complete before navigating

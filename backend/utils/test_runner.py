@@ -5,16 +5,20 @@ from utils.test_module_loader import load_test_module
 import threading
 import time
 
-def execute_test(module, test_name: str, prompt: str, model: str, api_key: str, url: str):
+def execute_test(module, test_name: str, prompt: str, model: str, api_key: str, url: str, sentence_count: int = None):
     print(f"[START] {test_name} on {threading.current_thread().name} at {time.strftime('%X')}")
     
-    result = module.run_test(prompt, api_key, model, url)
+    # Pass sentence_count to the test if it's provided
+    if hasattr(module, 'run_test_with_count') and sentence_count is not None:
+        result = module.run_test_with_count(prompt, api_key, model, url, sentence_count)
+    else:
+        result = module.run_test(prompt, api_key, model, url)
 
     print(f"[END] {test_name} on {threading.current_thread().name} at {time.strftime('%X')}")
     return result
 
 
-def run_single_test(test_name: str, prompts: dict, model: str, api_key: str, url: str, tests_folder: str):
+def run_single_test(test_name: str, prompts: dict, sentence_counts: dict, model: str, api_key: str, url: str, tests_folder: str):
     """Modülü yükler ve execute_test çağırır, hata yönetimi içerir"""
     module = load_test_module(test_name, tests_folder)
     if module is None:
@@ -28,7 +32,8 @@ def run_single_test(test_name: str, prompts: dict, model: str, api_key: str, url
 
     try:
         prompt = prompts.get(test_name, "")
-        return execute_test(module, test_name, prompt, model, api_key, url)
+        sentence_count = sentence_counts.get(test_name)
+        return execute_test(module, test_name, prompt, model, api_key, url, sentence_count)
     except Exception as e:
         return {
             "test": test_name,
@@ -38,7 +43,7 @@ def run_single_test(test_name: str, prompts: dict, model: str, api_key: str, url
             "details": {}
         }
 
-def run_tests_concurrently(tests: list, prompts: dict, model: str, api_key: str, url: str, max_workers: int, tests_folder: str):
+def run_tests_concurrently(tests: list, prompts: dict, sentence_counts: dict, model: str, api_key: str, url: str, max_workers: int, tests_folder: str):
     """Tüm testleri paralel olarak çalıştırır (gerektiği kadar thread açar)"""
     results = {}
 
@@ -50,7 +55,7 @@ def run_tests_concurrently(tests: list, prompts: dict, model: str, api_key: str,
 
     with ThreadPoolExecutor(max_workers=workers) as executor:
         future_to_test = {
-            executor.submit(run_single_test, t, prompts, model, api_key, url, tests_folder): t
+            executor.submit(run_single_test, t, prompts, sentence_counts, model, api_key, url, tests_folder): t
             for t in tests
         }
         for future in as_completed(future_to_test):
