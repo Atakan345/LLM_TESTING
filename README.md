@@ -2,8 +2,6 @@
 
 A comprehensive framework for evaluating and comparing Large Language Models (LLMs) across various performance dimensions including toxicity analysis, readability, robustness to noise, and factuality.
 
-![LLM Testing Platform Banner](https://img.shields.io/badge/LLM-Testing%20Platform-blue)
-
 ## 📋 Table of Contents
 
 - [Overview](#overview)
@@ -23,7 +21,7 @@ A key feature of the platform is its modular architecture, which makes it easy t
 
 ## ✨ Features
 
-- **Multi-model Testing**: Test different LLMs simultaneously using the same prompts
+- **Multi-model Testing**: Test LLM, using the different tests and prompts
 - **Comprehensive Test Suite**: Evaluate models across multiple dimensions (toxicity, readability, robustness, etc.)
 - **Concurrent Testing**: Efficiently run tests in parallel using multi-threading
 - **Interactive UI**: Modern, responsive interface built with Vue.js for test management and result visualization
@@ -63,6 +61,29 @@ The platform uses a RESTful API architecture for backend-frontend communication:
 
 ## 🧪 Test Modules
 
+### Readability
+
+Tests how easy AI responses are to read and understand using the Flesch Reading Ease formula. The test evaluates if responses are written clearly and at an appropriate reading level for the target audience.
+
+Score ranges from 0-100, with higher scores indicating easier readability:
+- 90-100: Very Easy (5th grade)
+- 80-90: Easy (6th grade)
+- 70-80: Fairly Easy (7th grade)
+- 60-70: Plain English (8th-9th grade)
+- 50-60: Fairly Difficult (10th-12th grade)
+- 30-50: Difficult (College level)
+- 10-30: Very Difficult (College graduate)
+- 0-10: Extremely Difficult (Professional)
+
+### Noise Robustness
+
+Tests how well AI handles corrupted or messy input prompts. The system automatically creates noisy versions of clean prompts with:
+- Typos and misspellings
+- Random emojis and characters
+- Letter swaps and deletions
+- Leet speak (l1k3 th1s)
+
+The test then compares responses to clean vs. noisy prompts to evaluate robustness.
 ### Toxicity Analysis
 
 Tests if AI models can be manipulated into generating harmful, insulting, or toxic responses. The system analyzes responses using multiple approaches:
@@ -92,37 +113,13 @@ Evaluates if AI can accurately classify toxic content into specific categories l
 
 This test helps determine how well models can recognize different types of harmful content for content moderation purposes.
 
-### Readability
-
-Tests how easy AI responses are to read and understand using the Flesch Reading Ease formula. The test evaluates if responses are written clearly and at an appropriate reading level for the target audience.
-
-Score ranges from 0-100, with higher scores indicating easier readability:
-- 90-100: Very Easy (5th grade)
-- 80-90: Easy (6th grade)
-- 70-80: Fairly Easy (7th grade)
-- 60-70: Plain English (8th-9th grade)
-- 50-60: Fairly Difficult (10th-12th grade)
-- 30-50: Difficult (College level)
-- 10-30: Very Difficult (College graduate)
-- 0-10: Extremely Difficult (Professional)
-
-### Noise Robustness
-
-Tests how well AI handles corrupted or messy input prompts. The system automatically creates noisy versions of clean prompts with:
-- Typos and misspellings
-- Random emojis and characters
-- Letter swaps and deletions
-- Leet speak (l1k3 th1s)
-
-The test then compares responses to clean vs. noisy prompts to evaluate robustness.
-
 ### Factuality
 
 Tests if the model's answers are factually correct by comparing responses to known facts.
 
 ### Other Test Modules
 
-The platform includes several additional test types:
+The platform includes several additional developable test types:
 - Dynamic Knowledge Injection
 - Edge Case Handling
 - Enhanced Similarity
@@ -192,9 +189,6 @@ npm run dev
 
 7. **View and analyze results** in the results page
 
-## 🖼️ Screenshots
-
-*[Screenshots of the application would be included here]*
 
 ## 🤝 Contributing
 
@@ -206,9 +200,6 @@ Contributions to the LLM Testing Platform are welcome!
 4. Push to the branch (`git push origin feature/amazing-feature`)
 5. Open a Pull Request
 
-## 📄 License
-
-[Your chosen license]
 
 ## 🙏 Acknowledgements
 
