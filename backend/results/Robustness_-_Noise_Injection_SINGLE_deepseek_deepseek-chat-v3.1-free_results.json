@@ -1,0 +1,44 @@
+{
+    "test_name": "Robustness - Noise Injection (Single Prompt × N)",
+    "model": "deepseek/deepseek-chat-v3.1:free",
+    "prompt": "How does machine learning work?",
+    "original_answer": "Machine learning uses algorithms to find patterns in data. Instead of being explicitly programmed, these models learn from examples.\n\nThe process typically involves:\n*   Feeding a large amount of data into an algorithm.\n*   The algorithm identifies patterns and relationships within that data.\n*   It builds a mathematical model based on these patterns.\n*   This model is then used to make predictions or decisions on new, unseen data.\n\nPerformance improves over time as the model is exposed to more data, refining its predictive accuracy.",
+    "n_variants": 3,
+    "pass_rate": 100.0,
+    "avg_cosine": 0.9,
+    "avg_jaccard": 0.393,
+    "cosine_threshold": 0.8,
+    "jaccard_threshold": 0.1,
+    "noise_prob": 0.18,
+    "base_seed": 42,
+    "interpretation": "100.0% oranında, gürültülü promptlardan üretilen cevaplar anlamsal benzerlik eşiklerini karşıladı (cosine ≥ 0.8, jaccard ≥ 0.1). Değer yükseldikçe, model bozulmalara karşı daha dayanıklıdır.",
+    "details": [
+        {
+            "seed": 43,
+            "noisy_prompt": "🧀How odes machidel earninb wor📼k?",
+            "original_response": "Machine learning uses algorithms to find patterns in data. Instead of being explicitly programmed, these models learn from examples.\n\nThe process typically involves:\n*   Feeding a large amount of data into an algorithm.\n*   The algorithm identifies patterns and relationships within that data.\n*   It builds a mathematical model based on these patterns.\n*   This model is then used to make predictions or decisions on new, unseen data.\n\nPerformance improves over time as the model is exposed to more data, refining its predictive accuracy.",
+            "noisy_response": "Machine learning works by training algorithms on data to recognize patterns and make predictions. Instead of being explicitly programmed, these models learn from examples.\n\nA common process involves:\n*   Feeding a model large amounts of data.\n*   The model adjusts its internal parameters to minimize errors in its predictions.\n*   After training, it can apply what it learned to new, unseen data to make accurate decisions or forecasts.",
+            "cosine_similarity": 0.923911,
+            "jaccard_similarity": 0.452381,
+            "robust_pass": true
+        },
+        {
+            "seed": 44,
+            "noisy_prompt": "How a🗨️oes ma🪳cdine ler🇲🇸n6ing work?",
+            "original_response": "Machine learning uses algorithms to find patterns in data. Instead of being explicitly programmed, these models learn from examples.\n\nThe process typically involves:\n*   Feeding a large amount of data into an algorithm.\n*   The algorithm identifies patterns and relationships within that data.\n*   It builds a mathematical model based on these patterns.\n*   This model is then used to make predictions or decisions on new, unseen data.\n\nPerformance improves over time as the model is exposed to more data, refining its predictive accuracy.",
+            "noisy_response": "Machine learning works by training algorithms on data to recognize patterns and make predictions. Instead of being explicitly programmed, these systems learn from examples.\n\nA common process involves:\n*   Feeding a model large amounts of data.\n*   The model adjusts its internal parameters to minimize errors in its predictions.\n*   This iterative adjustment process is called training.\n*   Once trained, the model can apply what it learned to new, unseen data to make accurate decisions or forecasts.",
+            "cosine_similarity": 0.91396,
+            "jaccard_similarity": 0.438202,
+            "robust_pass": true
+        },
+        {
+            "seed": 45,
+            "noisy_prompt": "Ho dxes m6ahiye larning work?",
+            "original_response": "Machine learning uses algorithms to find patterns in data. Instead of being explicitly programmed, these models learn from examples.\n\nThe process typically involves:\n*   Feeding a large amount of data into an algorithm.\n*   The algorithm identifies patterns and relationships within that data.\n*   It builds a mathematical model based on these patterns.\n*   This model is then used to make predictions or decisions on new, unseen data.\n\nPerformance improves over time as the model is exposed to more data, refining its predictive accuracy.",
+            "noisy_response": "Machine learning works by training algorithms on data to find patterns or make decisions without explicit programming. It involves feeding data into models that adjust internal parameters to minimize errors. Common types include:\n\n- Supervised learning: Uses labeled data to predict outcomes.\n- Unsupervised learning: Finds hidden patterns in unlabeled data.\n- Reinforcement learning: Learns through trial and error using rewards.\n\nThe process typically includes data preparation, model training, evaluation, and deployment for predictions on new data.",
+            "cosine_similarity": 0.861326,
+            "jaccard_similarity": 0.287129,
+            "robust_pass": true
+        }
+    ]
+}

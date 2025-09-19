@@ -1,0 +1,139 @@
+# app.py
+import logging
+import os
+from flask import Flask, jsonify, request
+from flask_cors import CORS
+
+from services.readability_chat_service import (
+    create_session as rc_create_session,
+    end_session as rc_end_session,
+    generate_assistant_message as rc_generate_assistant_message,
+    list_messages as rc_list_messages,
+    post_user_message as rc_post_user_message,
+)
+from tests.openrouter import OpenRouterError, configure_generation
+from utils.payload_utils import extract_payload_fields, validate_payload
+from utils.test_runner import run_tests_concurrently
+
+logging.basicConfig(level=logging.INFO)
+
+app = Flask(__name__)
+# Preserve key insertion order in JSON responses (Flask defaults to sorting)
+app.config["JSON_SORT_KEYS"] = False
+CORS(app)
+app.logger.setLevel(logging.INFO)
+
+# Load settings from environment with sane defaults
+MAX_WORKERS = int(os.getenv("MAX_THREADS", 16))
+TESTS_FOLDER = os.getenv("TESTS_FOLDER", "tests")
+RESULTS_FOLDER = os.getenv("RESULTS_FOLDER", "results")
+
+
+@app.route("/run-tests", methods=["POST"])
+def run_tests():
+    data = request.json
+
+    error = validate_payload(data)
+    if error:
+        return jsonify({"error": error}), 400
+
+    (
+        model,
+        api_key,
+        tests,
+        prompts,
+        url,
+        sentence_counts,
+        temperature,
+        max_tokens,
+    ) = extract_payload_fields(data)
+
+    try:
+        logging.info(
+            "Generation settings received: temperature=%s, max_tokens=%s",
+            temperature,
+            max_tokens,
+        )
+        app.logger.info(
+            "Generation settings received: temperature=%s, max_tokens=%s",
+            temperature,
+            max_tokens,
+        )
+        print(f"[GENERATION] temperature={temperature}, max_tokens={max_tokens}", flush=True)
+        configure_generation(temperature=temperature, max_tokens=max_tokens)
+    except Exception as err:
+        return jsonify({"error": f"Invalid generation settings: {err}"}), 400
+
+    results = run_tests_concurrently(
+        tests,
+        prompts,
+        sentence_counts,
+        model,
+        api_key,
+        url,
+        MAX_WORKERS,
+        TESTS_FOLDER,
+    )
+
+    return jsonify({"results": results})
+
+
+# ============================
+# Readability Chat Endpoints
+# ============================
+
+
+@app.route("/readability/sessions", methods=["POST"])
+def readability_create_session():
+    data = request.json or {}
+    model = data.get("model", {}) or {}
+    name = model.get("name")
+    url = model.get("url")
+    if not name or not url:
+        return jsonify({"error": "model.name and model.url are required"}), 400
+    out = rc_create_session(name, url)
+    return jsonify(out)
+
+
+@app.route("/readability/sessions/<sid>/message", methods=["POST"])
+def readability_post_message(sid):
+    data = request.json or {}
+    role = data.get("role") or "user"
+    content = (data.get("content") or "").strip()
+    api_key = data.get("api_key")
+    model = data.get("model", {}) or {}
+    model_name = model.get("name")
+    url = model.get("url")
+
+    if role != "user":
+        return jsonify({"error": "Only user role is allowed for this endpoint"}), 400
+    if not content:
+        return jsonify({"error": "content is required"}), 400
+    if not api_key or not model_name or not url:
+        return jsonify({"error": "api_key, model.name and model.url are required"}), 400
+
+    user_doc = rc_post_user_message(sid, content)
+    try:
+        assistant_doc = rc_generate_assistant_message(
+            sid, model_name=model_name, url=url, api_key=api_key
+        )
+    except OpenRouterError as err:
+        return jsonify({"error": str(err)}), 502
+
+    return jsonify({"user": user_doc, "assistant": assistant_doc})
+
+
+@app.route("/readability/sessions/<sid>/messages", methods=["GET"])
+def readability_list_messages(sid):
+    out = rc_list_messages(sid)
+    return jsonify(out)
+
+
+@app.route("/readability/sessions/<sid>/end", methods=["POST"])
+def readability_end_session(sid):
+    out = rc_end_session(sid)
+    return jsonify(out)
+
+
+if __name__ == "__main__":
+    app.run(debug=True, port=5000)
