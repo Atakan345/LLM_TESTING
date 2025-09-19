@@ -3,10 +3,10 @@
     v-if="isOpen" 
     class="md:flex md:flex-col md:w-72 md:border-r md:border-gray-200 md:bg-white p-4 shadow-lg rounded-r-lg"
   >
-    <!-- Sidebar başlığı -->
+    <!-- Sidebar basligi -->
     <h2 class="text-sm font-semibold text-gray-900 mb-3">AI Model</h2>
 
-    <!-- Form sadece Tests sayfasında gösterilecek -->
+    <!-- Form sadece Tests sayfasinda gösterilecek -->
     <section v-if="route.path === '/tests'">
       <form class="space-y-3" @submit.prevent="onSubmit">
         
@@ -29,7 +29,7 @@
         <label class="block">
           <span class="text-xs text-gray-600">API Key</span>
           <div v-if="store.model?.apiKey" class="mt-1 px-3 py-1 bg-gray-100 text-gray-800 rounded-full text-sm">
-            ••••••••
+            ********
           </div>
           <input 
             v-else
@@ -55,19 +55,51 @@
           />
         </label>
 
-      <button 
-        v-if="!store.model?.name"
-        type="submit"
-        class="w-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-sm font-medium py-1.5 rounded-lg shadow-md hover:from-blue-600 hover:to-indigo-600 transition-all duration-200"
-      >
-        Save Model
-      </button>
+        <button 
+          v-if="!store.model?.name"
+          type="submit"
+          class="w-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-sm font-medium py-1.5 rounded-lg shadow-md hover:from-blue-600 hover:to-indigo-600 transition-all duration-200"
+        >
+          Save Model
+        </button>
 
+      </form>
+
+      <form class="space-y-3 mt-6" @submit.prevent="onSaveGeneration">
+        <h3 class="text-xs font-semibold text-gray-700 uppercase tracking-wide">Generation Settings</h3>
+
+        <label class="block">
+          <span class="text-xs text-gray-600">Temperature</span>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            v-model.number="generationForm.temperature"
+            class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:ring-1 focus:ring-primary focus:border-primary"
+          />
+        </label>
+
+        <label class="block">
+          <span class="text-xs text-gray-600">Max Tokens</span>
+          <input
+            type="number"
+            min="1"
+            v-model.number="generationForm.maxTokens"
+            class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:ring-1 focus:ring-primary focus:border-primary"
+          />
+        </label>
+
+        <button
+          type="submit"
+          class="w-full bg-white border border-gray-300 text-gray-700 text-sm font-medium py-1.5 rounded-lg shadow-sm hover:bg-gray-50 transition-all duration-200"
+        >
+          Save Generation
+        </button>
       </form>
     </section>
 
-    <!-- Saved Model badge, Tests sayfasında gösterilecek -->
-    <section v-if="store.model && route.path === '/tests'" class="mt-6 space-y-3">
+    <!-- Saved Model badge, Tests sayfasinda gösterilecek -->
+    <section v-if="store.model && route.path === '/tests'" class="mt-6">
       <h3 class="text-xs font-semibold text-gray-700 mb-1">Saved Model</h3>
       <div class="inline-block bg-blue-100 text-blue-800 text-xs font-medium px-3 py-1 rounded-full truncate hover:bg-blue-200 transition-colors duration-200">
         {{ store.model.name.split('/')[0] }}
@@ -89,6 +121,7 @@ const route = useRoute()
 
 // Local reactive form for initial entry
 const modelForm = reactive({ name: '', apiKey: '', url: '' })
+const generationForm = reactive({ temperature: 0.2, maxTokens: 512 })
 
 // Sync form with store.model when sidebar opens or model changes
 watch(
@@ -103,9 +136,23 @@ watch(
   { immediate: true }
 )
 
+watch(
+  () => store.generation,
+  (gen) => {
+    if (!gen) return
+    generationForm.temperature = gen.temperature ?? 0.2
+    generationForm.maxTokens = gen.maxTokens ?? 512
+  },
+  { immediate: true, deep: true }
+)
+
 function onSubmit() {
   if (!modelForm.name || !modelForm.apiKey) return
   store.saveModel({ ...modelForm })
+}
+
+function onSaveGeneration() {
+  store.updateGeneration({ ...generationForm })
 }
 </script>
 

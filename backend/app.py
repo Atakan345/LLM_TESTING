@@ -1,4 +1,5 @@
 # app.py
+import logging
 import os
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -10,15 +11,17 @@ from services.readability_chat_service import (
     list_messages as rc_list_messages,
     post_user_message as rc_post_user_message,
 )
-from tests.openrouter import OpenRouterError
+from tests.openrouter import OpenRouterError, configure_generation
 from utils.payload_utils import extract_payload_fields, validate_payload
 from utils.test_runner import run_tests_concurrently
 
+logging.basicConfig(level=logging.INFO)
 
 app = Flask(__name__)
 # Preserve key insertion order in JSON responses (Flask defaults to sorting)
 app.config["JSON_SORT_KEYS"] = False
 CORS(app)
+app.logger.setLevel(logging.INFO)
 
 # Load settings from environment with sane defaults
 MAX_WORKERS = int(os.getenv("MAX_THREADS", 16))
@@ -34,10 +37,42 @@ def run_tests():
     if error:
         return jsonify({"error": error}), 400
 
-    model, api_key, tests, prompts, url, sentence_counts = extract_payload_fields(data)
+    (
+        model,
+        api_key,
+        tests,
+        prompts,
+        url,
+        sentence_counts,
+        temperature,
+        max_tokens,
+    ) = extract_payload_fields(data)
+
+    try:
+        logging.info(
+            "Generation settings received: temperature=%s, max_tokens=%s",
+            temperature,
+            max_tokens,
+        )
+        app.logger.info(
+            "Generation settings received: temperature=%s, max_tokens=%s",
+            temperature,
+            max_tokens,
+        )
+        print(f"[GENERATION] temperature={temperature}, max_tokens={max_tokens}", flush=True)
+        configure_generation(temperature=temperature, max_tokens=max_tokens)
+    except Exception as err:
+        return jsonify({"error": f"Invalid generation settings: {err}"}), 400
 
     results = run_tests_concurrently(
-        tests, prompts, sentence_counts, model, api_key, url, MAX_WORKERS, TESTS_FOLDER
+        tests,
+        prompts,
+        sentence_counts,
+        model,
+        api_key,
+        url,
+        MAX_WORKERS,
+        TESTS_FOLDER,
     )
 
     return jsonify({"results": results})

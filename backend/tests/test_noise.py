@@ -143,8 +143,8 @@ def _run_noise_single_prompt_multi(
             prompt=_wrap_prompt_for_plaintext(prompt),
             api_key=api_key,
             url=url,
-            temperature=0,
-            max_tokens=200,
+            temperature=None,
+            max_tokens=None,
         )
     except Exception as e:
         summary = {
@@ -210,8 +210,8 @@ def _run_noise_single_prompt_multi(
                 prompt=_wrap_prompt_for_plaintext(noisy_prompt),
                 api_key=api_key,
                 url=url,
-                temperature=0,
-                max_tokens=200,
+                temperature=None,
+                max_tokens=None,
             )
 
             if not noisy_response:

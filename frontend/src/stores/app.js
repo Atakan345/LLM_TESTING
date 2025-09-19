@@ -23,6 +23,10 @@ export const TEST_MODULES = Object.entries(rawModules).map(([id, v]) => ({
 export const useAppStore = defineStore('app', {
   state: () => ({
     model: null,        // Stores the currently selected AI model (name, apiKey, url)
+    generation: {
+      temperature: 0.2,
+      maxTokens: 512,
+    },
     isRunning: false,   // Tracks whether tests are currently running
     testProgress: 0,    // Tracks progress of tests (0-100%)
   }),
@@ -40,11 +44,25 @@ export const useAppStore = defineStore('app', {
       this.model = { name, apiKey, url }
     },
 
+    updateGeneration({ temperature, maxTokens }) {
+      const nextTemp = Number(temperature)
+      const nextTokens = Number(maxTokens)
+
+      this.generation = {
+        temperature: Number.isFinite(nextTemp) && nextTemp >= 0 ? nextTemp : this.generation.temperature,
+        maxTokens: Number.isFinite(nextTokens) ? Math.max(1, Math.trunc(nextTokens)) : this.generation.maxTokens,
+      }
+    },
+
+    loadFromLocalStorage() {
+      // No persisted settings yet, but keep hook to avoid runtime errors.
+    },
+
     // Run all selected tests using the saved model
     async runAllTests(selectedTestKeys = [], customPrompts = {}, sentenceCounts = {}) {
       // Throw an error if no model is saved
       if (!this.model) {
-        throw new Error("No model saved yet")
+        throw new Error('No model saved yet')
       }
 
       // Access the results store to update test results
@@ -62,27 +80,25 @@ export const useAppStore = defineStore('app', {
           // Fast progression in early stages (0-64%)
           this.testProgress += 7
         } else if (this.testProgress < 76) {
-          // Fast progression in early stages (0-64%)
           this.testProgress += 3
         } else if (this.testProgress < 94) {
-          // Slower progression in later stages (64-95%)
           this.testProgress += 2
         } else if (this.testProgress < 99) {
-          // Very slow progression near the end (95-98%)
           this.testProgress += 1
         }
-        // Stop at 98% to avoid going over 100
       }, 700)
 
       try {
         // Send a POST request to the backend with model info and selected tests
-        const response = await axios.post("http://localhost:5000/run-tests", {
-          model: this.model.name,       // Name of the AI model
-          api_key: this.model.apiKey,   // API key for the model
-          url: this.model.url,          // Optional backend URL
-          tests: keys,      // Array of test keys to run
-          prompts: customPrompts,       // Optional custom prompts
-          sentence_counts: sentenceCounts, // Optional sentence counts for toxicity tests
+        const response = await axios.post('http://localhost:5000/run-tests', {
+          model: this.model.name,             // Name of the AI model
+          api_key: this.model.apiKey,         // API key for the model
+          url: this.model.url,                // Optional backend URL
+          tests: keys,                        // Array of test keys to run
+          prompts: customPrompts,             // Optional custom prompts
+          sentence_counts: sentenceCounts,    // Optional sentence counts for toxicity tests
+          temperature: this.generation.temperature,
+          max_tokens: this.generation.maxTokens,
         })
 
         // If backend returned results, update the results store
@@ -94,20 +110,20 @@ export const useAppStore = defineStore('app', {
         return response.data
       } catch (err) {
         // Log any errors that occurred during the test run
-        console.error("Failed to run tests:", err)
+        console.error('Failed to run tests:', err)
         throw err
       } finally {
         // Clear the progress interval
         clearInterval(progressInterval)
-        
+
         // Set progress to 100% when tests are complete
         this.testProgress = 100
-        
+
         // Keep running state true briefly to show 100% before stopping
         setTimeout(() => {
           this.isRunning = false
         }, 300)
       }
-    }
+    },
   },
 })

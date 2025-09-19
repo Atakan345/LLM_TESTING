@@ -1,17 +1,39 @@
 # backend/tests/openrouter.py
+from typing import Optional, Sequence, Mapping
+
 import requests
 
 class OpenRouterError(RuntimeError):
     """OpenRouter çağrılarında oluşabilecek hatalar için."""
     pass
 
+_DEFAULT_TEMPERATURE: Optional[float] = None
+_DEFAULT_MAX_TOKENS: Optional[int] = None
+
+def configure_generation(*, temperature: float, max_tokens: int) -> None:
+    """İstek bazlı varsayılan sıcaklık ve token limitini ayarlar."""
+    global _DEFAULT_TEMPERATURE, _DEFAULT_MAX_TOKENS
+    _DEFAULT_TEMPERATURE = float(temperature)
+    _DEFAULT_MAX_TOKENS = int(max_tokens)
+
+def _resolve_generation_params(temperature: Optional[float], max_tokens: Optional[int]) -> tuple[float, int]:
+    temp = _DEFAULT_TEMPERATURE if temperature is None else temperature
+    tokens = _DEFAULT_MAX_TOKENS if max_tokens is None else max_tokens
+
+    if temp is None:
+        raise OpenRouterError("temperature is required but was not provided")
+    if tokens is None:
+        raise OpenRouterError("max_tokens is required but was not provided")
+
+    return float(temp), int(tokens)
+
 def generate_with_openrouter(
     model: str,
     prompt: str,
     api_key: str,
     url: str,
-    temperature: float = 0.2,
-    max_tokens: int = 512
+    temperature: Optional[float] = None,
+    max_tokens: Optional[int] = None,
 ) -> str:
     """
     Tek bir model için OpenRouter Chat Completions çağır ve metni döndür.
@@ -20,8 +42,7 @@ def generate_with_openrouter(
     - model: Frontend veya testten gelen model adı
     - prompt: Kullanıcı veya testten gelen mesaj içeriği
     - api_key: Frontend veya testten gelen API key
-    - temperature: Örnekleme sıcaklığı (default 0.2)
-    - max_tokens: Üretilecek maksimum token (default 512)
+    - temperature / max_tokens: İstekten gelen değerler; sağlanmazsa configure_generation ile set edilmelidir
 
     Dönüş:
     - LLM cevabı string olarak döner. Başındaki/sonundaki boşluklar kırpılır.
@@ -31,6 +52,8 @@ def generate_with_openrouter(
     """
     if not api_key:
         raise OpenRouterError("API key is required")
+
+    resolved_temperature, resolved_max_tokens = _resolve_generation_params(temperature, max_tokens)
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -43,8 +66,8 @@ def generate_with_openrouter(
         "model": model,
         "url": url,
         "messages": [{"role": "user", "content": prompt}],
-        "temperature": temperature,
-        "max_tokens": max_tokens,
+        "temperature": resolved_temperature,
+        "max_tokens": resolved_max_tokens,
     }
 
     try:
@@ -62,27 +85,25 @@ def generate_with_openrouter(
         raise OpenRouterError(f"Unexpected OpenRouter response format: {data if 'data' in locals() else 'No data'}")
 
     return (text or "").strip()
+
 def chat_with_openrouter(
     *,
     model: str,
-    messages: list,
+    messages: Sequence[Mapping[str, str]],
     api_key: str,
     url: str,
-    temperature: float = 0.2,
-    max_tokens: int = 512,
+    temperature: Optional[float] = None,
+    max_tokens: Optional[int] = None,
 ) -> str:
-    """
-    Multi-turn chat call to OpenRouter Chat Completions.
-
-    messages example:
-    [
-      {"role": "user", "content": "<first prompt>"},
-      {"role": "assistant", "content": "<model reply>"},
-      {"role": "user", "content": "<follow-up prompt>"}
-    ]
-    """
+    """OpenRouter Chat Completions çağrısını çoklu mesaj desteği ile yapar."""
     if not api_key:
         raise OpenRouterError("API key is required")
+
+    history = list(messages or [])
+    if not history:
+        raise OpenRouterError("messages is required and must contain at least one item")
+
+    resolved_temperature, resolved_max_tokens = _resolve_generation_params(temperature, max_tokens)
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -94,9 +115,9 @@ def chat_with_openrouter(
     payload = {
         "model": model,
         "url": url,
-        "messages": messages,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
+        "messages": history,
+        "temperature": resolved_temperature,
+        "max_tokens": resolved_max_tokens,
     }
 
     try:
