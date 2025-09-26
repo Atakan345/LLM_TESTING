@@ -32,7 +32,7 @@ export const useReadabilityChatStore = defineStore('readabilityChat', {
         this.loading = false
       }
     },
-    async sendMessage({ content, model, apiKey }) {
+    async sendMessage({ content, model, apiKey, temperature, maxTokens }) {
       if (!this.sessionId) throw new Error('No active session')
       if (this.ended) throw new Error('Session already ended')
       this.isSending = true
@@ -43,6 +43,8 @@ export const useReadabilityChatStore = defineStore('readabilityChat', {
           content,
           api_key: apiKey,
           model,
+          temperature,
+          max_tokens: maxTokens,
         })
         const { user, assistant } = resp.data
         this.messages.push(user)

@@ -86,6 +86,8 @@ async function onSend() {
       content: text,
       model: { name: app.model.name, url: app.model.url },
       apiKey: app.model.apiKey,
+      temperature: app.generation?.temperature,
+      maxTokens: app.generation?.maxTokens,
     })
     draft.value = ''
   } catch (err) {

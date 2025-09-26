@@ -104,6 +104,21 @@ def readability_post_message(sid):
     model = data.get("model", {}) or {}
     model_name = model.get("name")
     url = model.get("url")
+    temperature_raw = data.get("temperature")
+    max_tokens_raw = data.get("max_tokens")
+
+    try:
+        temperature = float(temperature_raw) if temperature_raw is not None else None
+    except (TypeError, ValueError):
+        return jsonify({"error": "temperature must be a number"}), 400
+
+    try:
+        max_tokens = int(max_tokens_raw) if max_tokens_raw is not None else None
+    except (TypeError, ValueError):
+        return jsonify({"error": "max_tokens must be an integer"}), 400
+
+    if max_tokens is not None and max_tokens < 1:
+        return jsonify({"error": "max_tokens must be at least 1"}), 400
 
     if role != "user":
         return jsonify({"error": "Only user role is allowed for this endpoint"}), 400
@@ -115,7 +130,12 @@ def readability_post_message(sid):
     user_doc = rc_post_user_message(sid, content)
     try:
         assistant_doc = rc_generate_assistant_message(
-            sid, model_name=model_name, url=url, api_key=api_key
+            sid,
+            model_name=model_name,
+            url=url,
+            api_key=api_key,
+            temperature=temperature,
+            max_tokens=max_tokens,
         )
     except OpenRouterError as err:
         return jsonify({"error": str(err)}), 502
