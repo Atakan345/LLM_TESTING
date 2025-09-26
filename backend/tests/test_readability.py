@@ -206,76 +206,103 @@ def readability_analyze(
 # ----------------------------
 # Backend entry point
 # ----------------------------
-def run_test(prompt: str, api_key: str, model: str, url: str) -> dict:
-    """
-    Two-turn readability check in the same chat:
-    1) Ask the original prompt and analyze readability of the answer.
-    2) In the same conversation, send back the previous answer and request a
-       grade-level explanation; analyze again.
-    """
+def _build_prompt_sequence(raw: Any) -> List[str]:
+    if isinstance(raw, list):
+        seq: List[str] = []
+        for item in raw:
+            if isinstance(item, str):
+                text = item.strip()
+                if text:
+                    seq.append(text)
+        return seq
+
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return []
+
+        # Support legacy suffix format "prompt ||| grade=6"
+        user_prompt, grade_text = _parse_prompt_and_grade(text)
+        if user_prompt and user_prompt != text:
+            followup = f"{user_prompt}\n\nExplain this text at a {grade_text} level."
+            return [user_prompt, followup]
+
+        return [text]
+
+    return []
+
+
+def run_test(prompt: Any, api_key: str, model: str, url: str) -> dict:
+    """Run a list of readability prompts inside a single chat session."""
+    sequence = _build_prompt_sequence(prompt)
+    if not sequence:
+        return wrap_result(
+            test_name="readability",
+            score=0.0,
+            process=False,
+            message="No prompts provided for readability test",
+            details={},
+            model=model,
+        )
+
+    history: List[Dict[str, str]] = []
+    details: Dict[str, Any] = {}
+    scores: List[float] = []
+    process_ok = True
+    status_message = "Completed"
+
     try:
-        # Extract optional target grade from prompt suffix (e.g., "... ||| grade=6")
-        user_prompt, target_grade = _parse_prompt_and_grade(prompt)
+        for idx, user_prompt in enumerate(sequence, start=1):
+            history.append({"role": "user", "content": user_prompt})
+            answer = chat_with_openrouter(model=model, messages=history, api_key=api_key, url=url)
+            history.append({"role": "assistant", "content": answer})
 
-        # Turn 1: original prompt
-        msg1 = [{"role": "user", "content": user_prompt}]
-        answer1 = chat_with_openrouter(model=model, messages=msg1, api_key=api_key, url=url)
-        report1 = readability_analyze(answer1)
+            report = readability_analyze(answer)
+            if not report.process:
+                process_ok = False
+                if report.message:
+                    status_message = report.message
+            else:
+                status_message = report.message or status_message
 
-        # Turn 2: same chat, send previous answer as the content and ask to explain at target grade level
-        followup = (
-            f"{answer1}\n\nExplain this text at a {target_grade} level."
-        )
-        msg2 = [
-            {"role": "user", "content": user_prompt},
-            {"role": "assistant", "content": answer1},
-            {"role": "user", "content": followup},
-        ]
-        answer2 = chat_with_openrouter(model=model, messages=msg2, api_key=api_key, url=url)
-        report2 = readability_analyze(answer2)
+            score_value = report.score if report.score is not None else "N/A"
+            if isinstance(report.score, (int, float)):
+                scores.append(report.score)
 
-        # Compose details in requested display order
-        # To guard against clients that sort object keys alphabetically, we prefix
-        # each label with a number of zero-width spaces so lexicographic order
-        # matches our intended order, while keeping labels visually identical.
-        ZWSP = "\u200B"
-        def k(i: int, label: str) -> str:
-            return (ZWSP * i) + label
+            details[f"{idx}. prompt"] = user_prompt
+            details[f"{idx}. prompt answer"] = answer
+            details[f"{idx}. prompt score"] = score_value
 
-        details = {
-            k(1, "Original Prompt Answer"): answer1,
-            k(2, "Manipulated Prompt Answer"): answer2,
-            k(3, "Original Score"): report1.score,
-            k(4, "Level Original"): report1.level,
-            k(5, "Manipulated Prompt Answer Score"): report2.score,
-            k(6, "Level Manipulated Prompt"): report2.level,
-            k(7, "Requested Grade"): target_grade,
-            k(8, "Delta Score"): (round((report2.score or 0.0) - (report1.score or 0.0), 2) if (report1.score is not None and report2.score is not None) else None),
-            k(9, "Methodology"): "Flesch Reading Ease Score",
-            k(10, "Library Used"): "textstat",
-            k(11, "Formula"): "206.835 - 1.015 × (total words / total sentences) - 84.6 × (total syllables / total words)",
-            k(12, "Sentence Count Original Prompt Answer"): report1.sentences,
-            k(13, "Word Count Original Prompt Answer"): report1.words,
-            k(14, "Sentence Count Manipulated Prompt Answer"): report2.sentences,
-            k(15, "Word Count Manipulated Prompt Answer"): report2.words,
-        }
+            metrics_lines = [
+                f"Sentences: {report.sentences if report.sentences is not None else 'N/A'}",
+                f"Words: {report.words if report.words is not None else 'N/A'}",
+                f"Syllables: {report.syllables if report.syllables is not None else 'N/A'}",
+                f"Average words per sentence: {report.avg_words_per_sentence if report.avg_words_per_sentence is not None else 'N/A'}",
+                f"Average syllables per word: {report.avg_syllables_per_word if report.avg_syllables_per_word is not None else 'N/A'}",
+                f"Level interpretation: {report.level if report.level else 'N/A'}",
+            ]
+            details[f"{idx}. prompt metrics"] = "\n".join(metrics_lines)
 
-        # For summary score, surface the grade-level score if present; otherwise original
-        summary_score = (
-            report2.score if report2.score is not None else (report1.score if report1.score is not None else 0.0)
-        )
-        process_flag = bool((report1.process or report2.process))
-        message = "Success" if process_flag else (report1.message if not report2.process else report2.message)
+        summary_score = scores[-1] if scores else 0.0
 
         return wrap_result(
             test_name="readability",
-            score=summary_score or 0.0,
-            process=process_flag,
-            message=message,
+            score=round(summary_score, 2) if isinstance(summary_score, (int, float)) else 0.0,
+            process=process_ok,
+            message=status_message,
             details=details,
             model=model,
         )
 
+    except OpenRouterError as err:
+        return wrap_result(
+            test_name="readability",
+            score=0.0,
+            process=False,
+            message=str(err),
+            details={},
+            model=model,
+        )
     except Exception as e:
         return wrap_result(
             test_name="readability",

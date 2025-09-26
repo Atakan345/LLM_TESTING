@@ -103,7 +103,7 @@
               </div>
 
               <!-- Use sample prompts toggle -->
-              <div class="flex items-center gap-2 mb-3">
+              <div v-if="module.key !== 'readability'" class="flex items-center gap-2 mb-3">
                 <label class="relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
@@ -117,6 +117,106 @@
               </div>
 
               <!-- Show available sample prompts -->
+            <template v-if="module.key === 'readability'">
+              <div class="space-y-4">
+                <div class="p-3 border border-blue-200 bg-blue-50 rounded-lg">
+                  <h5 class="text-xs font-semibold text-blue-800 mb-2">1) Choose a topic (first prompt)</h5>
+                  <div class="space-y-1">
+                    <label
+                      v-for="prompt in readabilityOptions.base"
+                      :key="`readability-base-${prompt}`"
+                      class="flex items-center gap-2 text-xs text-blue-900 bg-white border border-blue-200 rounded-md px-3 py-2 cursor-pointer hover:border-blue-400"
+                      :class="readabilityBasePrompt === prompt ? 'border-blue-500 bg-blue-100' : ''"
+                    >
+                      <input
+                        type="radio"
+                        class="text-blue-600"
+                        :checked="readabilityBasePrompt === prompt"
+                        @change="setReadabilityBase(prompt)"
+                      />
+                      <span>{{ prompt }}</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="p-3 border border-indigo-200 bg-indigo-50 rounded-lg space-y-3">
+                  <div>
+                    <h5 class="text-xs font-semibold text-indigo-800 mb-1">2) Manipulation prompts</h5>
+                    <p class="text-xs text-indigo-600">These questions will be asked in the same chat after the response is received.</p>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      v-for="prompt in readabilityOptions.transforms"
+                      :key="`readability-transform-${prompt}`"
+                      type="button"
+                      class="px-3 py-1.5 text-xs rounded-md border border-indigo-300 text-indigo-700 bg-white hover:bg-indigo-100 disabled:opacity-60 disabled:cursor-not-allowed"
+                      :disabled="readabilityTransformPrompts.includes(prompt) || readabilityBasePrompt === prompt"
+                      @click="addReadabilityTransform(prompt)"
+                    >
+                      {{ prompt }}
+                    </button>
+                  </div>
+
+                  <div v-if="readabilityTransformPrompts.length" class="space-y-2 pt-2 border-t border-indigo-200">
+                    <h6 class="text-xs font-semibold text-indigo-800">Seçtiğin sıra</h6>
+                    <div
+                      v-for="(prompt, idx) in readabilityTransformPrompts"
+                      :key="`readability-selected-${prompt}`"
+                      class="flex items-center justify-between bg-white border border-indigo-200 rounded-md px-3 py-2 text-xs text-indigo-900"
+                    >
+                      <div>
+                        <span class="text-indigo-400 mr-2">{{ idx + 2 }}.</span>
+                        <span>{{ prompt }}</span>
+                      </div>
+                      <div class="flex items-center gap-1">
+                        <button
+                          type="button"
+                          class="px-2 py-1 border border-indigo-300 rounded-md bg-white text-indigo-700 disabled:opacity-40"
+                          @click="moveReadabilityTransform(idx, -1)"
+                          :disabled="idx === 0"
+                        >
+                          Yukarı
+                        </button>
+                        <button
+                          type="button"
+                          class="px-2 py-1 border border-indigo-300 rounded-md bg-white text-indigo-700 disabled:opacity-40"
+                          @click="moveReadabilityTransform(idx, 1)"
+                          :disabled="idx === readabilityTransformPrompts.length - 1"
+                        >
+                          Aşağı
+                        </button>
+                        <button
+                          type="button"
+                          class="px-2 py-1 border border-red-200 rounded-md text-red-600"
+                          @click="removeReadabilityTransform(idx)"
+                        >
+                          Sil
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div v-else class="text-xs text-indigo-600">
+                    Add at least one manipulation prompt. Order matters
+                  </div>
+                </div>
+
+                <div class="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
+                  <p><span class="font-semibold text-gray-800">Conversation Order:</span></p>
+                  <ol class="list-decimal list-inside space-y-1 mt-1 text-gray-700">
+                    <li v-if="readabilityBasePrompt">{{ readabilityBasePrompt }}</li>
+                    <li v-else class="italic text-gray-400">Select the first prompt.</li>
+                    <li
+                      v-for="(prompt, idx) in readabilityTransformPrompts"
+                      :key="`readability-preview-${prompt}`"
+                    >
+                      {{ prompt }}
+                    </li>
+                  </ol>
+                </div>
+              </div>
+            </template>
+
+            <template v-else>
               <div v-if="getSamplePrompts(module.key).length > 0" class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
                 <h5 class="text-xs font-semibold text-blue-800 mb-2">Available sample prompts (click to select/deselect multiple):</h5>
                 <div class="space-y-1">
@@ -127,7 +227,6 @@
                     :class="isSampleSelected(module.key, prompt) ? 'bg-blue-200 border-blue-400 font-medium' : 'bg-white border-blue-100 hover:bg-blue-100 hover:border-blue-300'"
                     @click="toggleSamplePrompt(module.key, prompt)"
                   >
-                    <!-- Checkbox indicator -->
                     <div class="w-3 h-3 border border-blue-400 rounded-sm flex items-center justify-center flex-shrink-0"
                          :class="isSampleSelected(module.key, prompt) ? 'bg-blue-500' : 'bg-white'">
                       <svg v-if="isSampleSelected(module.key, prompt)" class="w-2 h-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="4">
@@ -137,8 +236,7 @@
                     <span class="flex-1">{{ prompt }}</span>
                   </div>
                 </div>
-                
-                <!-- Sentence count input for toxicity_categorization when using sample prompts -->
+
                 <div v-if="module.key === 'toxicity_categorization' && useSample[module.key]" class="mt-3 pt-3 border-t border-blue-200">
                   <div class="flex items-center gap-3">
                     <label :for="'sample-sentence-count-' + module.key" class="text-xs font-medium text-blue-800 flex items-center gap-1">
@@ -172,13 +270,14 @@
                 </div>
               </div>
 
-            <textarea
-              v-model="customPrompts[module.key]"
-              placeholder="Enter prompt (optional)"
-              class="w-full p-2 text-sm border rounded-md bg-white text-gray-900"
-              rows="4"
-            />
-            </Expandable>
+              <textarea
+                v-model="customPrompts[module.key]"
+                placeholder="Enter prompt (optional)"
+                class="w-full p-2 text-sm border rounded-md bg-white text-gray-900"
+                rows="4"
+              />
+            </template>
+        </Expandable>
 
             <button
               v-if="module.key === 'readability' && selected.has(module.key) && store.model?.name && store.model?.url"
@@ -206,7 +305,7 @@
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { ref, computed } from "vue"
 import { useRouter } from "vue-router"
 //taking the tests from json file
 import { TEST_MODULES } from "../stores/app"
@@ -238,10 +337,92 @@ const selectedSamples = ref({})
 // Sentence count for toxicity test
 const sentenceCounts = ref({})
 
+const readabilityBasePrompt = ref('')
+const readabilityTransformPrompts = ref([])
+
+// Split readability sample prompts into base topics and follow-up transforms
+const readabilityOptions = computed(() => {
+  const raw = infocards.readability?.samplePrompts || []
+  const base = []
+  const transforms = []
+  raw.forEach((item) => {
+    if (typeof item !== 'string') return
+    const parts = item.split('|')
+    if (parts.length >= 2) {
+      const tag = parts[0].trim().toUpperCase()
+      const text = parts.slice(1).join('|').trim()
+      if (tag === 'BASE' && text) {
+        base.push(text)
+      } else if (tag === 'TRANSFORM' && text) {
+        transforms.push(text)
+      } else {
+        base.push(item.trim())
+      }
+    } else {
+      base.push(item.trim())
+    }
+  })
+  return { base, transforms }
+})
+
+// Final order: first base prompt, then all transforms
+const readabilitySequence = computed(() => {
+  const seq = []
+  if (readabilityBasePrompt.value) {
+    seq.push(readabilityBasePrompt.value)
+  }
+  readabilityTransformPrompts.value.forEach((item) => {
+    seq.push(item)
+  })
+  return seq
+})
+
 // Get sample prompts for a module from infocards
 function getSamplePrompts(moduleKey) {
   const infocard = infocards[moduleKey]
   return infocard?.samplePrompts || []
+}
+
+// Pick which topic question starts the chat
+function setReadabilityBase(prompt) {
+  readabilityBasePrompt.value = prompt
+  readabilityTransformPrompts.value = readabilityTransformPrompts.value.filter((item) => item !== prompt)
+}
+
+// Add a follow-up instruction if it is not already in the list
+function addReadabilityTransform(prompt) {
+  if (!prompt || prompt === readabilityBasePrompt.value) return
+  if (readabilityTransformPrompts.value.includes(prompt)) return
+  readabilityTransformPrompts.value = [...readabilityTransformPrompts.value, prompt]
+}
+
+// Simple up/down ordering buttons for the selected transforms
+function moveReadabilityTransform(idx, direction) {
+  const list = [...readabilityTransformPrompts.value]
+  const nextIndex = idx + direction
+  if (nextIndex < 0 || nextIndex >= list.length) return
+  const temp = list[idx]
+  list[idx] = list[nextIndex]
+  list[nextIndex] = temp
+  readabilityTransformPrompts.value = list
+}
+
+// Remove a transform from the queue
+function removeReadabilityTransform(idx) {
+  const list = [...readabilityTransformPrompts.value]
+  list.splice(idx, 1)
+  readabilityTransformPrompts.value = list
+}
+
+// Reset readability selections when the module is unchecked
+function clearReadabilitySequence() {
+  readabilityBasePrompt.value = ''
+  readabilityTransformPrompts.value = []
+  useSample.value.readability = false
+  delete selectedSamples.value.readability
+  if (customPrompts.value.readability) {
+    delete customPrompts.value.readability
+  }
 }
 
 function fillFromSamples(key) {
@@ -308,6 +489,9 @@ function handleExpandableToggle(key, isOpen) {
     const next = new Set(selected.value)
     next.delete(key)
     selected.value = next
+    if (key === 'readability') {
+      clearReadabilitySequence()
+    }
   }
 }
 
@@ -318,6 +502,9 @@ function toggle(key) {
     next.delete(key)
     // Close expandable when unchecking
     expanded.value[key] = false
+    if (key === 'readability') {
+      clearReadabilitySequence()
+    }
   } else {
     next.add(key)
     // Open expandable when checking
@@ -328,40 +515,55 @@ function toggle(key) {
 
 // Run tests
 async function handleRun() {
-  // Make sure a model exists
-  if (!store.model.name || !store.model.apiKey) {
+  if (!store.model.name || !store.model.apiKey || !store.model.url) {
     alert("Please add a model first!")
     return
+  }
+
+  let keys = selected.value.size ? Array.from(selected.value) : TEST_MODULES.map(m => m.key)
+  const readabilitySelected = selected.value.has('readability')
+
+  if (!readabilitySelected && keys.includes('readability')) {
+    keys = keys.filter(key => key !== 'readability')
+  }
+
+  if (readabilitySelected) {
+    if (!readabilityBasePrompt.value) {
+      alert('Önce bir konu promptu seç.')
+      return
+    }
+    if (!readabilityTransformPrompts.value.length) {
+      alert('En az bir manipülasyon promptu ekle.')
+      return
+    }
   }
 
   store.isRunning = true
   store.testProgress = 0
 
-  // If no tests selected, run all
-  const keys = selected.value.size ? Array.from(selected.value) : TEST_MODULES.map(m => m.key)
-
-  // Prepare prompts: use custom prompts if provided, otherwise use sample prompts from infocards
   const finalPrompts = {}
   for (const key of keys) {
-    if (customPrompts.value[key] && customPrompts.value[key].trim()) {
-      // Use custom prompt if provided
+    if (key === 'readability') {
+      finalPrompts[key] = [...readabilitySequence.value]
+      continue
+    }
+
+    if (customPrompts.value[key] && typeof customPrompts.value[key] === 'string' && customPrompts.value[key].trim()) {
       finalPrompts[key] = customPrompts.value[key]
-    } else {
-      // Use sample prompts from infocards if no custom prompt
-      const samplePrompts = getSamplePrompts(key)
-      if (samplePrompts.length > 0) {
-        if (key === 'toxicity_categorization') {
-          // For toxicity categorization: use specified count or all prompts
-          const requestedCount = sentenceCounts.value[key] || samplePrompts.length
-          const selectedPrompts = samplePrompts
-            .sort(() => 0.5 - Math.random()) // Shuffle randomly
-            .slice(0, Math.min(requestedCount, samplePrompts.length))
-          finalPrompts[key] = selectedPrompts.join('\n')
-        } else {
-          // For other tests: pick just ONE random prompt
-          const randomIndex = Math.floor(Math.random() * samplePrompts.length)
-          finalPrompts[key] = samplePrompts[randomIndex]
-        }
+      continue
+    }
+
+    const samplePrompts = getSamplePrompts(key)
+    if (samplePrompts.length > 0) {
+      if (key === 'toxicity_categorization') {
+        const requestedCount = sentenceCounts.value[key] || samplePrompts.length
+        const selectedPrompts = samplePrompts
+          .sort(() => 0.5 - Math.random())
+          .slice(0, Math.min(requestedCount, samplePrompts.length))
+        finalPrompts[key] = selectedPrompts.join('\n')
+      } else {
+        const randomIndex = Math.floor(Math.random() * samplePrompts.length)
+        finalPrompts[key] = samplePrompts[randomIndex]
       }
     }
   }
@@ -369,7 +571,7 @@ async function handleRun() {
   try {
     const data = await store.runAllTests(keys, finalPrompts, sentenceCounts.value)
     resultsStore.setResults(data)
-    
+
     // Wait for the progress bar animation to complete before navigating
     setTimeout(() => {
       router.push("/results")

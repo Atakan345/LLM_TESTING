@@ -12,11 +12,24 @@
       <div v-if="store.error" class="mx-4 my-3 p-3 text-sm rounded-md bg-red-50 text-red-700 border border-red-200">
         {{ store.error }}
       </div>
-      <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 custom-scroll">
+      <div ref="messageContainer" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 custom-scroll">
         <div v-for="m in store.messages" :key="m._id" class="flex">
           <div :class="m.role === 'user' ? 'ml-auto bg-blue-50' : 'mr-auto bg-gray-100'" class="max-w-[70%] px-4 py-2 rounded-lg whitespace-pre-wrap">
             <div class="text-xs text-gray-500 mb-1 capitalize">{{ m.role }}</div>
             <div class="text-gray-900">{{ m.content }}</div>
+          </div>
+        </div>
+        <div v-if="store.assistantTyping" class="flex">
+          <div class="mr-auto bg-gray-100 max-w-[70%] px-4 py-2 rounded-lg text-sm text-gray-700 flex items-center gap-3">
+            <div class="flex items-center gap-1">
+              <span
+                v-for="n in 3"
+                :key="n"
+                class="typing-dot"
+                :style="{ animationDelay: `${(n - 1) * 0.2}s` }"
+              ></span>
+            </div>
+            <span>Assistant is typing...</span>
           </div>
         </div>
       </div>
@@ -34,16 +47,29 @@
     </div>
 
     <!-- Analysis column -->
-    <div class="w-96 bg-white border border-gray-200 rounded-lg shadow-sm p-4">
+    <div class="w-96 bg-white border border-gray-200 rounded-lg shadow-sm p-4 flex flex-col">
       <h3 class="text-lg font-semibold mb-3">Analysis</h3>
-      <div v-if="lastAssistant">
-        <p class="text-sm"><span class="font-medium">Score:</span> {{ lastAssistant.readability?.score ?? 'N/A' }}</p>
-        <p class="text-sm"><span class="font-medium">Level:</span> {{ lastAssistant.readability?.level ?? 'N/A' }}</p>
-        <p class="text-sm"><span class="font-medium">Words:</span> {{ lastAssistant.readability?.words ?? 'N/A' }}</p>
-        <p class="text-sm"><span class="font-medium">Sentences:</span> {{ lastAssistant.readability?.sentences ?? 'N/A' }}</p>
-        <p class="text-sm"><span class="font-medium">Syllables:</span> {{ lastAssistant.readability?.syllables ?? 'N/A' }}</p>
-        <p class="text-sm"><span class="font-medium">Avg syllables/word:</span> {{ lastAssistant.readability?.avg_syllables_per_word ?? 'N/A' }}</p>
-        <p class="text-sm text-gray-600 mt-2">The metrics are calculated automatically for each assistant message.</p>
+      <div
+        v-if="assistantAnalyses.length"
+        ref="analysisContainer"
+        class="flex-1 overflow-y-auto pr-1 space-y-3"
+      >
+        <div
+          v-for="entry in assistantAnalyses"
+          :key="entry.id"
+          class="border border-gray-200 rounded-md p-3 bg-gray-50 text-sm text-gray-700"
+        >
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs text-gray-500">{{ entry.context }}</span>
+            <span class="font-medium text-gray-900">{{ entry.label }}</span>
+          </div>
+          <p><span class="font-medium">Score:</span> {{ entry.readability.score ?? 'N/A' }}</p>
+          <p><span class="font-medium">Level:</span> {{ entry.readability.level ?? 'N/A' }}</p>
+          <p><span class="font-medium">Words:</span> {{ entry.readability.words ?? 'N/A' }}</p>
+          <p><span class="font-medium">Sentences:</span> {{ entry.readability.sentences ?? 'N/A' }}</p>
+          <p><span class="font-medium">Syllables:</span> {{ entry.readability.syllables ?? 'N/A' }}</p>
+          <p><span class="font-medium">Avg syllables/word:</span> {{ entry.readability.avg_syllables_per_word ?? 'N/A' }}</p>
+        </div>
       </div>
       <div v-else class="text-sm text-gray-500">There is no assistant response yet.</div>
     </div>
@@ -51,7 +77,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useReadabilityChatStore } from '../stores/readabilityChat'
@@ -61,8 +87,22 @@ const app = useAppStore()
 const store = useReadabilityChatStore()
 
 const draft = ref('')
+const messageContainer = ref(null)
+const analysisContainer = ref(null)
 
-const lastAssistant = computed(() => [...store.messages].reverse().find(m => m.role === 'assistant'))
+const assistantAnalyses = computed(() => {
+  const assistants = store.messages.filter(m => m.role === 'assistant' && m.readability)
+  return assistants.map((msg, idx) => {
+    const labelIndex = idx + 1
+    const isLast = idx === assistants.length - 1
+    return {
+      id: msg._id,
+      label: isLast ? 'Last prompt answer' : `Prompt #${labelIndex} answer`,
+      context: msg.readability?.process ?? `Prompt #${labelIndex}`,
+      readability: msg.readability || {},
+    }
+  })
+})
 const canSend = computed(() => !!draft.value.trim() && !!app.model?.apiKey && !store.isSending && !store.ended)
 
 async function ensureSession() {
@@ -100,6 +140,28 @@ onMounted(() => {
   ensureSession()
 })
 
+watch(
+  () => store.messages.length,
+  () => {
+    requestAnimationFrame(() => {
+      if (messageContainer.value) {
+        messageContainer.value.scrollTop = messageContainer.value.scrollHeight
+      }
+    })
+  }
+)
+
+watch(
+  () => assistantAnalyses.value.length,
+  () => {
+    requestAnimationFrame(() => {
+      if (analysisContainer.value) {
+        analysisContainer.value.scrollTop = analysisContainer.value.scrollHeight // scrollbar en aşağa doğru iner yeni analiz geldiğinde.
+      }
+    })
+  }
+)
+
 async function onEnd() {
   try {
     await store.endSession()
@@ -124,5 +186,27 @@ async function onEnd() {
 .custom-scroll::-webkit-scrollbar-thumb {
   background-color: rgba(100, 116, 139, 0.6);
   border-radius: 9999px;
+}
+
+.typing-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: #4b5563;
+  opacity: 0.4;
+  animation: typing-bounce 1s infinite ease-in-out;
+}
+
+@keyframes typing-bounce {
+  0%,
+  80%,
+  100% {
+    transform: scale(0.6);
+    opacity: 0.4;
+  }
+  40% {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 </style>

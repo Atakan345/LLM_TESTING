@@ -9,6 +9,7 @@ export const useReadabilityChatStore = defineStore('readabilityChat', {
     loading: false,
     error: null,
     ended: false,
+    assistantTyping: false,
   }),
   actions: {
     async startSession(model) {
@@ -17,6 +18,7 @@ export const useReadabilityChatStore = defineStore('readabilityChat', {
       this.sessionId = resp.data.sessionId
       this.messages = []
       this.ended = false
+      this.assistantTyping = false
       return this.sessionId
     },
     async loadMessages() {
@@ -37,6 +39,17 @@ export const useReadabilityChatStore = defineStore('readabilityChat', {
       if (this.ended) throw new Error('Session already ended')
       this.isSending = true
       this.error = null
+      const tempId = `temp-${Date.now()}`
+      const tempUserMessage = {
+        _id: tempId,
+        sessionId: this.sessionId,
+        role: 'user',
+        content,
+        createdAt: new Date().toISOString(),
+        pending: true,
+      }
+      this.messages.push(tempUserMessage)
+      this.assistantTyping = true
       try {
         const resp = await axios.post(`http://localhost:5000/readability/sessions/${this.sessionId}/message`, {
           role: 'user',
@@ -47,15 +60,25 @@ export const useReadabilityChatStore = defineStore('readabilityChat', {
           max_tokens: maxTokens,
         })
         const { user, assistant } = resp.data
-        this.messages.push(user)
+        const tempIndex = this.messages.findIndex(m => m._id === tempId)
+        if (tempIndex !== -1) {
+          this.messages.splice(tempIndex, 1, user)
+        } else {
+          this.messages.push(user)
+        }
         this.messages.push(assistant)
         return assistant
       } catch (e) {
         const msg = e?.response?.data?.error || e?.message || 'Failed to send message'
         this.error = msg
+        const tempIndex = this.messages.findIndex(m => m._id === tempId)
+        if (tempIndex !== -1) {
+          this.messages.splice(tempIndex, 1)
+        }
         throw e
       } finally {
         this.isSending = false
+        this.assistantTyping = false
       }
     },
     async endSession() {

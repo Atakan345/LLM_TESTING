@@ -242,8 +242,7 @@
               >
                 <p class="font-semibold text-gray-900 mb-2">{{ formatKey(key) }}</p>
                 <p v-if="typeof value === 'number'" class="text-gray-800">
-                  <span v-if="key.toLowerCase().includes('score')">{{ value }}%</span>
-                  <span v-else>{{ value }}</span>
+                  <span>{{ value }}</span>
                 </p>
                 <div v-else class="text-gray-700 whitespace-pre-line">{{ value }}</div>
               </div>

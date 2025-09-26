@@ -91,7 +91,8 @@ def generate_assistant_message(
     model_name: str,
     url: str,
     api_key: str,
-    max_tokens: int = 4_096,
+    temperature: float | None = None,
+    max_tokens: int | None = 4_096,
 ) -> Dict[str, Any]:
     """Call OpenRouter and persist the assistant reply including readability data."""
     history = _history_messages(session_id)
@@ -101,6 +102,7 @@ def generate_assistant_message(
         messages=history,
         api_key=api_key,
         url=url,
+        temperature=temperature,
         max_tokens=max_tokens,
     )
 

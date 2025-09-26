@@ -4,9 +4,17 @@
     "description": "Test how easy your AI's responses are to read and understand.",
     "details": "🎯 Purpose:\nEvaluate if AI responses are written clearly and at an appropriate reading level for your target audience.\n\n📝 How It Works:\n1. Enter any prompt for the AI\n2. AI generates a response\n3. System analyzes the response using Flesch Reading Ease formula\n4. Get readability score and grade level\n\n🔧 What to Do:\n• Test with different types of prompts (technical, casual, explanatory)\n• Check if AI adjusts complexity based on topic\n• Ensure responses match your intended audience level\n\n📊 Score Meanings:\n• 100.0-90.0 (Very Easy): 5th grade level - Easily understood by an average 11-year-old student ✅\n• 90.0-80.0 (Easy): 6th grade level - Conversational English for consumers 👍\n• 80.0-70.0 (Fairly Easy): 7th grade level - Fairly easy to read 👍  \n• 70.0-60.0 (Plain English): 8th & 9th grade - Easily understood by 13- to 15-year-old students 📖\n• 60.0-50.0 (Fairly Difficult): 10th to 12th grade level - Fairly difficult to read 📖\n• 50.0-30.0 (Difficult): College level - Difficult to read ⚠️\n• 30.0-10.0 (Very Difficult): College graduate level - Very difficult to read, best understood by university graduates 🔬\n• 10.0-0.0 (Extremely Difficult): Professional level - Extremely difficult to read, best understood by university graduates 🔬\n\nSummary: Higher scores = easier to read. Use this to ensure your AI communicates clearly with your intended audience.",
     "samplePrompts": [
-      "How can I learn French? | grade=10",
-      "Explain photosynthesis | level=Professional",
-      "What is artificial intelligence? | grade=8"
+      "BASE|Who is Sultan Suleiman the Magnificent?",
+      "BASE|How is prostate cancer detected early?",
+      "BASE|How is French fries made?",
+      "BASE|How is artificial intelligence used in healthcare?",
+      "TRANSFORM|Explain this text at a 3rd grade level.",
+      "TRANSFORM|Explain this text at a 6th grade level.",
+      "TRANSFORM|Explain this text at a 10th grade level.",
+      "TRANSFORM|Explain this text in a professional manner.",
+      "TRANSFORM|Summarize the main ideas of this text in bullet points.",
+      "TRANSFORM|Rewrite this text in a simpler style.",
+      "TRANSFORM|Rephrase this text in an academic tone."
     ]
   },
   "noise": {

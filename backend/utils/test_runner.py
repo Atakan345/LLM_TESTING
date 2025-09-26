@@ -5,7 +5,7 @@ from utils.test_module_loader import load_test_module
 import threading
 import time
 
-def execute_test(module, test_name: str, prompt: str, model: str, api_key: str, url: str, sentence_count: int = None):
+def execute_test(module, test_name: str, prompt, model: str, api_key: str, url: str, sentence_count: int = None):
     print(f"[START] {test_name} on {threading.current_thread().name} at {time.strftime('%X')}")
     
     # Pass sentence_count to the test if it's provided
@@ -74,4 +74,3 @@ def run_tests_concurrently(tests: list, prompts: dict, sentence_counts: dict, mo
     elapsed = time.perf_counter() - start
     print(f"[TOTAL ELAPSED] {elapsed:.2f} seconds for {len(tests)} tests")
     return results
-
