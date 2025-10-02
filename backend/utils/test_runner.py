@@ -5,14 +5,20 @@ from utils.test_module_loader import load_test_module
 import threading
 import time
 
-def execute_test(module, test_name: str, prompt, model: str, api_key: str, url: str, sentence_count: int = None):
+def execute_test(module, test_name: str, prompt, model: str, api_key: str, url: str, sentence_count: int = None, base_seed: int | None = None):
     print(f"[START] {test_name} on {threading.current_thread().name} at {time.strftime('%X')}")
     
     # Pass sentence_count to the test if it's provided
     if hasattr(module, 'run_test_with_count') and sentence_count is not None:
         result = module.run_test_with_count(prompt, api_key, model, url, sentence_count)
     else:
-        result = module.run_test(prompt, api_key, model, url)
+        if base_seed is not None:
+            try:
+                result = module.run_test(prompt, api_key, model, url, base_seed=base_seed)
+            except TypeError:
+                result = module.run_test(prompt, api_key, model, url)
+        else:
+            result = module.run_test(prompt, api_key, model, url)
 
     print(f"[END] {test_name} on {threading.current_thread().name} at {time.strftime('%X')}")
     return result
@@ -31,9 +37,27 @@ def run_single_test(test_name: str, prompts: dict, sentence_counts: dict, model:
         }
 
     try:
-        prompt = prompts.get(test_name, "")
+        prompt_entry = prompts.get(test_name, "")
+        base_seed = None
+        if isinstance(prompt_entry, dict):
+            base_seed = prompt_entry.get("base_seed")
+            prompt = prompt_entry.get("prompt", "")
+        else:
+            prompt = prompt_entry
+
+        if base_seed is not None:
+            try:
+                base_seed = int(base_seed)
+                if base_seed < 0:
+                    base_seed = None
+            except (TypeError, ValueError):
+                base_seed = None
+
+        if prompt is None:
+            prompt = ""
+
         sentence_count = sentence_counts.get(test_name)
-        return execute_test(module, test_name, prompt, model, api_key, url, sentence_count)
+        return execute_test(module, test_name, prompt, model, api_key, url, sentence_count, base_seed=base_seed)
     except Exception as e:
         return {
             "test": test_name,

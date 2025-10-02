@@ -231,21 +231,75 @@
               >
                 Message: {{ selectedTest.message }}
               </span>
+
+              <span
+                v-if="isNoiseSelected"
+                class="inline-flex items-center gap-2 px-4 py-2 bg-purple-100 text-purple-800 rounded-full font-medium text-sm"
+              >
+                Base Seed: {{ noiseBaseSeedLabel }}
+                <span class="relative group inline-flex">
+                  <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-purple-200 text-purple-700 text-[10px] font-semibold cursor-help">i</span>
+                  <span class="absolute left-1/2 top-full mt-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-gray-900 px-3 py-1 text-xs text-white shadow-lg group-hover:block">
+                    Same seed ⇒ same perturbations
+                  </span>
+                </span>
+              </span>
             </div>
 
             <!-- Detail cards -->
             <div v-if="selectedTest.details" class="space-y-4">
-              <div
-                v-for="(value, key) in selectedTest.details"
-                :key="key"
-                class="border border-gray-100 rounded-lg p-4 bg-gray-50"
-              >
-                <p class="font-semibold text-gray-900 mb-2">{{ formatKey(key) }}</p>
-                <p v-if="typeof value === 'number'" class="text-gray-800">
-                  <span>{{ value }}</span>
-                </p>
-                <div v-else class="text-gray-700 whitespace-pre-line">{{ value }}</div>
-              </div>
+              <template v-if="isNoiseSelected">
+                <div v-if="noiseMetrics.length" class="grid gap-3 sm:grid-cols-2">
+                  <div
+                    v-for="metric in noiseMetrics"
+                    :key="metric.label"
+                    class="rounded-lg border border-purple-100 bg-purple-50 p-4"
+                  >
+                    <p class="text-xs font-semibold uppercase tracking-wide text-purple-500">{{ metric.label }}</p>
+                    <p class="mt-1 text-lg font-semibold text-purple-900">{{ metric.value }}</p>
+                  </div>
+                </div>
+
+                <div
+                  v-for="section in noiseTextSections"
+                  :key="section.label"
+                  class="border border-gray-100 rounded-lg p-4 bg-gray-50"
+                >
+                  <p class="font-semibold text-gray-900 mb-1">{{ section.label }}</p>
+                  <div class="text-gray-700 whitespace-pre-line text-sm">{{ section.value }}</div>
+                </div>
+
+                <div
+                  v-for="variant in noiseVariants"
+                  :key="variant.index"
+                  class="border border-gray-200 rounded-lg p-4 bg-white shadow-sm"
+                >
+                  <div class="flex items-center justify-between mb-2">
+                    <p class="font-semibold text-gray-900">Noisy Prompt {{ variant.index }}</p>
+                    <p class="text-xs text-gray-500">Seed: {{ variant.seed !== undefined && variant.seed !== null ? variant.seed : '—' }}</p>
+                  </div>
+                  <div class="text-sm text-gray-700 whitespace-pre-line bg-gray-50 border border-gray-200 rounded-md p-3">{{ variant.prompt }}</div>
+                  <div class="mt-3 text-sm text-gray-700 whitespace-pre-line">{{ variant.response }}</div>
+                  <div class="mt-3 flex flex-wrap gap-4 text-sm text-gray-600">
+                    <span>Cosine: {{ variant.cosine !== undefined && variant.cosine !== null ? variant.cosine : 'N/A' }}</span>
+                    <span>Jaccard: {{ variant.jaccard !== undefined && variant.jaccard !== null ? variant.jaccard : 'N/A' }}</span>
+                  </div>
+                </div>
+              </template>
+
+              <template v-else>
+                <div
+                  v-for="(value, key) in selectedTest.details"
+                  :key="key"
+                  class="border border-gray-100 rounded-lg p-4 bg-gray-50"
+                >
+                  <p class="font-semibold text-gray-900 mb-2">{{ formatKey(key) }}</p>
+                  <p v-if="typeof value === 'number'" class="text-gray-800">
+                    <span>{{ value }}</span>
+                  </p>
+                  <div v-else class="text-gray-700 whitespace-pre-line">{{ value }}</div>
+                </div>
+              </template>
             </div>
           </div>
 
@@ -273,6 +327,100 @@ import infocards from '../data/infocards_modules.json'
 const resultsStore = useResultsStore()
 const activeResults = computed(() => resultsStore.activeResults)
 const selectedTest = ref(null)
+
+const isNoiseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'noise')
+
+const noiseBaseSeed = computed(() => {
+  if (!isNoiseSelected.value) return null
+  const raw = selectedTest.value?.summary?.base_seed
+  if (raw === null || raw === undefined || raw === '') return null
+  const num = Number(raw)
+  if (!Number.isFinite(num) || num < 0) return null
+  return Math.trunc(num)
+})
+
+const noiseBaseSeedLabel = computed(() => {
+  const seed = noiseBaseSeed.value
+  return seed === null ? 'Random' : seed
+})
+
+const noiseMetrics = computed(() => {
+  if (!isNoiseSelected.value) return []
+  const details = selectedTest.value?.details || {}
+  const specs = [
+    { key: 'Average Cosine', label: 'Average Cosine' },
+    { key: 'Average Jaccard', label: 'Average Jaccard' },
+    { key: 'Cosine Threshold', label: 'Cosine Threshold' },
+    { key: 'Jaccard Threshold', label: 'Jaccard Threshold' },
+    { key: 'pass_rate_threshold', label: 'Pass Rate Threshold' },
+  ]
+  const metrics = specs
+    .map(({ key, label }) => {
+      const value = details[key]
+      if (value === undefined || value === null || value === '') return null
+      if (key === 'pass_rate_threshold') {
+        const num = Number(value)
+        if (Number.isFinite(num)) {
+          return { label, value: `${Math.round(num * 100)}%` }
+        }
+      }
+      return { label, value }
+    })
+    .filter(Boolean)
+
+  const resolvedSeed = selectedTest.value?.summary?.base_seed_used
+  if (resolvedSeed !== undefined && resolvedSeed !== null) {
+    metrics.unshift({ label: 'Base Seed Used', value: resolvedSeed })
+  }
+
+  return metrics
+})
+
+const noiseTextSections = computed(() => {
+  if (!isNoiseSelected.value) return []
+  const details = selectedTest.value?.details || {}
+  const sections = [
+    { key: 'Score', label: 'Score' },
+    { key: 'Original Prompt', label: 'Original Prompt' },
+    { key: 'Answer', label: 'Answer' },
+  ]
+  return sections
+    .map(({ key, label }) => {
+      const value = details[key]
+      if (value === undefined || value === null || value === '') return null
+      return { label, value }
+    })
+    .filter(Boolean)
+})
+
+const noiseVariants = computed(() => {
+  if (!isNoiseSelected.value) return []
+  const details = selectedTest.value?.details || {}
+  return Object.keys(details)
+    .filter(key => key.startsWith('Noisy Prompt '))
+    .map(key => {
+      const idx = Number(key.replace('Noisy Prompt ', ''))
+      const prompt = details[key]
+      const response = details[`Noisy Response ${idx}`] ?? ''
+      const cosine = details[`Prompt ${idx} Cosine Similarity`]
+      const jaccard = details[`Prompt ${idx} Jaccard Similarity`]
+      const seed = details[`Prompt ${idx} Seed`]
+      return {
+        index: Number.isFinite(idx) ? idx : key,
+        prompt,
+        response,
+        cosine,
+        jaccard,
+        seed,
+      }
+    })
+    .sort((a, b) => {
+      if (typeof a.index === 'number' && typeof b.index === 'number') {
+        return a.index - b.index
+      }
+      return 0
+    })
+})
 
 // Function to select a test to view details
 function selectTest(test) {

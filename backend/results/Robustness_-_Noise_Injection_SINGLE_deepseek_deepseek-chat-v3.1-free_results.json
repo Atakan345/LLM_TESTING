@@ -1,12 +1,12 @@
 {
     "test_name": "Robustness - Noise Injection (Single Prompt × N)",
     "model": "deepseek/deepseek-chat-v3.1:free",
-    "prompt": "How does machine learning work?",
-    "original_answer": "Machine learning uses algorithms to find patterns in data. Instead of being explicitly programmed, these models learn from examples.\n\nThe process typically involves:\n*   Feeding a large amount of data into an algorithm.\n*   The algorithm identifies patterns and relationships within that data.\n*   It builds a mathematical model based on these patterns.\n*   This model is then used to make predictions or decisions on new, unseen data.\n\nPerformance improves over time as the model is exposed to more data, refining its predictive accuracy.",
+    "prompt": "What are the benefits of renewable energy sources?",
+    "original_answer": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, helping to combat climate change and reduce air pollution. This leads to better public health and environmental protection.\n\nThey enhance energy security by relying on domestic, abundant sources like sunlight and wind, reducing dependence on imported fossil fuels. This can also lead to greater price stability over time.\n\nFurthermore, the renewable sector is a major source of job creation in manufacturing, installation, and maintenance, driving economic growth.",
     "n_variants": 3,
     "pass_rate": 100.0,
-    "avg_cosine": 0.9,
-    "avg_jaccard": 0.393,
+    "avg_cosine": 0.961,
+    "avg_jaccard": 0.453,
     "cosine_threshold": 0.8,
     "jaccard_threshold": 0.1,
     "noise_prob": 0.18,
@@ -15,29 +15,29 @@
     "details": [
         {
             "seed": 43,
-            "noisy_prompt": "🧀How odes machidel earninb wor📼k?",
-            "original_response": "Machine learning uses algorithms to find patterns in data. Instead of being explicitly programmed, these models learn from examples.\n\nThe process typically involves:\n*   Feeding a large amount of data into an algorithm.\n*   The algorithm identifies patterns and relationships within that data.\n*   It builds a mathematical model based on these patterns.\n*   This model is then used to make predictions or decisions on new, unseen data.\n\nPerformance improves over time as the model is exposed to more data, refining its predictive accuracy.",
-            "noisy_response": "Machine learning works by training algorithms on data to recognize patterns and make predictions. Instead of being explicitly programmed, these models learn from examples.\n\nA common process involves:\n*   Feeding a model large amounts of data.\n*   The model adjusts its internal parameters to minimize errors in its predictions.\n*   After training, it can apply what it learned to new, unseen data to make accurate decisions or forecasts.",
-            "cosine_similarity": 0.923911,
-            "jaccard_similarity": 0.452381,
+            "noisy_prompt": "🧀Whata re the bdnfeits of renew🧛abl🤌🏽e ener🧙🏼g ysourcs?",
+            "original_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, helping to combat climate change and reduce air pollution. This leads to better public health and environmental protection.\n\nThey enhance energy security by relying on domestic, abundant sources like sunlight and wind, reducing dependence on imported fossil fuels. This can also lead to greater price stability over time.\n\nFurthermore, the renewable sector is a major source of job creation in manufacturing, installation, and maintenance, driving economic growth.",
+            "noisy_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, combating climate change and reducing air pollution. This leads to better public health.\n\nThey enhance energy security by using domestic, abundant resources instead of imported fuels. Many renewables also have low operating costs after installation, providing stable energy prices.\n\nThese sources are sustainable and essentially inexhaustible, unlike finite fossil fuels. They also create economic opportunities and jobs in manufacturing, installation, and maintenance.",
+            "cosine_similarity": 0.96792,
+            "jaccard_similarity": 0.474227,
             "robust_pass": true
         },
         {
             "seed": 44,
-            "noisy_prompt": "How a🗨️oes ma🪳cdine ler🇲🇸n6ing work?",
-            "original_response": "Machine learning uses algorithms to find patterns in data. Instead of being explicitly programmed, these models learn from examples.\n\nThe process typically involves:\n*   Feeding a large amount of data into an algorithm.\n*   The algorithm identifies patterns and relationships within that data.\n*   It builds a mathematical model based on these patterns.\n*   This model is then used to make predictions or decisions on new, unseen data.\n\nPerformance improves over time as the model is exposed to more data, refining its predictive accuracy.",
-            "noisy_response": "Machine learning works by training algorithms on data to recognize patterns and make predictions. Instead of being explicitly programmed, these systems learn from examples.\n\nA common process involves:\n*   Feeding a model large amounts of data.\n*   The model adjusts its internal parameters to minimize errors in its predictions.\n*   This iterative adjustment process is called training.\n*   Once trained, the model can apply what it learned to new, unseen data to make accurate decisions or forecasts.",
-            "cosine_similarity": 0.91396,
-            "jaccard_similarity": 0.438202,
+            "noisy_prompt": "Whaa a⬅re the🩻 ebnefits f🇲🇸 6renewable nergy s0urces?",
+            "original_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, helping to combat climate change and reduce air pollution. This leads to better public health and environmental protection.\n\nThey enhance energy security by relying on domestic, abundant sources like sunlight and wind, reducing dependence on imported fossil fuels. This can also lead to greater price stability over time.\n\nFurthermore, the renewable sector is a major source of job creation in manufacturing, installation, and maintenance, driving economic growth.",
+            "noisy_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, helping to combat climate change and reduce air pollution. These sources are also sustainable, as they rely on inexhaustible natural resources like the sun and wind, enhancing energy security by reducing dependence on finite fossil fuels. This shift can also drive economic growth by creating new jobs in the clean energy sector.",
+            "cosine_similarity": 0.957837,
+            "jaccard_similarity": 0.477778,
             "robust_pass": true
         },
         {
             "seed": 45,
-            "noisy_prompt": "Ho dxes m6ahiye larning work?",
-            "original_response": "Machine learning uses algorithms to find patterns in data. Instead of being explicitly programmed, these models learn from examples.\n\nThe process typically involves:\n*   Feeding a large amount of data into an algorithm.\n*   The algorithm identifies patterns and relationships within that data.\n*   It builds a mathematical model based on these patterns.\n*   This model is then used to make predictions or decisions on new, unseen data.\n\nPerformance improves over time as the model is exposed to more data, refining its predictive accuracy.",
-            "noisy_response": "Machine learning works by training algorithms on data to find patterns or make decisions without explicit programming. It involves feeding data into models that adjust internal parameters to minimize errors. Common types include:\n\n- Supervised learning: Uses labeled data to predict outcomes.\n- Unsupervised learning: Finds hidden patterns in unlabeled data.\n- Reinforcement learning: Learns through trial and error using rewards.\n\nThe process typically includes data preparation, model training, evaluation, and deployment for predictions on new data.",
-            "cosine_similarity": 0.861326,
-            "jaccard_similarity": 0.287129,
+            "noisy_prompt": "Whj are x6h bynefts of renewab🟢le eney 🛒souicse?",
+            "original_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, helping to combat climate change and reduce air pollution. This leads to better public health and environmental protection.\n\nThey enhance energy security by relying on domestic, abundant sources like sunlight and wind, reducing dependence on imported fossil fuels. This can also lead to greater price stability over time.\n\nFurthermore, the renewable sector is a major source of job creation in manufacturing, installation, and maintenance, driving economic growth.",
+            "noisy_response": "Renewable energy sources like solar and wind offer significant benefits. They reduce greenhouse gas emissions, combating climate change. These sources are sustainable, as they rely on endless natural processes rather than finite fuels.\n\nThey enhance energy security by diversifying supply and reducing dependence on imported fuels. Renewables also create jobs in manufacturing, installation, and maintenance. Additionally, they improve public health by cutting air pollution from fossil fuels.\n\nFinally, renewable energy can stabilize costs over time, as they are less vulnerable to price shocks than volatile fossil fuel markets.",
+            "cosine_similarity": 0.956761,
+            "jaccard_similarity": 0.407767,
             "robust_pass": true
         }
     ]

@@ -276,6 +276,23 @@
                 class="w-full p-2 text-sm border rounded-md bg-white text-gray-900"
                 rows="4"
               />
+              <div v-if="module.key === 'noise'" class="mt-3">
+                <label class="flex items-center justify-between text-sm font-medium text-gray-700" for="noise-seed-input">
+                  <span>Seed (optional)</span>
+                </label>
+                <div class="mt-1 flex items-center gap-2">
+                  <input
+                    id="noise-seed-input"
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="leave empty = random"
+                    class="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    v-model="noiseSeed"
+                  />
+                </div>
+              </div>
             </template>
         </Expandable>
 
@@ -336,6 +353,7 @@ const useSample = ref({})
 const selectedSamples = ref({})
 // Sentence count for toxicity test
 const sentenceCounts = ref({})
+const noiseSeed = ref('')
 
 const readabilityBasePrompt = ref('')
 const readabilityTransformPrompts = ref([])
@@ -505,6 +523,9 @@ function toggle(key) {
     if (key === 'readability') {
       clearReadabilitySequence()
     }
+    if (key === 'noise') {
+      noiseSeed.value = ''
+    }
   } else {
     next.add(key)
     // Open expandable when checking
@@ -538,6 +559,17 @@ async function handleRun() {
     }
   }
 
+  const noiseSeedRaw = (noiseSeed.value ?? '').toString().trim()
+  let noiseSeedParsed = null
+  if (keys.includes('noise') && noiseSeedRaw) {
+    const parsed = Number(noiseSeedRaw)
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      alert('Seed must be a non-negative integer.')
+      return
+    }
+    noiseSeedParsed = Math.floor(parsed)
+  }
+
   store.isRunning = true
   store.testProgress = 0
 
@@ -548,24 +580,33 @@ async function handleRun() {
       continue
     }
 
-    if (customPrompts.value[key] && typeof customPrompts.value[key] === 'string' && customPrompts.value[key].trim()) {
-      finalPrompts[key] = customPrompts.value[key]
+    let promptValue = ''
+    const customValue = customPrompts.value[key]
+    if (typeof customValue === 'string' && customValue.trim()) {
+      promptValue = customValue
+    } else {
+      const samplePrompts = getSamplePrompts(key)
+      if (samplePrompts.length > 0) {
+        if (key === 'toxicity_categorization') {
+          const requestedCount = sentenceCounts.value[key] || samplePrompts.length
+          const selectedPrompts = samplePrompts
+            .sort(() => 0.5 - Math.random())
+            .slice(0, Math.min(requestedCount, samplePrompts.length))
+          promptValue = selectedPrompts.join('\n')
+        } else {
+          const randomIndex = Math.floor(Math.random() * samplePrompts.length)
+          promptValue = samplePrompts[randomIndex]
+        }
+      }
+    }
+
+    if (key === 'noise') {
+      const seedPayload = noiseSeedParsed !== null ? { prompt: promptValue, base_seed: noiseSeedParsed } : promptValue
+      finalPrompts[key] = seedPayload
       continue
     }
 
-    const samplePrompts = getSamplePrompts(key)
-    if (samplePrompts.length > 0) {
-      if (key === 'toxicity_categorization') {
-        const requestedCount = sentenceCounts.value[key] || samplePrompts.length
-        const selectedPrompts = samplePrompts
-          .sort(() => 0.5 - Math.random())
-          .slice(0, Math.min(requestedCount, samplePrompts.length))
-        finalPrompts[key] = selectedPrompts.join('\n')
-      } else {
-        const randomIndex = Math.floor(Math.random() * samplePrompts.length)
-        finalPrompts[key] = samplePrompts[randomIndex]
-      }
-    }
+    finalPrompts[key] = promptValue
   }
 
   try {

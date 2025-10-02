@@ -33,6 +33,7 @@ export const useResultsStore = defineStore('results', {
         message: r.summary?.message || "N/A",
         details: r.details || {},
         model: r.summary?.model || "Unknown",
+        summary: r.summary || {},
       }))
 
       // Split into passed and failed arrays
