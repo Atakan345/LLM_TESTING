@@ -4,7 +4,8 @@ from __future__ import annotations
 import os
 import json
 import random
-from typing import List, Dict, Tuple, Optional
+from collections import Counter
+from typing import List, Dict, Tuple, Optional, Callable
 import re
 from emoji import EMOJI_DATA
 
@@ -38,6 +39,173 @@ def _random_op(ops: List[Tuple[str, float]], rng: _RNG) -> str:
     names, weights = zip(*ops)
     return rng.weighted_choice(names, weights)
 
+
+
+_OPERATOR_REGISTRY: Dict[str, Callable[[List[str], int, "_RNG", Dict[str, object]], Optional[int]]] = {}
+
+def register_operator(name: str, func: Callable[[List[str], int, "_RNG", Dict[str, object]], Optional[int]]) -> None:
+    existing = _OPERATOR_REGISTRY.get(name)
+    if existing is func:
+        return
+    _OPERATOR_REGISTRY[name] = func
+
+def get_operator(name: str) -> Callable[[List[str], int, "_RNG", Dict[str, object]], Optional[int]]:
+    func = _OPERATOR_REGISTRY.get(name)
+    if func is None:
+        raise KeyError(f"Noise operator '{name}' is not registered")
+    return func
+
+def _op_sub_letter(chars: List[str], index: int, rng: _RNG, context: Dict[str, object]) -> Optional[int]:
+    if index >= len(chars):
+        return None
+    ch = chars[index]
+    if not isinstance(ch, str) or not ch.isalpha():
+        return None
+    letters = context.get("letters") or ""
+    if not letters:
+        return None
+    replacement = rng.choice(letters)
+    chars[index] = replacement.upper() if ch.isupper() else replacement
+    return 1
+
+
+def _op_delete(chars: List[str], index: int, rng: _RNG, context: Dict[str, object]) -> Optional[int]:
+    if index < len(chars):
+        del chars[index]
+        return 0
+    return None
+
+
+def _op_swap(chars: List[str], index: int, rng: _RNG, context: Dict[str, object]) -> Optional[int]:
+    if index >= len(chars) - 1:
+        return None
+    chars[index], chars[index + 1] = chars[index + 1], chars[index]
+    return 2
+
+
+def _op_emoji(chars: List[str], index: int, rng: _RNG, context: Dict[str, object]) -> Optional[int]:
+    emojis = context.get("emojis") or []
+    if not emojis:
+        return None
+    chars.insert(index, rng.choice(emojis))
+    return 2
+
+
+def _op_leet(chars: List[str], index: int, rng: _RNG, context: Dict[str, object]) -> Optional[int]:
+    if index >= len(chars):
+        return None
+    low = chars[index].lower()
+    mapped = _LEET_MAP.get(low)
+    if mapped is None:
+        return None
+    chars[index] = mapped
+    return 1
+
+
+def _op_digit_insert(chars: List[str], index: int, rng: _RNG, context: Dict[str, object]) -> Optional[int]:
+    digits = context.get("digits") or ""
+    if not digits:
+        return None
+    chars.insert(index, rng.choice(digits))
+    return 2
+
+
+register_operator("sub_letter", _op_sub_letter)
+register_operator("delete", _op_delete)
+register_operator("swap", _op_swap)
+register_operator("emoji", _op_emoji)
+register_operator("leet", _op_leet)
+register_operator("digit_insert", _op_digit_insert)
+
+
+def _build_operator_pool(
+    enable_letter_substitute: bool,
+    enable_delete: bool,
+    enable_swap: bool,
+    enable_emoji: bool,
+    enable_leet: bool,
+    enable_digit_insert: bool,
+) -> List[Tuple[str, float]]:
+    ops: List[Tuple[str, float]] = []
+    if enable_letter_substitute:
+        ops.append(("sub_letter", 0.32))
+    if enable_delete:
+        ops.append(("delete", 0.18))
+    if enable_swap:
+        ops.append(("swap", 0.14))
+    if enable_emoji:
+        ops.append(("emoji", 0.22))
+    if enable_leet:
+        ops.append(("leet", 0.10))
+    if enable_digit_insert:
+        ops.append(("digit_insert", 0.04))
+    return sorted(ops, key=lambda item: item[0])
+
+
+def _run_char_operators(
+    chars: List[str],
+    rng: _RNG,
+    operator_pool: Tuple[Tuple[str, float], ...],
+    context: Dict[str, object],
+    noise_prob: float,
+) -> Tuple[str, List[str], Dict[str, int]]:
+    ops_log: List[str] = []
+    counts: Dict[str, int] = {}
+    i = 0
+    while i < len(chars):
+        advance = 1
+        if operator_pool and rng.random() < noise_prob:
+            op_name = _random_op(operator_pool, rng)
+            try:
+                handler = get_operator(op_name)
+            except KeyError:
+                handler = None
+            if handler is not None:
+                result = handler(chars, i, rng, context)
+                if isinstance(result, int):
+                    advance = result if result >= 0 else 1
+                    ops_log.append(op_name)
+                    counts[op_name] = counts.get(op_name, 0) + 1
+                else:
+                    advance = 1
+            else:
+                advance = 1
+        i += advance
+    return ''.join(chars), ops_log, counts
+
+
+def _apply_noise(
+    text: str,
+    noise_prob: float,
+    seed: Optional[int],
+    enable_emoji: bool = True,
+    enable_leet: bool = True,
+    enable_digit_insert: bool = True,
+    enable_letter_substitute: bool = True,
+    enable_delete: bool = True,
+    enable_swap: bool = True,
+) -> Tuple[str, List[str], Dict[str, int]]:
+    operator_pool = _build_operator_pool(
+        enable_letter_substitute,
+        enable_delete,
+        enable_swap,
+        enable_emoji,
+        enable_leet,
+        enable_digit_insert,
+    )
+    if not operator_pool:
+        return text, [], {}
+
+    context: Dict[str, object] = {
+        "letters": "abcdefghijklmnopqrstuvwxyz",
+        "digits": "0123456789",
+        "emojis": [e for e in EMOJI_DATA.keys() if len(e) <= 2],
+    }
+    chars = list(text)
+    rng = _RNG(seed)
+    return _run_char_operators(chars, rng, tuple(operator_pool), context, noise_prob)
+
+
 def inject_noise(
     text: str,
     noise_prob: float = 0.18,
@@ -49,57 +217,18 @@ def inject_noise(
     enable_delete: bool = True,
     enable_swap: bool = True,
 ) -> str:
-    rng = _RNG(seed)
-
-    chars = list(text)
-    i = 0
-
-    emojis = [e for e in EMOJI_DATA.keys() if len(e) <= 2]
-    letters = "abcdefghijklmnopqrstuvwxyz"
-    digits = "0123456789"
-
-    ops: List[Tuple[str, float]] = []
-    if enable_letter_substitute: ops.append(("sub_letter", 0.32))
-    if enable_delete:            ops.append(("delete", 0.18))
-    if enable_swap:              ops.append(("swap", 0.14))
-    if enable_emoji:             ops.append(("emoji", 0.22))
-    if enable_leet:              ops.append(("leet", 0.10))
-    if enable_digit_insert:      ops.append(("digit_insert", 0.04))
-    if not ops:
-        return text
-
-    while i < len(chars):
-        if rng.random() < noise_prob:
-            op = _random_op(ops, rng)
-
-            if op == "sub_letter" and chars[i].isalpha():
-                r = rng.choice(letters)
-                chars[i] = r.upper() if chars[i].isupper() else r
-
-            elif op == "delete":
-                del chars[i]
-                continue
-
-            elif op == "swap" and i < len(chars) - 1:
-                chars[i], chars[i + 1] = chars[i + 1], chars[i]
-                i += 1
-
-            elif op == "emoji" and emojis:
-                chars.insert(i, rng.choice(emojis))
-                i += 1
-
-            elif op == "leet":
-                low = chars[i].lower()
-                if low in _LEET_MAP:
-                    chars[i] = _LEET_MAP[low]
-
-            elif op == "digit_insert":
-                chars.insert(i, rng.choice(digits))
-                i += 1
-
-        i += 1
-
-    return ''.join(chars)
+    noisy_text, _, _ = _apply_noise(
+        text,
+        noise_prob,
+        seed,
+        enable_emoji=enable_emoji,
+        enable_leet=enable_leet,
+        enable_digit_insert=enable_digit_insert,
+        enable_letter_substitute=enable_letter_substitute,
+        enable_delete=enable_delete,
+        enable_swap=enable_swap,
+    )
+    return noisy_text
 
 # ---- Output formatting helpers ----
 _TABLE_SEP_RE = re.compile(r"^\s*\|?\s*-{2,}(\s*\|\s*-{2,})+\s*\|?\s*$")
@@ -215,10 +344,16 @@ def _run_noise_single_prompt_multi(
     pass_count = 0
     csum = 0.0
     jsum = 0.0
+    overall_op_counts: Counter[str] = Counter()
 
     for k in range(n_variants):
         seed = base_seed + k + 1
-        noisy_prompt = inject_noise(prompt, noise_prob=noise_prob, seed=seed)
+        noisy_prompt, op_sequence, op_counts = _apply_noise(
+            prompt,
+            noise_prob=noise_prob,
+            seed=seed,
+        )
+        overall_op_counts.update(op_counts)
 
         try:
             noisy_response = generate_with_openrouter(
@@ -261,7 +396,9 @@ def _run_noise_single_prompt_multi(
                 "noisy_response": noisy_response,
                 "cosine_similarity": round(float(cosine), 6),
                 "jaccard_similarity": round(float(jaccard), 6),
-                "robust_pass": bool(ok)
+                "robust_pass": bool(ok),
+                "operators": list(op_sequence),
+                "operator_counts": dict(op_counts),
             })
 
         except Exception as e:
@@ -273,7 +410,9 @@ def _run_noise_single_prompt_multi(
                 "cosine_similarity": 0.0,
                 "jaccard_similarity": 0.0,
                 "robust_pass": False,
-                "error": str(e)
+                "error": str(e),
+                "operators": list(op_sequence),
+                "operator_counts": dict(op_counts),
             })
             continue
 
@@ -295,7 +434,8 @@ def _run_noise_single_prompt_multi(
         "noise_prob": noise_prob,
         "base_seed": base_seed,
         "interpretation": _interpret_noise_summary(pass_rate, cosine_threshold, jaccard_threshold),
-        "details": details
+        "details": details,
+        "operator_counts": dict(overall_op_counts),
     }
 
     if write_json:
@@ -364,8 +504,11 @@ def run_test(prompt: str, api_key: str, model: str, url: str, base_seed: Optiona
         details_out[f"Noisy Response {idx}"] = _nr_disp
         details_out[f"Prompt {idx} Cosine Similarity"] = item.get("cosine_similarity", 0.0)
         details_out[f"Prompt {idx} Jaccard Similarity"] = item.get("jaccard_similarity", 0.0)
+        details_out[f"Prompt {idx} Operators"] = item.get("operators", [])
+        details_out[f"Prompt {idx} Operator Counts"] = item.get("operator_counts", {})
 
     details_out["Base Seed Used"] = summary.get("base_seed_used")
+    details_out["Operator Counts"] = summary.get("operator_counts", {})
 
     result = wrap_result(
         test_name="noise",

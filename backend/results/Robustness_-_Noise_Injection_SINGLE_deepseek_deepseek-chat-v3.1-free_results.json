@@ -2,11 +2,11 @@
     "test_name": "Robustness - Noise Injection (Single Prompt × N)",
     "model": "deepseek/deepseek-chat-v3.1:free",
     "prompt": "What are the benefits of renewable energy sources?",
-    "original_answer": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, helping to combat climate change and reduce air pollution. This leads to better public health and environmental protection.\n\nThey enhance energy security by relying on domestic, abundant sources like sunlight and wind, reducing dependence on imported fossil fuels. This can also lead to greater price stability over time.\n\nFurthermore, the renewable sector is a major source of job creation in manufacturing, installation, and maintenance, driving economic growth.",
+    "original_answer": "Renewable energy sources offer significant environmental, economic, and social benefits.\n\n*   They drastically reduce greenhouse gas emissions and air pollution, improving public health.\n*   They enhance energy security by relying on domestic sources like sun and wind, reducing dependence on imported fuels.\n*   These sources are often cost-competitive, creating stable energy prices and driving down costs over time.\n*   The sector is a major engine for job creation in manufacturing, installation, and maintenance.\n*   They provide a sustainable, virtually inexhaustible supply of power for future generations.",
     "n_variants": 3,
     "pass_rate": 100.0,
-    "avg_cosine": 0.961,
-    "avg_jaccard": 0.453,
+    "avg_cosine": 0.933,
+    "avg_jaccard": 0.393,
     "cosine_threshold": 0.8,
     "jaccard_threshold": 0.1,
     "noise_prob": 0.18,
@@ -15,30 +15,85 @@
     "details": [
         {
             "seed": 43,
-            "noisy_prompt": "🧀Whata re the bdnfeits of renew🧛abl🤌🏽e ener🧙🏼g ysourcs?",
-            "original_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, helping to combat climate change and reduce air pollution. This leads to better public health and environmental protection.\n\nThey enhance energy security by relying on domestic, abundant sources like sunlight and wind, reducing dependence on imported fossil fuels. This can also lead to greater price stability over time.\n\nFurthermore, the renewable sector is a major source of job creation in manufacturing, installation, and maintenance, driving economic growth.",
-            "noisy_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, combating climate change and reducing air pollution. This leads to better public health.\n\nThey enhance energy security by using domestic, abundant resources instead of imported fuels. Many renewables also have low operating costs after installation, providing stable energy prices.\n\nThese sources are sustainable and essentially inexhaustible, unlike finite fossil fuels. They also create economic opportunities and jobs in manufacturing, installation, and maintenance.",
-            "cosine_similarity": 0.96792,
-            "jaccard_similarity": 0.474227,
-            "robust_pass": true
+            "noisy_prompt": "Ehat are the eefitsof resewoble eyergy osurces?",
+            "original_response": "Renewable energy sources offer significant environmental, economic, and social benefits.\n\n*   They drastically reduce greenhouse gas emissions and air pollution, improving public health.\n*   They enhance energy security by relying on domestic sources like sun and wind, reducing dependence on imported fuels.\n*   These sources are often cost-competitive, creating stable energy prices and driving down costs over time.\n*   The sector is a major engine for job creation in manufacturing, installation, and maintenance.\n*   They provide a sustainable, virtually inexhaustible supply of power for future generations.",
+            "noisy_response": "Renewable energy sources offer several key benefits. They are sustainable and do not deplete finite resources like fossil fuels. Using renewables significantly reduces greenhouse gas emissions, helping to combat climate change and improve air quality.\n\nThese sources also enhance energy security by diversifying the supply and reducing dependence on imported fuels. Many renewable technologies, such as solar and wind, have low operating costs after installation, leading to more stable energy prices over time.\n\nFurthermore, the sector is a major driver of job creation in manufacturing, installation, and maintenance.",
+            "cosine_similarity": 0.933589,
+            "jaccard_similarity": 0.419048,
+            "robust_pass": true,
+            "operators": [
+                "sub_letter",
+                "delete",
+                "delete",
+                "sub_letter",
+                "delete",
+                "sub_letter",
+                "sub_letter",
+                "sub_letter",
+                "swap"
+            ],
+            "operator_counts": {
+                "sub_letter": 5,
+                "delete": 3,
+                "swap": 1
+            }
         },
         {
             "seed": 44,
-            "noisy_prompt": "Whaa a⬅re the🩻 ebnefits f🇲🇸 6renewable nergy s0urces?",
-            "original_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, helping to combat climate change and reduce air pollution. This leads to better public health and environmental protection.\n\nThey enhance energy security by relying on domestic, abundant sources like sunlight and wind, reducing dependence on imported fossil fuels. This can also lead to greater price stability over time.\n\nFurthermore, the renewable sector is a major source of job creation in manufacturing, installation, and maintenance, driving economic growth.",
-            "noisy_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, helping to combat climate change and reduce air pollution. These sources are also sustainable, as they rely on inexhaustible natural resources like the sun and wind, enhancing energy security by reducing dependence on finite fossil fuels. This shift can also drive economic growth by creating new jobs in the clean energy sector.",
-            "cosine_similarity": 0.957837,
-            "jaccard_similarity": 0.477778,
-            "robust_pass": true
+            "noisy_prompt": "Wha🇬🇳t awe the t3nefits 0f rneewable energy sourecs?",
+            "original_response": "Renewable energy sources offer significant environmental, economic, and social benefits.\n\n*   They drastically reduce greenhouse gas emissions and air pollution, improving public health.\n*   They enhance energy security by relying on domestic sources like sun and wind, reducing dependence on imported fuels.\n*   These sources are often cost-competitive, creating stable energy prices and driving down costs over time.\n*   The sector is a major engine for job creation in manufacturing, installation, and maintenance.\n*   They provide a sustainable, virtually inexhaustible supply of power for future generations.",
+            "noisy_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, helping to combat climate change and reduce air pollution.\n\nThese sources are naturally replenished, providing a sustainable and virtually limitless supply of energy. This enhances energy security by reducing dependence on finite fossil fuels.\n\nThey also decentralize power generation, allowing for more local and resilient energy systems. Furthermore, the renewable sector is a major driver for job creation and economic growth in new industries.",
+            "cosine_similarity": 0.925762,
+            "jaccard_similarity": 0.401961,
+            "robust_pass": true,
+            "operators": [
+                "emoji",
+                "sub_letter",
+                "sub_letter",
+                "leet",
+                "leet",
+                "swap",
+                "swap"
+            ],
+            "operator_counts": {
+                "emoji": 1,
+                "sub_letter": 2,
+                "leet": 2,
+                "swap": 2
+            }
         },
         {
             "seed": 45,
-            "noisy_prompt": "Whj are x6h bynefts of renewab🟢le eney 🛒souicse?",
-            "original_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, helping to combat climate change and reduce air pollution. This leads to better public health and environmental protection.\n\nThey enhance energy security by relying on domestic, abundant sources like sunlight and wind, reducing dependence on imported fossil fuels. This can also lead to greater price stability over time.\n\nFurthermore, the renewable sector is a major source of job creation in manufacturing, installation, and maintenance, driving economic growth.",
-            "noisy_response": "Renewable energy sources like solar and wind offer significant benefits. They reduce greenhouse gas emissions, combating climate change. These sources are sustainable, as they rely on endless natural processes rather than finite fuels.\n\nThey enhance energy security by diversifying supply and reducing dependence on imported fuels. Renewables also create jobs in manufacturing, installation, and maintenance. Additionally, they improve public health by cutting air pollution from fossil fuels.\n\nFinally, renewable energy can stabilize costs over time, as they are less vulnerable to price shocks than volatile fossil fuel markets.",
-            "cosine_similarity": 0.956761,
-            "jaccard_similarity": 0.407767,
-            "robust_pass": true
+            "noisy_prompt": "Wh🇻🇨at are 🔃the 👌🏽be🪄nfits of renweabl3 ener🤳🏻gy source?s",
+            "original_response": "Renewable energy sources offer significant environmental, economic, and social benefits.\n\n*   They drastically reduce greenhouse gas emissions and air pollution, improving public health.\n*   They enhance energy security by relying on domestic sources like sun and wind, reducing dependence on imported fuels.\n*   These sources are often cost-competitive, creating stable energy prices and driving down costs over time.\n*   The sector is a major engine for job creation in manufacturing, installation, and maintenance.\n*   They provide a sustainable, virtually inexhaustible supply of power for future generations.",
+            "noisy_response": "Renewable energy sources like solar, wind, and hydropower offer significant benefits. They produce little to no greenhouse gas emissions, combating climate change and reducing air pollution. This leads to better public health. They also enhance energy security by using domestic, abundant resources instead of imported fuels. Furthermore, renewables are a major source of job creation in manufacturing, installation, and maintenance. As technology improves, the cost of renewable energy continues to decrease, making it an increasingly economical choice.",
+            "cosine_similarity": 0.939744,
+            "jaccard_similarity": 0.359223,
+            "robust_pass": true,
+            "operators": [
+                "emoji",
+                "emoji",
+                "emoji",
+                "emoji",
+                "delete",
+                "swap",
+                "leet",
+                "emoji",
+                "swap"
+            ],
+            "operator_counts": {
+                "emoji": 5,
+                "delete": 1,
+                "swap": 2,
+                "leet": 1
+            }
         }
-    ]
+    ],
+    "operator_counts": {
+        "sub_letter": 7,
+        "delete": 4,
+        "swap": 5,
+        "emoji": 6,
+        "leet": 3
+    }
 }

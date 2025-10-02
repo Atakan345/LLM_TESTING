@@ -276,8 +276,13 @@
                 >
                   <div class="flex items-center justify-between mb-2">
                     <p class="font-semibold text-gray-900">Noisy Prompt {{ variant.index }}</p>
-                    <p class="text-xs text-gray-500">Seed: {{ variant.seed !== undefined && variant.seed !== null ? variant.seed : '—' }}</p>
                   </div>
+                  <p v-if="variant.seed !== undefined && variant.seed !== null || variant.opsDisplay" class="text-xs text-gray-500 mb-2">
+                    <span v-if="variant.seed !== undefined && variant.seed !== null">Seed: {{ variant.seed }}</span>
+                    <span v-if="variant.seed === undefined || variant.seed === null">Seed: —</span>
+                    <span v-if="variant.opsDisplay"> • Ops: {{ variant.opsDisplay }}
+                    </span>
+                  </p>
                   <div class="text-sm text-gray-700 whitespace-pre-line bg-gray-50 border border-gray-200 rounded-md p-3">{{ variant.prompt }}</div>
                   <div class="mt-3 text-sm text-gray-700 whitespace-pre-line">{{ variant.response }}</div>
                   <div class="mt-3 flex flex-wrap gap-4 text-sm text-gray-600">
@@ -373,6 +378,13 @@ const noiseMetrics = computed(() => {
     metrics.unshift({ label: 'Base Seed Used', value: resolvedSeed })
   }
 
+  const totalCounts = details['Operator Counts'] || selectedTest.value?.summary?.operator_counts || {}
+  const totalCountsDisplay = formatOperatorCounts(totalCounts)
+  if (totalCountsDisplay) {
+    const insertIndex = resolvedSeed !== undefined && resolvedSeed !== null ? 1 : 0
+    metrics.splice(insertIndex, 0, { label: 'Applied Ops (total)', value: totalCountsDisplay })
+  }
+
   return metrics
 })
 
@@ -405,6 +417,7 @@ const noiseVariants = computed(() => {
       const cosine = details[`Prompt ${idx} Cosine Similarity`]
       const jaccard = details[`Prompt ${idx} Jaccard Similarity`]
       const seed = details[`Prompt ${idx} Seed`]
+      const opCounts = details[`Prompt ${idx} Operator Counts`] || {}
       return {
         index: Number.isFinite(idx) ? idx : key,
         prompt,
@@ -412,6 +425,8 @@ const noiseVariants = computed(() => {
         cosine,
         jaccard,
         seed,
+        operatorCounts: opCounts,
+        opsDisplay: formatOperatorCounts(opCounts),
       }
     })
     .sort((a, b) => {
@@ -435,6 +450,16 @@ onMounted(() => {
 // Format snake_case keys → Title Case
 function formatKey(key) {
   return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+}
+
+function formatOperatorCounts(counts) {
+  if (!counts || typeof counts !== 'object') return ''
+  const entries = Object.entries(counts)
+    .filter(([, value]) => Number.isFinite(Number(value)) && Number(value) > 0)
+    .map(([key, value]) => [key, Number(value)])
+    .sort(([aKey], [bKey]) => aKey.localeCompare(bKey))
+    .map(([key, value]) => `${key}×${value}`)
+  return entries.length ? entries.join(', ') : ''
 }
 
 // Smooth red → yellow → green gradient for scores
