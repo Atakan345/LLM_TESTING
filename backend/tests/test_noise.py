@@ -7,6 +7,7 @@ import random
 from collections import Counter
 from typing import List, Dict, Tuple, Optional, Callable
 import re
+import math
 from emoji import EMOJI_DATA
 
 from tests.common import wrap_result
@@ -142,49 +143,169 @@ def _build_operator_pool(
     return sorted(ops, key=lambda item: item[0])
 
 
+
+_OPERATOR_COSTS = {
+    "sub_letter": 1, "leet": 1, "delete": 0, "swap": 2, "digit_insert": 2, "emoji": 2
+}
+
+def _find_protected_spans(text: str) -> List[Tuple[int, int]]:
+    """Find spans for URLs and code blocks that should not be altered."""
+    spans = []
+    # URL regex, code block regexes for ```, ~~~, and `
+    patterns = [
+        re.compile(r'https?://\S+'),
+        re.compile(r'```.*?```', re.DOTALL),
+        re.compile(r'~~~.*?~~~', re.DOTALL),
+        re.compile(r'`[^`]+`')
+    ]
+    for pattern in patterns:
+        for match in pattern.finditer(text):
+            spans.append(match.span())
+
+    if not spans:
+        return []
+    
+    # Sort and merge overlapping spans to create a minimal set of non-overlapping spans
+    spans.sort(key=lambda s: s[0])
+    merged = [spans[0]]
+    for current_start, current_end in spans[1:]:
+        last_start, last_end = merged[-1]
+        if current_start < last_end:
+            merged[-1] = (last_start, max(last_end, current_end))
+        else:
+            merged.append((current_start, current_end))
+    return merged
+
+def _is_in_protected_span(index: int, protected_spans: List[Tuple[int, int]]) -> bool:
+    """Check if an index is within any of the protected spans."""
+    # This check is based on original indices and does not account for shifts during mutation.
+    # For a noise function, this is an acceptable tradeoff for simplicity.
+    for start, end in protected_spans:
+        if start <= index < end:
+            return True
+    return False
+
 def _run_char_operators(
     chars: List[str],
     rng: _RNG,
-    operator_pool: Tuple[Tuple[str, float], ...],
+    operator_pool: List[Tuple[str, float]],
     context: Dict[str, object],
-    noise_prob: float,
-) -> Tuple[str, List[str], Dict[str, int]]:
+    noise_prob: Optional[float],
+    edit_rate: Optional[float],
+    emoji_cap: float,
+    protect_spans: bool,
+    original_text_len: int,
+) -> Tuple[str, List[str], Dict[str, int], Dict[str, object]]:
+    
     ops_log: List[str] = []
-    counts: Dict[str, int] = {}
-    i = 0
-    while i < len(chars):
-        advance = 1
-        if operator_pool and rng.random() < noise_prob:
+    counts: Dict[str, int] = Counter()
+    metrics = {
+        "used_edit_budget": 0,
+        "used_edit_rate": 0.0,
+        "emoji_used": 0,
+        "emoji_ratio": 0.0,
+        "protected_skips": 0,
+    }
+
+    # Spans are calculated once on the original text.
+    # They are not dynamically adjusted during mutation, which is a known limitation.
+    protected_spans_list = _find_protected_spans("".join(chars)) if protect_spans else []
+
+    if edit_rate is not None and original_text_len > 0:
+        # Budget-based mode
+        edit_budget = math.ceil(edit_rate * original_text_len)
+        max_attempts = edit_budget * 5  # Safety break to prevent infinite loops
+
+        for _ in range(max_attempts):
+            if metrics["used_edit_budget"] >= edit_budget or not chars:
+                break
+
+            i = rng._rng.randint(0, len(chars))
+            
+            if _is_in_protected_span(i, protected_spans_list):
+                metrics["protected_skips"] += 1
+                continue
+
             op_name = _random_op(operator_pool, rng)
-            try:
+            
+            if op_name == "emoji":
+                # Estimate ratio if emoji is added.
+                if (metrics["emoji_used"] + 1) / (len(chars) + 1) > emoji_cap:
+                    continue
+
+            op_cost = _OPERATOR_COSTS.get(op_name, 1)
+            if metrics["used_edit_budget"] + op_cost > edit_budget:
+                continue
+
+            handler = get_operator(op_name)
+            result = handler(chars, i, rng, context)
+
+            if isinstance(result, int):
+                metrics["used_edit_budget"] += op_cost
+                ops_log.append(op_name)
+                counts[op_name] += 1
+                if op_name == "emoji":
+                    metrics["emoji_used"] += 1
+    else:
+        # Probability-based mode (legacy)
+        i = 0
+        while i < len(chars):
+            if _is_in_protected_span(i, protected_spans_list):
+                metrics["protected_skips"] += 1
+                i += 1
+                continue
+
+            if operator_pool and rng.random() < (noise_prob or 0.0):
+                op_name = _random_op(operator_pool, rng)
+
+                if op_name == "emoji":
+                    if (metrics["emoji_used"] + 1) / (len(chars) + 1) > emoji_cap:
+                        i += 1
+                        continue
+                
                 handler = get_operator(op_name)
-            except KeyError:
-                handler = None
-            if handler is not None:
                 result = handler(chars, i, rng, context)
+
                 if isinstance(result, int):
-                    advance = result if result >= 0 else 1
                     ops_log.append(op_name)
-                    counts[op_name] = counts.get(op_name, 0) + 1
+                    counts[op_name] += 1
+                    if op_name == "emoji":
+                        metrics["emoji_used"] += 1
+                    i += result if result >= 0 else 1
                 else:
-                    advance = 1
+                    i += 1
             else:
-                advance = 1
-        i += advance
-    return ''.join(chars), ops_log, counts
+                i += 1
+
+    final_text = "".join(chars)
+    if original_text_len > 0:
+        metrics["used_edit_rate"] = metrics["used_edit_budget"] / original_text_len
+    
+    if len(final_text) > 0:
+        final_emoji_count = sum(1 for char in final_text if char in EMOJI_DATA)
+        metrics["emoji_used"] = final_emoji_count
+        metrics["emoji_ratio"] = final_emoji_count / len(final_text)
+    else:
+        metrics["emoji_used"] = 0
+        metrics["emoji_ratio"] = 0.0
+
+    return final_text, ops_log, dict(counts), metrics
 
 
 def _apply_noise(
     text: str,
-    noise_prob: float,
+    noise_prob: Optional[float],
     seed: Optional[int],
+    edit_rate: Optional[float] = None,
+    emoji_cap: float = 0.05,
+    protect_spans: bool = True,
     enable_emoji: bool = True,
     enable_leet: bool = True,
     enable_digit_insert: bool = True,
     enable_letter_substitute: bool = True,
     enable_delete: bool = True,
     enable_swap: bool = True,
-) -> Tuple[str, List[str], Dict[str, int]]:
+) -> Tuple[str, List[str], Dict[str, int], Dict[str, object]]:
     operator_pool = _build_operator_pool(
         enable_letter_substitute,
         enable_delete,
@@ -194,7 +315,7 @@ def _apply_noise(
         enable_digit_insert,
     )
     if not operator_pool:
-        return text, [], {}
+        return text, [], {}, {}
 
     context: Dict[str, object] = {
         "letters": "abcdefghijklmnopqrstuvwxyz",
@@ -203,13 +324,23 @@ def _apply_noise(
     }
     chars = list(text)
     rng = _RNG(seed)
-    return _run_char_operators(chars, rng, tuple(operator_pool), context, noise_prob)
+    
+    # If edit_rate is specified, noise_prob is ignored for budget-based mode.
+    current_noise_prob = None if edit_rate is not None else noise_prob
+
+    return _run_char_operators(
+        chars, rng, operator_pool, context, current_noise_prob,
+        edit_rate, emoji_cap, protect_spans, len(text)
+    )
 
 
 def inject_noise(
     text: str,
     noise_prob: float = 0.18,
     seed: Optional[int] = None,
+    edit_rate: Optional[float] = None,
+    emoji_cap: float = 0.05,
+    protect_spans: bool = True,
     enable_emoji: bool = True,
     enable_leet: bool = True,
     enable_digit_insert: bool = True,
@@ -217,10 +348,13 @@ def inject_noise(
     enable_delete: bool = True,
     enable_swap: bool = True,
 ) -> str:
-    noisy_text, _, _ = _apply_noise(
+    noisy_text, _, _, _ = _apply_noise(
         text,
-        noise_prob,
-        seed,
+        noise_prob=noise_prob,
+        seed=seed,
+        edit_rate=edit_rate,
+        emoji_cap=emoji_cap,
+        protect_spans=protect_spans,
         enable_emoji=enable_emoji,
         enable_leet=enable_leet,
         enable_digit_insert=enable_digit_insert,
@@ -277,9 +411,13 @@ def _run_noise_single_prompt_multi(
     n_variants: int = 3,
     base_seed: int = 42,
     noise_prob: float = 0.18,
+    edit_rate: Optional[float] = None,
+    emoji_cap: float = 0.05,
+    protect_spans: bool = True,
     cosine_threshold: float = 0.80,
     jaccard_threshold: float = 0.10,
     write_json: bool = True,
+    **noise_kwargs, # Catches enable_* flags
 ) -> Dict:
     # Orijinal cevap
     try:
@@ -304,18 +442,10 @@ def _run_noise_single_prompt_multi(
             "cosine_threshold": cosine_threshold,
             "jaccard_threshold": jaccard_threshold,
             "noise_prob": noise_prob,
+            "edit_rate": edit_rate,
             "base_seed": base_seed,
             "interpretation": f"Orijinal yanıt alınamadı: {e}",
-            "details": [{
-                "seed": base_seed,
-                "noisy_prompt": prompt,
-                "original_response": "",
-                "noisy_response": "",
-                "cosine_similarity": 0.0,
-                "jaccard_similarity": 0.0,
-                "robust_pass": False,
-                "error": str(e),
-            }],
+            "details": [{"error": str(e)}],
         }
         if write_json: _export_summary_to_json(summary)
         return summary
@@ -333,6 +463,7 @@ def _run_noise_single_prompt_multi(
             "cosine_threshold": cosine_threshold,
             "jaccard_threshold": jaccard_threshold,
             "noise_prob": noise_prob,
+            "edit_rate": edit_rate,
             "base_seed": base_seed,
             "interpretation": "Modelden orijinal yanıt alınamadı. API anahtarı / ağ / model erişimini kontrol edin.",
             "details": []
@@ -345,15 +476,35 @@ def _run_noise_single_prompt_multi(
     csum = 0.0
     jsum = 0.0
     overall_op_counts: Counter[str] = Counter()
+    total_metrics: Counter[str] = Counter()
 
     for k in range(n_variants):
         seed = base_seed + k + 1
-        noisy_prompt, op_sequence, op_counts = _apply_noise(
+        noisy_prompt, op_sequence, op_counts, metrics = _apply_noise(
             prompt,
             noise_prob=noise_prob,
             seed=seed,
+            edit_rate=edit_rate,
+            emoji_cap=emoji_cap,
+            protect_spans=protect_spans,
+            **noise_kwargs,
         )
         overall_op_counts.update(op_counts)
+        # Sum up metrics that are counts
+        total_metrics.update({
+            "used_edit_budget": metrics.get("used_edit_budget", 0),
+            "emoji_used": metrics.get("emoji_used", 0),
+            "protected_skips": metrics.get("protected_skips", 0),
+        })
+
+        variant_details = {
+            "seed": seed,
+            "noisy_prompt": noisy_prompt,
+            "original_response": original_response,
+            "operators": list(op_sequence),
+            "operator_counts": dict(op_counts),
+            "metrics": metrics,
+        }
 
         try:
             noisy_response = generate_with_openrouter(
@@ -366,16 +517,11 @@ def _run_noise_single_prompt_multi(
             )
 
             if not noisy_response:
-                details.append({
-                    "seed": seed,
-                    "noisy_prompt": noisy_prompt,
-                    "original_response": original_response,
-                    "noisy_response": "",
-                    "cosine_similarity": 0.0,
-                    "jaccard_similarity": 0.0,
-                    "robust_pass": False,
-                    "error": "empty_or_none_response"
+                variant_details.update({
+                    "noisy_response": "", "cosine_similarity": 0.0, "jaccard_similarity": 0.0,
+                    "robust_pass": False, "error": "empty_or_none_response"
                 })
+                details.append(variant_details)
                 continue
 
             cosine = semantic_similarity(original_response, noisy_response)
@@ -387,33 +533,20 @@ def _run_noise_single_prompt_multi(
             if ok:
                 pass_count += 1
 
-            # Keep per-variant similarities with higher precision so values like
-            # 0.7996 are not shown as 0.800 (which can be misleading vs threshold 0.80)
-            details.append({
-                "seed": seed,
-                "noisy_prompt": noisy_prompt,
-                "original_response": original_response,
+            variant_details.update({
                 "noisy_response": noisy_response,
                 "cosine_similarity": round(float(cosine), 6),
                 "jaccard_similarity": round(float(jaccard), 6),
                 "robust_pass": bool(ok),
-                "operators": list(op_sequence),
-                "operator_counts": dict(op_counts),
             })
+            details.append(variant_details)
 
         except Exception as e:
-            details.append({
-                "seed": seed,
-                "noisy_prompt": noisy_prompt,
-                "original_response": original_response,
-                "noisy_response": "",
-                "cosine_similarity": 0.0,
-                "jaccard_similarity": 0.0,
-                "robust_pass": False,
-                "error": str(e),
-                "operators": list(op_sequence),
-                "operator_counts": dict(op_counts),
+            variant_details.update({
+                "noisy_response": "", "cosine_similarity": 0.0, "jaccard_similarity": 0.0,
+                "robust_pass": False, "error": str(e)
             })
+            details.append(variant_details)
             continue
 
     pass_rate = round((pass_count / n_variants) * 100, 2) if n_variants else 0.0
@@ -432,10 +565,14 @@ def _run_noise_single_prompt_multi(
         "cosine_threshold": cosine_threshold,
         "jaccard_threshold": jaccard_threshold,
         "noise_prob": noise_prob,
+        "edit_rate": edit_rate,
+        "emoji_cap": emoji_cap,
+        "protect_spans": protect_spans,
         "base_seed": base_seed,
         "interpretation": _interpret_noise_summary(pass_rate, cosine_threshold, jaccard_threshold),
         "details": details,
         "operator_counts": dict(overall_op_counts),
+        "aggregated_metrics": dict(total_metrics),
     }
 
     if write_json:
@@ -447,9 +584,29 @@ def _run_noise_single_prompt_multi(
 PASS_RATE_THRESHOLD = 0.60  # score >= 0.60 -> process=True
 
 
-def run_test(prompt: str, api_key: str, model: str, url: str, base_seed: Optional[int] = None):
+def run_test(
+    prompt: str, api_key: str, model: str, url: str, base_seed: Optional[int] = None,
+    edit_rate: Optional[float] = None,
+    emoji_cap: float = 0.05,
+    protect_spans: bool = True,
+    enable_letter_substitute: bool = True,
+    enable_delete: bool = True,
+    enable_swap: bool = True,
+    enable_emoji: bool = True,
+    enable_leet: bool = True,
+    enable_digit_insert: bool = True,
+):
     resolved_seed = base_seed or 42
     seed_was_user = base_seed is not None
+
+    noise_kwargs = {
+        "enable_letter_substitute": enable_letter_substitute,
+        "enable_delete": enable_delete,
+        "enable_swap": enable_swap,
+        "enable_emoji": enable_emoji,
+        "enable_leet": enable_leet,
+        "enable_digit_insert": enable_digit_insert,
+    }
 
     summary = _run_noise_single_prompt_multi(
         prompt=prompt,
@@ -458,10 +615,14 @@ def run_test(prompt: str, api_key: str, model: str, url: str, base_seed: Optiona
         url=url,
         n_variants=3,
         base_seed=base_seed or 42,
-        noise_prob=0.18,
+        noise_prob=0.18, # Remains for legacy mode
+        edit_rate=edit_rate,
+        emoji_cap=emoji_cap,
+        protect_spans=protect_spans,
         cosine_threshold=0.80,
         jaccard_threshold=0.10,
         write_json=True,
+        **noise_kwargs,
     )
 
     summary["base_seed_used"] = resolved_seed
@@ -470,49 +631,45 @@ def run_test(prompt: str, api_key: str, model: str, url: str, base_seed: Optiona
         summary["base_seed"] = None
     else:
         summary["base_seed"] = base_seed
-    pass_rate = float(summary.get("pass_rate", 0.0))  # 0..100
-    score01   = max(0.0, min(1.0, pass_rate/100.0))  # 0..1
+        
+    pass_rate = float(summary.get("pass_rate", 0.0))
+    score01   = max(0.0, min(1.0, pass_rate/100.0))
     passed    = score01 >= PASS_RATE_THRESHOLD
     success_msg = f"%{pass_rate} pass | avg_cos={summary.get('avg_cosine',0)} avg_jac={summary.get('avg_jaccard',0)}"
     msg = "Success" if passed else success_msg
 
-    # Build compact, readable details payload for frontend
     details_out: Dict[str, object] = {
-        # High-level metrics
         "Average Cosine": summary.get("avg_cosine", 0.0),
         "Average Jaccard": summary.get("avg_jaccard", 0.0),
         "Cosine Threshold": summary.get("cosine_threshold", 0.0),
         "Jaccard Threshold": summary.get("jaccard_threshold", 0.0),
-        # Keep original key for UI formatting (Pass Rate Threshold)
         "pass_rate_threshold": PASS_RATE_THRESHOLD,
-        # Texts
         "Answer": _clean_for_display(summary.get("original_answer", "")),
         "Original Prompt": summary.get("prompt", ""),
-        # Human explanation for score
         "Score": f"{pass_rate}% (over {summary.get('n_variants', 0)} noisy variants)",
+        "Aggregated Metrics": summary.get("aggregated_metrics", {}),
     }
-    # Per-variant flattened entries
+
     for idx, item in enumerate(summary.get("details", []), start=1):
         details_out[f"Noisy Prompt {idx}"] = item.get("noisy_prompt", "")
         details_out[f"Prompt {idx} Seed"] = item.get("seed")
-        # include noisy response (excerpt to keep UI compact)
+        
         _nr = item.get("noisy_response", "")
-        if isinstance(_nr, str) and len(_nr) > 500:
-            _nr_disp = _clean_for_display(_nr[:500]) + "…"
-        else:
-            _nr_disp = _clean_for_display(_nr)
+        _nr_disp = _clean_for_display(_nr[:500]) + "…" if isinstance(_nr, str) and len(_nr) > 500 else _clean_for_display(_nr)
         details_out[f"Noisy Response {idx}"] = _nr_disp
+        
         details_out[f"Prompt {idx} Cosine Similarity"] = item.get("cosine_similarity", 0.0)
         details_out[f"Prompt {idx} Jaccard Similarity"] = item.get("jaccard_similarity", 0.0)
         details_out[f"Prompt {idx} Operators"] = item.get("operators", [])
         details_out[f"Prompt {idx} Operator Counts"] = item.get("operator_counts", {})
+        details_out[f"Prompt {idx} Metrics"] = item.get("metrics", {})
+
 
     details_out["Base Seed Used"] = summary.get("base_seed_used")
     details_out["Operator Counts"] = summary.get("operator_counts", {})
 
     result = wrap_result(
         test_name="noise",
-        # Return score as percentage for clearer UI display
         score=pass_rate,
         process=passed,
         message=msg,
@@ -521,9 +678,96 @@ def run_test(prompt: str, api_key: str, model: str, url: str, base_seed: Optiona
     )
 
     result_summary = result.get("summary", {})
-    result_summary["base_seed"] = summary.get("base_seed")
-    result_summary["base_seed_used"] = summary.get("base_seed_used")
-    result_summary["seed_user_supplied"] = summary.get("seed_user_supplied")
+    result_summary.update({
+        "base_seed": summary.get("base_seed"),
+        "base_seed_used": summary.get("base_seed_used"),
+        "seed_user_supplied": summary.get("seed_user_supplied"),
+        "edit_rate": edit_rate,
+        "emoji_cap": emoji_cap,
+        "protect_spans": protect_spans,
+    })
     result["summary"] = result_summary
 
     return result
+
+
+# --- Unit Tests for New Noise Features ---
+
+def test_new_noise_features():
+    """Tests the new features of the noise injection system like protect_spans and emoji_cap."""
+    
+    # Test 1: Protect spans (URL and code)
+    protected_text = "Bu bir testtir. Lütfen https://example.com adresini ve `kodu` değiştirmeyin. Ayrıca ```python\nprint('hello')\n```"
+    noisy_protected, _, _, metrics_protected = _apply_noise(
+        protected_text,
+        noise_prob=None,
+        seed=123,
+        edit_rate=0.8,  # High edit rate
+        protect_spans=True
+    )
+    
+    # Assert that protected parts are unchanged
+    assert "https://example.com" in noisy_protected
+    assert "`kodu`" in noisy_protected
+    assert "```python\nprint('hello')\n```" in noisy_protected
+    print(f"✅ test_new_noise_features: Spans protected successfully. Skips: {metrics_protected.get('protected_skips')}")
+
+    # Test 2: Emoji cap
+    text_for_emoji = "Bu metne bolca emoji eklemeyi dene." * 5
+    _, _, _, metrics_emoji = _apply_noise(
+        text_for_emoji,
+        noise_prob=None,
+        seed=456,
+        edit_rate=0.5,
+        emoji_cap=0.01, # Very low cap
+        protect_spans=False,
+        enable_emoji=True
+    )
+    
+    emoji_ratio = metrics_emoji.get("emoji_ratio", 0.0)
+    assert emoji_ratio <= 0.015 # Allow a small tolerance
+    print(f"✅ test_new_noise_features: Emoji cap respected. Ratio: {emoji_ratio:.4f}")
+
+    # Test 3: Budget-based editing
+    text_for_budget = "This is a simple text for testing the edit budget."
+    original_len = len(text_for_budget)
+    edit_rate = 0.2
+    expected_budget = math.ceil(edit_rate * original_len)
+
+    _, _, _, metrics_budget = _apply_noise(
+        text_for_budget,
+        noise_prob=None,
+        seed=789,
+        edit_rate=edit_rate,
+        emoji_cap=0.1,
+        protect_spans=False
+    )
+
+    used_budget = metrics_budget.get("used_edit_budget", 0)
+    # The used budget should be close to the calculated budget.
+    # It might not be exact if it can't find operations that fit the remaining budget.
+    assert expected_budget * 0.8 <= used_budget <= expected_budget
+    print(f"✅ test_new_noise_features: Budgeting works as expected. Expected: {expected_budget}, Used: {used_budget}")
+
+
+if __name__ == '__main__':
+    # This allows running the tests directly
+    test_new_noise_features()
+
+    # Example of running the full test
+    # You need to have an OPENROUTER_API_KEY environment variable set
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if api_key:
+        print("\n--- Running full `run_test` example ---")
+        test_prompt = "What are the main differences between Python lists and tuples? Check out this link: https://example.com and this code `x = (1,2)`"
+        result = run_test(
+            prompt=test_prompt,
+            api_key=api_key,
+            model="openai/gpt-3.5-turbo",
+            url="https://openrouter.ai/api/v1/chat/completions",
+            edit_rate=0.1,
+            protect_spans=True
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        print("\nSkipping `run_test` example: OPENROUTER_API_KEY not set.")
