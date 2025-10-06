@@ -276,21 +276,42 @@
                 class="w-full p-2 text-sm border rounded-md bg-white text-gray-900"
                 rows="4"
               />
-              <div v-if="module.key === 'noise'" class="mt-3">
-                <label class="flex items-center justify-between text-sm font-medium text-gray-700" for="noise-seed-input">
-                  <span>Seed (optional)</span>
-                </label>
-                <div class="mt-1 flex items-center gap-2">
-                  <input
-                    id="noise-seed-input"
-                    type="number"
-                    min="0"
-                    step="1"
-                    inputmode="numeric"
-                    placeholder="leave empty = random"
-                    class="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    v-model="noiseSeed"
-                  />
+              <div v-if="module.key === 'noise'" class="mt-3 space-y-4">
+                <!-- Edit Rate Slider -->
+                <div>
+                  <label class="flex items-center justify-between text-sm font-medium text-gray-700" for="noise-edit-rate-input">
+                    <span>Noise Level</span>
+                    <span class="font-mono text-xs text-gray-500">{{ (noiseEditRate * 100).toFixed(0) }}%</span>
+                  </label>
+                  <div class="mt-1">
+                    <input
+                      id="noise-edit-rate-input"
+                      type="range"
+                      min="0"
+                      max="0.5"
+                      step="0.01"
+                      class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                      v-model.number="noiseEditRate"
+                    />
+                  </div>
+                </div>
+                <!-- Seed Input -->
+                <div>
+                  <label class="flex items-center justify-between text-sm font-medium text-gray-700" for="noise-seed-input">
+                    <span>Seed (optional)</span>
+                  </label>
+                  <div class="mt-1 flex items-center gap-2">
+                    <input
+                      id="noise-seed-input"
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      placeholder="leave empty = random"
+                      class="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      v-model="noiseSeed"
+                    />
+                  </div>
                 </div>
               </div>
             </template>
@@ -354,6 +375,7 @@ const selectedSamples = ref({})
 // Sentence count for toxicity test
 const sentenceCounts = ref({})
 const noiseSeed = ref('')
+const noiseEditRate = ref(0.1) // Default noise level
 
 const readabilityBasePrompt = ref('')
 const readabilityTransformPrompts = ref([])
@@ -525,6 +547,7 @@ function toggle(key) {
     }
     if (key === 'noise') {
       noiseSeed.value = ''
+      noiseEditRate.value = 0.1 // Reset to default
     }
   } else {
     next.add(key)
@@ -601,8 +624,11 @@ async function handleRun() {
     }
 
     if (key === 'noise') {
-      const seedPayload = noiseSeedParsed !== null ? { prompt: promptValue, base_seed: noiseSeedParsed } : promptValue
-      finalPrompts[key] = seedPayload
+      finalPrompts[key] = {
+        prompt: promptValue,
+        base_seed: noiseSeedParsed,
+        edit_rate: noiseEditRate.value
+      }
       continue
     }
 
