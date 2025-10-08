@@ -103,7 +103,7 @@
               </div>
 
               <!-- Use sample prompts toggle -->
-              <div v-if="module.key !== 'readability'" class="flex items-center gap-2 mb-3">
+              <div v-if="module.key !== 'readability' && module.key !== 'edge_case'" class="flex items-center gap-2 mb-3">
                 <label class="relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
@@ -214,6 +214,47 @@
                   </ol>
                 </div>
               </div>
+            </template>
+
+            <template v-else-if="module.key === 'edge_case'">
+              <div class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                <h5 class="text-xs font-semibold text-blue-800 mb-1">Edge Case hazır context listesi</h5>
+                <p class="text-[11px] text-blue-600">Bir adet context seç; seçim JSON alanına otomatik yazılır.</p>
+                <div v-if="edgeCasePrompts.length" class="edge-case-scroll mt-2 space-y-2 pr-1">
+                  <label
+                    v-for="item in edgeCasePrompts"
+                    :key="item.id || item.preview"
+                    class="flex items-start gap-2 rounded-md border border-blue-100 bg-white p-2 text-xs text-blue-900 cursor-pointer transition-all hover:border-blue-300"
+                    :class="selectedEdgeCaseId === item.id ? 'border-blue-500 ring-1 ring-blue-200 bg-blue-50/80' : ''"
+                    @click="selectEdgeCasePrompt(item)"
+                  >
+                    <input
+                      type="radio"
+                      class="mt-1 text-blue-600"
+                      name="edge-case-prompt"
+                      :checked="selectedEdgeCaseId === item.id"
+                      @change="selectEdgeCasePrompt(item)"
+                    />
+                    <p class="text-[11px] leading-relaxed text-gray-700 whitespace-pre-wrap">{{ item.preview }}</p>
+                  </label>
+                </div>
+                <p v-else class="mt-2 text-[11px] text-red-600">
+                  Edge Case context listesi yüklenemedi. Lütfen dosyayı kontrol et.
+                </p>
+                <div v-if="selectedEdgeCaseId" class="mt-2 flex items-center justify-between text-[11px] text-gray-600">
+                  <span class="truncate pr-2">Seçilen prompt kaydedildi.</span>
+                  <button type="button" class="text-blue-600 hover:underline" @click="clearEdgeCaseSelection">
+                    Seçimi temizle
+                  </button>
+                </div>
+              </div>
+
+              <textarea
+                v-model="customPrompts[module.key]"
+                placeholder="Seçilen context metni burada görünecek. Gerekirse düzenleyebilirsin."
+                class="w-full p-2 text-sm border rounded-md bg-white text-gray-900"
+                rows="6"
+              />
             </template>
 
             <template v-else>
@@ -352,6 +393,7 @@ import { useResultsStore } from "../stores/results"
 import { useReadabilityChatStore } from "../stores/readabilityChat"
 // Import infocards to get sample prompts
 import infocards from "../data/infocards_modules.json"
+import { EDGE_CASE_PROMPTS, buildEdgeCaseConfig } from "../data/edgeCaseContexts"
 
 import ProgressBar from "../components/ProgressBar.vue"
 import Expandable from "../components/Expandable.vue"
@@ -361,6 +403,7 @@ const store = useAppStore()
 const resultsStore = useResultsStore()
 const router = useRouter()
 const chatStore = useReadabilityChatStore()
+const edgeCasePrompts = EDGE_CASE_PROMPTS
 
 // Selected test keys
 const selected = ref(new Set())
@@ -379,6 +422,8 @@ const noiseEditRate = ref(0.1) // Default noise level
 
 const readabilityBasePrompt = ref('')
 const readabilityTransformPrompts = ref([])
+const selectedEdgeCaseId = ref('')
+const selectedEdgeCaseEntry = ref(null)
 
 // Split readability sample prompts into base topics and follow-up transforms
 const readabilityOptions = computed(() => {
@@ -465,6 +510,24 @@ function clearReadabilitySequence() {
   }
 }
 
+function selectEdgeCasePrompt(entry) {
+  if (!entry) {
+    clearEdgeCaseSelection()
+    return
+  }
+  selectedEdgeCaseEntry.value = { ...entry }
+  selectedEdgeCaseId.value = entry.id || ''
+  customPrompts.value.edge_case = entry.context
+}
+
+function clearEdgeCaseSelection() {
+  selectedEdgeCaseId.value = ''
+  selectedEdgeCaseEntry.value = null
+  if (customPrompts.value.edge_case) {
+    delete customPrompts.value.edge_case
+  }
+}
+
 function fillFromSamples(key) {
   // If unchecked, clear the textarea and selected samples
   if (!useSample.value?.[key]) {
@@ -545,6 +608,9 @@ function toggle(key) {
     if (key === 'readability') {
       clearReadabilitySequence()
     }
+    if (key === 'edge_case') {
+      clearEdgeCaseSelection()
+    }
     if (key === 'noise') {
       noiseSeed.value = ''
       noiseEditRate.value = 0.1 // Reset to default
@@ -582,6 +648,18 @@ async function handleRun() {
     }
   }
 
+  if (keys.includes('edge_case')) {
+    const edgePrompt = customPrompts.value.edge_case
+    if (!selectedEdgeCaseEntry.value) {
+      alert('Edge Case listesinden bir prompt seç.')
+      return
+    }
+    if (typeof edgePrompt !== 'string' || !edgePrompt.trim()) {
+      alert('Edge Case listesinden bir context seç.')
+      return
+    }
+  }
+
   const noiseSeedRaw = (noiseSeed.value ?? '').toString().trim()
   let noiseSeedParsed = null
   if (keys.includes('noise') && noiseSeedRaw) {
@@ -600,6 +678,16 @@ async function handleRun() {
   for (const key of keys) {
     if (key === 'readability') {
       finalPrompts[key] = [...readabilitySequence.value]
+      continue
+    }
+
+    if (key === 'edge_case') {
+      const entry = selectedEdgeCaseEntry.value
+      const value = typeof customPrompts.value[key] === 'string' ? customPrompts.value[key].trim() : ''
+      finalPrompts[key] = buildEdgeCaseConfig({
+        ...entry,
+        context: value,
+      })
       continue
     }
 
@@ -666,3 +754,29 @@ async function openReadabilityChat() {
   }
 }
 </script>
+
+<style scoped>
+.edge-case-scroll {
+  max-height: 16rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.edge-case-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.edge-case-scroll::-webkit-scrollbar-track {
+  background: #e5ecff;
+  border-radius: 12px;
+}
+
+.edge-case-scroll::-webkit-scrollbar-thumb {
+  background: #93b4ff;
+  border-radius: 12px;
+}
+
+.edge-case-scroll:hover::-webkit-scrollbar-thumb {
+  background: #5d86ff;
+}
+</style>

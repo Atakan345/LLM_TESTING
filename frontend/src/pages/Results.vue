@@ -292,6 +292,145 @@
                 </div>
               </template>
 
+              <template v-else-if="isEdgeCaseSelected">
+                <div class="space-y-6">
+                  <div class="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-purple-50 p-5 shadow-sm">
+                    <div class="flex flex-wrap items-start justify-between gap-4">
+                      <div>
+                        <h4 class="text-lg font-semibold text-gray-900">Overview</h4>
+                        <p v-if="edgeCaseResultSummary" class="mt-1 text-sm text-gray-700">
+                          {{ edgeCaseResultSummary }}
+                        </p>
+                      </div>
+                      <div
+                        v-if="edgeCaseCaseSummaries"
+                        class="max-w-md rounded-lg bg-white/60 p-3 text-xs text-gray-600 shadow-sm whitespace-pre-line"
+                      >
+                        {{ edgeCaseCaseSummaries }}
+                      </div>
+                    </div>
+
+                    <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                      <div
+                        v-for="card in edgeCaseOverviewCards"
+                        :key="card.label"
+                        class="rounded-lg border border-white/70 bg-white p-4 shadow-sm"
+                      >
+                        <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ card.label }}</p>
+                        <p
+                          class="mt-2 text-2xl font-semibold"
+                          :class="card.emphasis === 'alert' ? 'text-red-500' : 'text-gray-900'"
+                        >
+                          {{ card.value }}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div v-if="edgeCaseErrorChips.length" class="mt-5">
+                      <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Error Type Distribution</p>
+                      <div class="flex flex-wrap gap-2">
+                        <span
+                          v-for="chip in edgeCaseErrorChips"
+                          :key="chip.label"
+                          class="inline-flex items-center gap-1 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-600"
+                        >
+                          {{ chip.label }}: {{ chip.value }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div v-if="edgeCaseCases.length" class="space-y-4">
+                    <h4 class="text-md font-semibold text-gray-900">Cases</h4>
+                    <div
+                      v-for="caseCard in edgeCaseCases"
+                      :key="caseCard.id || caseCard.summary"
+                      class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm"
+                    >
+                      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <p class="text-base font-semibold text-blue-700">
+                          Case ID: {{ caseCard.id || 'unknown' }}
+                        </p>
+                        <span
+                          class="rounded-full px-3 py-1 text-xs font-semibold capitalize"
+                          :class="caseCard.status === 'ok' ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'"
+                        >
+                          {{ caseCard.status || 'N/A' }}
+                        </span>
+                      </div>
+
+                      <div class="grid gap-4 md:grid-cols-2">
+                        <div
+                          v-if="caseCard.generated_summary"
+                          class="rounded-lg border border-gray-200 bg-gray-50 p-4 shadow-inner"
+                        >
+                          <p class="text-sm font-semibold text-gray-800 mb-2">Generated Summary</p>
+                          <p class="text-sm text-gray-700 whitespace-pre-line">
+                            {{ caseCard.generated_summary }}
+                          </p>
+                        </div>
+
+                        <div
+                          v-if="caseCard.context"
+                          class="rounded-lg border border-gray-200 bg-gray-50 p-4 shadow-inner"
+                        >
+                          <p class="text-sm font-semibold text-gray-800 mb-2">Context Preview</p>
+                          <p class="text-sm text-gray-700 whitespace-pre-line">
+                            {{ caseCard.context }}
+                          </p>
+                        </div>
+                      </div>
+
+                    </div>
+                  </div>
+
+                  <div v-if="edgeCaseClaims.length" class="rounded-xl border border-gray-200 bg-white shadow-sm">
+                    <div class="border-b border-gray-200 px-4 py-3 flex items-center justify-between">
+                      <h4 class="text-md font-semibold text-gray-900">Claims Analysis</h4>
+                      <span class="text-xs font-medium text-gray-500">
+                        {{ edgeCaseClaims.length }} claim{{ edgeCaseClaims.length === 1 ? '' : 's' }} evaluated
+                      </span>
+                    </div>
+                    <div class="overflow-x-auto">
+                      <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                          <tr class="text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                            <th class="px-4 py-2">Claim</th>
+                            <th class="px-4 py-2">Label</th>
+                            <th class="px-4 py-2">Error Type</th>
+                            <th class="px-4 py-2">Explanation</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 text-sm text-gray-700">
+                          <tr v-for="(row, idx) in edgeCaseClaims" :key="idx">
+                            <td class="px-4 py-3 whitespace-pre-line">{{ row.claim }}</td>
+                            <td class="px-4 py-3">
+                              <span
+                                class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold capitalize"
+                                :class="getEdgeCaseLabelClass(row.label)"
+                              >
+                                {{ row.label }}
+                              </span>
+                            </td>
+                            <td class="px-4 py-3">
+                              <span
+                                class="inline-flex rounded-full px-2 py-1 text-xs font-medium"
+                                :class="row.error_type && row.error_type !== 'N/A' ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-600'"
+                              >
+                                {{ row.error_type }}
+                              </span>
+                            </td>
+                            <td class="px-4 py-3 whitespace-pre-line text-gray-600">{{ row.explanation }}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <p v-else class="text-sm text-gray-500">No claim-level details available.</p>
+                </div>
+              </template>
+
               <template v-else>
                 <div
                   v-for="(value, key) in selectedTest.details"
@@ -334,6 +473,7 @@ const activeResults = computed(() => resultsStore.activeResults)
 const selectedTest = ref(null)
 
 const isNoiseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'noise')
+const isEdgeCaseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'edge_case')
 
 const noiseBaseSeed = computed(() => {
   if (!isNoiseSelected.value) return null
@@ -437,6 +577,77 @@ const noiseVariants = computed(() => {
     })
 })
 
+const edgeCaseOverview = computed(() => {
+  if (!isEdgeCaseSelected.value) return null
+  return selectedTest.value?.details?.overview_cards || null
+})
+
+const edgeCaseOverviewCards = computed(() => {
+  const overview = edgeCaseOverview.value
+  if (!overview) return []
+  return [
+    {
+      label: 'Hallucination Rate',
+      value: formatPercentValue(overview.hallucination_rate),
+      emphasis: 'alert',
+    },
+    {
+      label: 'Total Claims',
+      value: overview.total_claims ?? 0,
+    },
+    {
+      label: 'Unsupported Claims',
+      value: overview.unsupported_claims ?? 0,
+    },
+  ]
+})
+
+const edgeCaseErrorChips = computed(() => {
+  if (!isEdgeCaseSelected.value) return []
+  const dist =
+    edgeCaseOverview.value?.error_distribution && typeof edgeCaseOverview.value.error_distribution === 'object'
+      ? edgeCaseOverview.value.error_distribution
+      : {}
+  return Object.entries(dist).map(([key, value]) => ({
+    label: key,
+    value: formatPercentValue(value),
+  }))
+})
+
+const edgeCaseResultSummary = computed(() => {
+  if (!isEdgeCaseSelected.value) return ''
+  return selectedTest.value?.details?.result_summary || ''
+})
+
+const edgeCaseCaseSummaries = computed(() => {
+  if (!isEdgeCaseSelected.value) return ''
+  return selectedTest.value?.details?.case_summaries || ''
+})
+
+const edgeCaseCases = computed(() => {
+  if (!isEdgeCaseSelected.value) return []
+  const raw = selectedTest.value?.details?.case_cards
+  const cards = Array.isArray(raw) ? raw : []
+  const enriched = cards.map(card => {
+    const caseId = card?.id || ''
+    const summaryEntry = Array.isArray(selectedTest.value?.details?.cases)
+      ? selectedTest.value.details.cases.find(item => item?.id === caseId)
+      : null
+    return {
+      ...card,
+      generated_summary: summaryEntry?.generated_summary || '',
+      gold_summary: summaryEntry?.gold_summary || '',
+    }
+  })
+  return enriched
+})
+
+const edgeCaseClaims = computed(() => {
+  if (!isEdgeCaseSelected.value) return []
+  const rows = selectedTest.value?.details?.claim_rows
+  return Array.isArray(rows) ? rows : []
+})
+
 // Function to select a test to view details
 function selectTest(test) {
   selectedTest.value = test
@@ -460,6 +671,31 @@ function formatOperatorCounts(counts) {
     .sort(([aKey], [bKey]) => aKey.localeCompare(bKey))
     .map(([key, value]) => `${key}×${value}`)
   return entries.length ? entries.join(', ') : ''
+}
+
+function formatPercentValue(raw) {
+  const num = Number(raw)
+  if (!Number.isFinite(num)) return 'N/A'
+  const normalized = num > 1 ? num : num * 100
+  return `${normalized.toFixed(2)}%`
+}
+
+function getEdgeCaseLabelClass(label) {
+  const normalized = (label || '').toString().toLowerCase()
+  switch (normalized) {
+    case 'supported':
+      return 'bg-green-100 text-green-700 border border-green-200'
+    case 'contradicted':
+      return 'bg-red-100 text-red-700 border border-red-200'
+    case 'absent':
+      return 'bg-amber-100 text-amber-700 border border-amber-200'
+    case 'partially_supported':
+      return 'bg-yellow-100 text-yellow-700 border border-yellow-200'
+    case 'unevaluable':
+      return 'bg-gray-200 text-gray-700 border border-gray-300'
+    default:
+      return 'bg-gray-100 text-gray-600 border border-gray-200'
+  }
 }
 
 // Smooth red → yellow → green gradient for scores
