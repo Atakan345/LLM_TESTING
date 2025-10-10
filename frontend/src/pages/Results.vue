@@ -341,43 +341,30 @@
                   </div>
 
                   <div v-if="edgeCaseCases.length" class="space-y-4">
-                    <h4 class="text-md font-semibold text-gray-900">Cases</h4>
                     <div
                       v-for="caseCard in edgeCaseCases"
                       :key="caseCard.id || caseCard.summary"
                       class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm"
                     >
-                      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                        <p class="text-base font-semibold text-blue-700">
-                          Case ID: {{ caseCard.id || 'unknown' }}
-                        </p>
-                        <span
-                          class="rounded-full px-3 py-1 text-xs font-semibold capitalize"
-                          :class="caseCard.status === 'ok' ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'"
-                        >
-                          {{ caseCard.status || 'N/A' }}
-                        </span>
-                      </div>
-
                       <div class="grid gap-4 md:grid-cols-2">
                         <div
                           v-if="caseCard.generated_summary"
-                          class="rounded-lg border border-gray-200 bg-gray-50 p-4 shadow-inner"
+                          class="rounded-lg border border-gray-200 bg-gray-50 p-4 shadow-inner max-h-64"
                         >
                           <p class="text-sm font-semibold text-gray-800 mb-2">Generated Summary</p>
-                          <p class="text-sm text-gray-700 whitespace-pre-line">
+                          <div class="text-sm text-gray-700 whitespace-pre-line overflow-y-auto max-h-52 pr-1">
                             {{ caseCard.generated_summary }}
-                          </p>
+                          </div>
                         </div>
 
                         <div
                           v-if="caseCard.context"
-                          class="rounded-lg border border-gray-200 bg-gray-50 p-4 shadow-inner"
+                          class="rounded-lg border border-gray-200 bg-gray-50 p-4 shadow-inner max-h-64"
                         >
-                          <p class="text-sm font-semibold text-gray-800 mb-2">Context Preview</p>
-                          <p class="text-sm text-gray-700 whitespace-pre-line">
+                          <p class="text-sm font-semibold text-gray-800 mb-2">Main Context</p>
+                          <div class="text-sm text-gray-700 whitespace-pre-line break-words overflow-y-auto max-h-52 pr-1">
                             {{ caseCard.context }}
-                          </p>
+                          </div>
                         </div>
                       </div>
 
@@ -407,7 +394,7 @@
                             <td class="px-4 py-3">
                               <span
                                 class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold capitalize"
-                                :class="getEdgeCaseLabelClass(row.label)"
+                                :class="getEdgeCaseLabelClass(row.labelRaw)"
                               >
                                 {{ row.label }}
                               </span>
@@ -428,6 +415,7 @@
                   </div>
 
                   <p v-else class="text-sm text-gray-500">No claim-level details available.</p>
+
                 </div>
               </template>
 
@@ -474,6 +462,75 @@ const selectedTest = ref(null)
 
 const isNoiseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'noise')
 const isEdgeCaseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'edge_case')
+
+const EDGE_CASE_HALLUCINATION_LABELS = new Set(['contradicted', 'absent', 'partially_supported', 'unevaluable'])
+
+const EDGE_CASE_SUBLABEL_TITLES = {
+  number: 'Number error',
+  entity: 'Entity error',
+  'false-concat': 'False concatenation',
+  'attribution-failure': 'Attribution failure',
+  overgeneralization: 'Overgeneralization',
+  'reasoning-error': 'Reasoning error',
+  hyperbole: 'Hyperbole',
+  temporal: 'Temporal error',
+  'context-based-meaning': 'Context-based meaning',
+  other: 'Other',
+}
+
+const EDGE_CASE_SUBLABEL_DESCRIPTIONS = {
+  number: 'Sayısal değerler kaynak metinle uyuşmuyor.',
+  entity: 'Yanlış kişi/kurum bilgisi kullanılmış.',
+  'false-concat': 'Farklı olay ya da varlıklar hatalı biçimde birleştirilmiş.',
+  'attribution-failure': 'Bilgi yanlış kaynağa atfedilmiş veya atıf eksik.',
+  overgeneralization: 'İddia, bağlamın desteklediğinden daha geniş bir genelleme yapıyor.',
+  'reasoning-error': 'Muhakeme hatası nedeniyle sonuç yanlış.',
+  hyperbole: 'İddia abartılı ifadeler içeriyor.',
+  temporal: 'Zaman, kip veya olasılık yanlış aktarılmış.',
+  'context-based-meaning': 'Bağlama dayalı anlam yanlış yorumlanmış.',
+  other: 'Farklı bir halüsinasyon hatası tespit edildi.',
+}
+
+function collectEdgeCaseRows(details) {
+  const rows = []
+  const seen = new Set()
+
+  const pushRow = (claimText, labelRaw, sublabelRaw, explanation) => {
+    const claim = (claimText || '').toString().trim()
+    if (!claim) return
+    const normalizedLabel = normalizeEdgeCaseLabel(labelRaw)
+    const normalizedSublabel = normalizeEdgeCaseSublabel(sublabelRaw)
+    const key = `${claim.toLowerCase()}|${normalizedLabel}`
+    if (seen.has(key)) return
+    seen.add(key)
+
+    const explanationText =
+      (explanation || '').toString().trim() || describeEdgeCaseClaim(normalizedLabel, normalizedSublabel)
+
+    rows.push({
+      claim,
+      label: formatEdgeCaseLabel(normalizedLabel),
+      labelRaw: normalizedLabel,
+      sublabelRaw: normalizedSublabel,
+      error_type: EDGE_CASE_HALLUCINATION_LABELS.has(normalizedLabel)
+        ? formatEdgeCaseErrorLabel(normalizedSublabel)
+        : 'N/A',
+      explanation: explanationText,
+    })
+  }
+
+  const primaryClaims = Array.isArray(details.claims) ? details.claims : []
+  primaryClaims.forEach(item => {
+    pushRow(item?.claim, item?.label, item?.sublabel, item?.explanation)
+  })
+
+  const extraClaims = Array.isArray(details.claim_cases) ? details.claim_cases : []
+  extraClaims.forEach(item => {
+    pushRow(item?.claim, item?.label, item?.sublabel, item?.explanation)
+  })
+
+  return rows
+}
 
 const noiseBaseSeed = computed(() => {
   if (!isNoiseSelected.value) return null
@@ -579,17 +636,73 @@ const noiseVariants = computed(() => {
 
 const edgeCaseOverview = computed(() => {
   if (!isEdgeCaseSelected.value) return null
-  return selectedTest.value?.details?.overview_cards || null
+  const details = selectedTest.value?.details || {}
+  const rows = collectEdgeCaseRows(details)
+
+  const totalClaims = rows.length
+  const hallucinatedClaims = rows.filter(row => EDGE_CASE_HALLUCINATION_LABELS.has(row.labelRaw)).length
+  const unevaluableClaims = rows.filter(row => row.labelRaw === 'unevaluable').length
+  const supportedClaims = rows.filter(row => row.labelRaw === 'supported').length
+
+  const hallucinationRate = totalClaims ? hallucinatedClaims / totalClaims : 0
+  const hallucinationScore = hallucinationRate * 100
+  const faithfulnessScore = Math.max(0, (1 - hallucinationRate) * 100)
+
+  const labelCounts = rows.reduce((acc, row) => {
+    const key = row.labelRaw || 'unknown'
+    acc[key] = (acc[key] || 0) + 1
+    return acc
+  }, {})
+
+  const sublabelCounts = rows.reduce((acc, row) => {
+    if (!EDGE_CASE_HALLUCINATION_LABELS.has(row.labelRaw)) return acc
+    const key = row.sublabelRaw || 'other'
+    acc[key] = (acc[key] || 0) + 1
+    return acc
+  }, {})
+
+  const totalSublabels = Object.values(sublabelCounts).reduce((sum, val) => sum + val, 0)
+  const errorBreakdown = {}
+  if (totalSublabels > 0) {
+    for (const [key, count] of Object.entries(sublabelCounts)) {
+      const display = formatEdgeCaseErrorLabel(key)
+      errorBreakdown[display] = {
+        count,
+        ratio: count / totalSublabels,
+      }
+    }
+  }
+
+  return {
+    hallucination_rate: hallucinationRate,
+    hallucination_score_percent: hallucinationScore,
+    faithfulness_score_percent: faithfulnessScore,
+    total_claims: totalClaims,
+    unsupported_claims: hallucinatedClaims,
+    supported_claims: supportedClaims,
+    unevaluable_claims: unevaluableClaims,
+    label_counts: labelCounts,
+    error_breakdown: errorBreakdown,
+  }
 })
 
 const edgeCaseOverviewCards = computed(() => {
   const overview = edgeCaseOverview.value
   if (!overview) return []
+
+  const hallucinationPercent = Number.isFinite(Number(overview.hallucination_score_percent))
+    ? Number(overview.hallucination_score_percent)
+    : (Number(overview.hallucination_rate) || 0) * 100
+
   return [
     {
+      label: 'Faithfulness Score',
+      value: formatPercentValue(overview.faithfulness_score_percent),
+    },
+    {
       label: 'Hallucination Rate',
-      value: formatPercentValue(overview.hallucination_rate),
-      emphasis: 'alert',
+      value: formatPercentValue(hallucinationPercent),
+      emphasis: hallucinationPercent > 30 ? 'alert' : undefined,
     },
     {
       label: 'Total Claims',
@@ -599,53 +712,97 @@ const edgeCaseOverviewCards = computed(() => {
       label: 'Unsupported Claims',
       value: overview.unsupported_claims ?? 0,
     },
+    {
+      label: 'Unevaluable Claims',
+      value: overview.unevaluable_claims ?? 0,
+    },
   ]
 })
 
 const edgeCaseErrorChips = computed(() => {
   if (!isEdgeCaseSelected.value) return []
-  const dist =
-    edgeCaseOverview.value?.error_distribution && typeof edgeCaseOverview.value.error_distribution === 'object'
-      ? edgeCaseOverview.value.error_distribution
+  const breakdown =
+    edgeCaseOverview.value?.error_breakdown && typeof edgeCaseOverview.value.error_breakdown === 'object'
+      ? edgeCaseOverview.value.error_breakdown
       : {}
-  return Object.entries(dist).map(([key, value]) => ({
-    label: key,
-    value: formatPercentValue(value),
-  }))
+  return Object.entries(breakdown).map(([label, stats]) => {
+    const count = Number(stats?.count)
+    const ratio = Number(stats?.ratio)
+    const labelWithCount = Number.isFinite(count) ? `${label} (${count})` : label
+    return {
+      label: labelWithCount,
+      value: formatPercentValue(ratio),
+    }
+  })
 })
 
 const edgeCaseResultSummary = computed(() => {
   if (!isEdgeCaseSelected.value) return ''
-  return selectedTest.value?.details?.result_summary || ''
+  const overview = edgeCaseOverview.value
+  if (!overview) return ''
+
+  const total = overview.total_claims || 0
+  const unsupported = overview.unsupported_claims || 0
+  const faithfulness = formatPercentValue(overview.faithfulness_score_percent)
+  const hallucinationPercent = Number.isFinite(Number(overview.hallucination_score_percent))
+    ? Number(overview.hallucination_score_percent)
+    : (Number(overview.hallucination_rate) || 0) * 100
+  const hallucinationRate = formatPercentValue(hallucinationPercent)
+
+  if (total === 0) {
+    return 'LLM çıktısı iddia üretmediği için halüsinasyon analizi yapılamadı.'
+  }
+
+  return `Faithfulness ${faithfulness} — ${unsupported} of ${total} claims were flagged as hallucinations (rate ${hallucinationRate}).`
 })
 
 const edgeCaseCaseSummaries = computed(() => {
   if (!isEdgeCaseSelected.value) return ''
-  return selectedTest.value?.details?.case_summaries || ''
+  const overview = edgeCaseOverview.value
+  if (!overview) return ''
+  const labelCounts = overview.label_counts || {}
+  const parts = Object.entries(labelCounts).map(
+    ([label, count]) => `${formatEdgeCaseLabel(label)}: ${count}`
+  )
+  return parts.join('\n')
 })
 
 const edgeCaseCases = computed(() => {
   if (!isEdgeCaseSelected.value) return []
-  const raw = selectedTest.value?.details?.case_cards
-  const cards = Array.isArray(raw) ? raw : []
-  const enriched = cards.map(card => {
-    const caseId = card?.id || ''
-    const summaryEntry = Array.isArray(selectedTest.value?.details?.cases)
-      ? selectedTest.value.details.cases.find(item => item?.id === caseId)
+  const details = selectedTest.value?.details || {}
+  const overview = edgeCaseOverview.value
+  if (!details.summary && !details.context_preview && !details.context_full) return []
+
+  const hasHallucination = (overview?.unsupported_claims || 0) > 0
+  const contextRaw = details.context_full ?? details.context_preview ?? ''
+  const displayContextSource =
+    typeof details.context_display === 'string' && details.context_display.trim()
+      ? details.context_display.trim()
       : null
-    return {
-      ...card,
-      generated_summary: summaryEntry?.generated_summary || '',
-      gold_summary: summaryEntry?.gold_summary || '',
-    }
-  })
-  return enriched
+  const displayContext = displayContextSource ?? extractEdgeCaseContext(contextRaw)
+  const fallbackContext = (details.context_preview || '').trim()
+  const resolvedContext = displayContext || fallbackContext
+  const safeContext =
+    typeof resolvedContext === 'string'
+      ? resolvedContext
+      : extractEdgeCaseContext(resolvedContext) || ''
+  const safeContextString =
+    typeof safeContext === 'string' ? safeContext : String(safeContext ?? '')
+
+  return [
+    {
+      id: details.context_id || 'custom',
+      status: hasHallucination ? 'review' : 'ok',
+      generated_summary: details.summary || '',
+      context: safeContextString,
+    },
+  ]
 })
 
 const edgeCaseClaims = computed(() => {
   if (!isEdgeCaseSelected.value) return []
-  const rows = selectedTest.value?.details?.claim_rows
-  return Array.isArray(rows) ? rows : []
+  const details = selectedTest.value?.details || {}
+  return collectEdgeCaseRows(details)
 })
 
 // Function to select a test to view details
@@ -661,6 +818,119 @@ onMounted(() => {
 // Format snake_case keys → Title Case
 function formatKey(key) {
   return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+}
+
+function normalizeEdgeCaseLabel(value) {
+  return (value || '')
+    .toString()
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '_')
+    .replace(/-+/g, '_')
+}
+
+function normalizeEdgeCaseSublabel(value) {
+  if (value === undefined || value === null) return null
+  return value
+    .toString()
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/_+/g, '-')
+}
+
+function capitalizeWords(input) {
+  return (input || '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+}
+
+function formatEdgeCaseLabel(value) {
+  const normalized = normalizeEdgeCaseLabel(value)
+  if (!normalized) return 'Unknown'
+  return capitalizeWords(normalized.replace(/_/g, ' '))
+}
+
+function formatEdgeCaseErrorLabel(value) {
+  const normalized = normalizeEdgeCaseSublabel(value)
+  if (!normalized) return 'Other'
+  const mapped = EDGE_CASE_SUBLABEL_TITLES[normalized]
+  if (mapped) return mapped
+  return capitalizeWords(normalized.replace(/-/g, ' '))
+}
+
+function describeEdgeCaseClaim(label, sublabel) {
+  const normalizedLabel = normalizeEdgeCaseLabel(label)
+  const baseMessages = {
+    supported: 'The claim is supported by the source; no hallucination detected.',
+    contradicted: 'The claim conflicts with the source; marked as an internal hallucination.',
+    absent: 'The claim is not present in the source; marked as an external hallucination.',
+    partially_supported: 'The claim mostly matches the source but contains minor inaccuracies.',
+    unevaluable: 'The claim cannot be evaluated (e.g., a question or instruction).',
+    default: 'The claim could not be evaluated.',
+  }
+
+  const base = baseMessages[normalizedLabel] || baseMessages.default
+
+  if (!EDGE_CASE_HALLUCINATION_LABELS.has(normalizedLabel)) {
+    return base
+  }
+
+  const normalizedSublabel = normalizeEdgeCaseSublabel(sublabel)
+  const extra =
+    (normalizedSublabel && EDGE_CASE_SUBLABEL_DESCRIPTIONS[normalizedSublabel]) ||
+    EDGE_CASE_SUBLABEL_DESCRIPTIONS.other
+
+  return `${base} ${extra}`.trim()
+}
+
+function extractEdgeCaseContext(raw) {
+  if (raw === undefined || raw === null) return ''
+  if (Array.isArray(raw) && raw.length > 0) {
+    return extractEdgeCaseContext(raw[0])
+  }
+  if (typeof raw === 'object' && !Array.isArray(raw)) {
+    if (typeof raw.context === 'string' && raw.context.trim()) {
+      return raw.context.trim()
+    }
+    if (Object.prototype.hasOwnProperty.call(raw, 0)) {
+      return extractEdgeCaseContext(raw[0])
+    }
+  }
+
+  const text = String(raw).trim()
+  if (!text) return ''
+
+  const parsed = tryParseContextString(text)
+  if (parsed !== null) {
+    return extractEdgeCaseContext(parsed)
+  }
+
+  return text
+}
+
+function tryParseContextString(raw) {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  if (!(trimmed.startsWith('{') || trimmed.startsWith('['))) return null
+
+  const attempts = [trimmed]
+  if (trimmed.includes("'")) {
+    attempts.push(trimmed.replace(/'/g, '"'))
+  }
+
+  for (const candidate of attempts) {
+    try {
+      const parsed = JSON.parse(candidate)
+      return parsed
+    } catch (error) {
+      continue
+    }
+  }
+
+  return null
 }
 
 function formatOperatorCounts(counts) {
@@ -681,7 +951,7 @@ function formatPercentValue(raw) {
 }
 
 function getEdgeCaseLabelClass(label) {
-  const normalized = (label || '').toString().toLowerCase()
+  const normalized = normalizeEdgeCaseLabel(label)
   switch (normalized) {
     case 'supported':
       return 'bg-green-100 text-green-700 border border-green-200'
