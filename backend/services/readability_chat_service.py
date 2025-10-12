@@ -7,8 +7,8 @@ import os
 import uuid
 from typing import Any, Dict, List
 
-from tests.test_readability import readability_analyze
-from tests.openrouter import chat_with_openrouter
+from backend.tests.test_readability import readability_analyze
+from backend.tests.openrouter import chat_with_openrouter
 
 # In-memory session & message stores to avoid database dependency
 _SESSIONS: Dict[str, Dict[str, Any]] = {}

@@ -60,9 +60,9 @@ except Exception:  # pragma: no cover
         def __getattr__(self, name):
             raise ImportError("sentence-transformers package is not installed")
     util = _UtilDummy()  # type: ignore
-from tests.common import wrap_result
-from tests.openrouter import generate_with_openrouter
-from core.similarity import semantic_similarity, jaccard_similarity
+from backend.tests.common import wrap_result
+from backend.tests.openrouter import generate_with_openrouter
+from backend.core.similarity import semantic_similarity, jaccard_similarity
 
 # ---------------------------
 # Minimal SBERT-based entry for current backend

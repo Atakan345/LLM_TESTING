@@ -1,6 +1,6 @@
 # utils/test_runner.py
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from utils.test_module_loader import load_test_module
+from backend.utils.test_module_loader import load_test_module
 
 import threading
 import time

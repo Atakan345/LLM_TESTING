@@ -1,7 +1,7 @@
 """checking for tests module not found error """
 import importlib
 
-TESTS_FOLDER = "tests"
+TESTS_FOLDER = "backend.tests"
 test_name = "readability"
 
 try:

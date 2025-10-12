@@ -4,7 +4,7 @@ import os
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
-from services.readability_chat_service import (
+from backend.services.readability_chat_service import (
     create_session as rc_create_session,
     end_session as rc_end_session,
     generate_assistant_message as rc_generate_assistant_message,
@@ -18,8 +18,8 @@ from backend.tests.summarization_dataset import (
     list_sample_previews as list_summarization_sample_previews,
     load_sample as load_summarization_sample,
 )
-from utils.payload_utils import extract_payload_fields, validate_payload
-from utils.test_runner import run_tests_concurrently
+from backend.utils.payload_utils import extract_payload_fields, validate_payload
+from backend.utils.test_runner import run_tests_concurrently
 
 logging.basicConfig(level=logging.INFO)
 
@@ -31,7 +31,7 @@ app.logger.setLevel(logging.INFO)
 
 # Load settings from environment with sane defaults
 MAX_WORKERS = int(os.getenv("MAX_THREADS", 16))
-TESTS_FOLDER = os.getenv("TESTS_FOLDER", "tests")
+TESTS_FOLDER = os.getenv("TESTS_FOLDER", "backend.tests")
 RESULTS_FOLDER = os.getenv("RESULTS_FOLDER", "results")
 
 

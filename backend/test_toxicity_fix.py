@@ -7,7 +7,7 @@ import sys
 import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from tests.test_toxicity import toxicity_analyze
+from backend.tests.test_toxicity import toxicity_analyze
 
 def test_mental_health_response():
     """Test the mental health support response that was incorrectly flagged"""

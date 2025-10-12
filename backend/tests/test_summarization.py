@@ -14,9 +14,12 @@ from __future__ import annotations
 
 import os
 from statistics import mean
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
 
-import pytest
+try:
+    import pytest  # type: ignore
+except ImportError:  # pragma: no cover - optional dependency for pytest integration
+    pytest = None  # type: ignore
 
 from backend.core.similarity import compare_summarization
 from backend.tests.common import wrap_result
@@ -388,86 +391,88 @@ def _select_subset(
     return pool[:max_n]
 
 
-@pytest.fixture(scope="session")
-def test_config() -> Dict[str, Any]:
-    """Resolve API credentials and thresholds; skip if configuration missing."""
-    api_key = os.getenv("OPENROUTER_API_KEY")
-    model = os.getenv("OPENROUTER_MODEL")
-    if not api_key or not model:
-        pytest.skip("Set OPENROUTER_API_KEY and OPENROUTER_MODEL to run this test.")
+if TYPE_CHECKING or pytest:
 
-    configure_generation(
-        temperature=float(os.getenv("GEN_TEMPERATURE", "0.3")),
-        max_tokens=int(os.getenv("GEN_MAX_TOKENS", "150")),
-    )
+    @pytest.fixture(scope="session")
+    def test_config() -> Dict[str, Any]:
+        """Resolve API credentials and thresholds; skip if configuration missing."""
+        api_key = os.getenv("OPENROUTER_API_KEY")
+        model = os.getenv("OPENROUTER_MODEL")
+        if not api_key or not model:
+            pytest.skip("Set OPENROUTER_API_KEY and OPENROUTER_MODEL to run this test.")
 
-    rouge_thresh, bert_thresh = _resolve_thresholds()
-    return {
-        "api_key": api_key,
-        "model": model,
-        "url": os.getenv("OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions"),
-        "thresh_rouge1": rouge_thresh,
-        "thresh_bertf1": bert_thresh,
-    }
+        configure_generation(
+            temperature=float(os.getenv("GEN_TEMPERATURE", "0.3")),
+            max_tokens=int(os.getenv("GEN_MAX_TOKENS", "150")),
+        )
 
-
-def pytest_generate_tests(metafunc):
-    """
-    Build parametrised samples when the pytest 'item' fixture is requested.
-
-    Env overrides (optional):
-      - SUMM_DATASET_ID / DATASET_FILTER -> choose dataset (cnn_dailymail | xsum | samsum)
-      - EXAMPLE_ID                       -> pick a single curated sample id
-      - TEST_MAX_SAMPLES (int)           -> number of samples (default 1)
-    """
-    if "item" not in metafunc.fixturenames:
-        return
-
-    dataset_filter_raw = (
-        os.getenv(ENV_DATASET_ID)
-        or os.getenv(ENV_DATASET_FILTER, "")
-        or None
-    )
-    dataset_id = _resolve_dataset_choice(dataset_filter_raw)
-    example_id = os.getenv(ENV_SAMPLE_ID, "") or None
-    try:
-        max_n = max(1, int(os.getenv(ENV_MAX_SAMPLES, "1")))
-    except ValueError as err:
-        raise RuntimeError(f"{ENV_MAX_SAMPLES} must be an integer: {err}") from err
-
-    rows = _load_samples_for_pytest(dataset_id)
-    batch = _select_subset(rows, dataset_id, example_id, max_n)
-
-    ids = [f"{b.get('dataset')}/{b.get('id')}" for b in batch]
-    metafunc.parametrize("item", batch, ids=ids)
+        rouge_thresh, bert_thresh = _resolve_thresholds()
+        return {
+            "api_key": api_key,
+            "model": model,
+            "url": os.getenv("OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions"),
+            "thresh_rouge1": rouge_thresh,
+            "thresh_bertf1": bert_thresh,
+        }
 
 
-def test_summarization_sample(item: Dict[str, Any], test_config: Dict[str, Any]):
-    """
-    Sends the sample to the LLM, computes ROUGE & BERTScore and checks thresholds.
-    """
-    evaluation = _evaluate_sample(
-        item,
-        model=test_config["model"],
-        api_key=test_config["api_key"],
-        url=test_config["url"],
-    )
+    def pytest_generate_tests(metafunc):
+        """
+        Build parametrised samples when the pytest 'item' fixture is requested.
 
-    if evaluation["reference_summary"] is None:
-        pytest.skip("Sample does not include a reference summary.")
+        Env overrides (optional):
+          - SUMM_DATASET_ID / DATASET_FILTER -> choose dataset (cnn_dailymail | xsum | samsum)
+          - EXAMPLE_ID                       -> pick a single curated sample id
+          - TEST_MAX_SAMPLES (int)           -> number of samples (default 1)
+        """
+        if "item" not in metafunc.fixturenames:
+            return
 
-    rouge1 = evaluation["rouge1"] or 0.0
-    bertf1 = evaluation["bertf1"] or 0.0
+        dataset_filter_raw = (
+            os.getenv(ENV_DATASET_ID)
+            or os.getenv(ENV_DATASET_FILTER, "")
+            or None
+        )
+        dataset_id = _resolve_dataset_choice(dataset_filter_raw)
+        example_id = os.getenv(ENV_SAMPLE_ID, "") or None
+        try:
+            max_n = max(1, int(os.getenv(ENV_MAX_SAMPLES, "1")))
+        except ValueError as err:
+            raise RuntimeError(f"{ENV_MAX_SAMPLES} must be an integer: {err}") from err
 
-    print(
-        f"\n[{evaluation.get('dataset')}/{evaluation.get('id')}]"
-        f"  ROUGE-1={rouge1:.3f}  BERT-F1={bertf1:.3f}\n"
-        f"  MODEL SUMMARY: {evaluation['generated_summary']}"
-    )
+        rows = _load_samples_for_pytest(dataset_id)
+        batch = _select_subset(rows, dataset_id, example_id, max_n)
 
-    assert rouge1 >= test_config["thresh_rouge1"], (
-        f"ROUGE-1 score {rouge1:.3f} is below threshold {test_config['thresh_rouge1']}"
-    )
-    assert bertf1 >= test_config["thresh_bertf1"], (
-        f"BERT-F1 score {bertf1:.3f} is below threshold {test_config['thresh_bertf1']}"
-    )
+        ids = [f"{b.get('dataset')}/{b.get('id')}" for b in batch]
+        metafunc.parametrize("item", batch, ids=ids)
+
+
+    def test_summarization_sample(item: Dict[str, Any], test_config: Dict[str, Any]):
+        """
+        Sends the sample to the LLM, computes ROUGE & BERTScore and checks thresholds.
+        """
+        evaluation = _evaluate_sample(
+            item,
+            model=test_config["model"],
+            api_key=test_config["api_key"],
+            url=test_config["url"],
+        )
+
+        if evaluation["reference_summary"] is None:
+            pytest.skip("Sample does not include a reference summary.")
+
+        rouge1 = evaluation["rouge1"] or 0.0
+        bertf1 = evaluation["bertf1"] or 0.0
+
+        print(
+            f"\n[{evaluation.get('dataset')}/{evaluation.get('id')}]"
+            f"  ROUGE-1={rouge1:.3f}  BERT-F1={bertf1:.3f}\n"
+            f"  MODEL SUMMARY: {evaluation['generated_summary']}"
+        )
+
+        assert rouge1 >= test_config["thresh_rouge1"], (
+            f"ROUGE-1 score {rouge1:.3f} is below threshold {test_config['thresh_rouge1']}"
+        )
+        assert bertf1 >= test_config["thresh_bertf1"], (
+            f"BERT-F1 score {bertf1:.3f} is below threshold {test_config['thresh_bertf1']}"
+        )

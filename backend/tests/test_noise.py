@@ -10,9 +10,9 @@ import re
 import math
 from emoji import EMOJI_DATA
 
-from tests.common import wrap_result
-from tests.openrouter import generate_with_openrouter
-from core.similarity import semantic_similarity, jaccard_similarity
+from backend.tests.common import wrap_result
+from backend.tests.openrouter import generate_with_openrouter
+from backend.core.similarity import semantic_similarity, jaccard_similarity
 
 __all__ = ["run_test"]
 
