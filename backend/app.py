@@ -11,7 +11,13 @@ from services.readability_chat_service import (
     list_messages as rc_list_messages,
     post_user_message as rc_post_user_message,
 )
-from tests.openrouter import OpenRouterError, configure_generation
+from backend.tests.openrouter import OpenRouterError, configure_generation
+from backend.tests.summarization_dataset import (
+    SummarizationDatasetError,
+    list_datasets as list_summarization_datasets,
+    list_sample_previews as list_summarization_sample_previews,
+    load_sample as load_summarization_sample,
+)
 from utils.payload_utils import extract_payload_fields, validate_payload
 from utils.test_runner import run_tests_concurrently
 
@@ -76,6 +82,38 @@ def run_tests():
     )
 
     return jsonify({"results": results})
+
+
+# ============================
+# Summarization Dataset APIs
+# ============================
+
+
+@app.route("/summarization/datasets", methods=["GET"])
+def summarization_list_datasets():
+    try:
+        data = list_summarization_datasets()
+        return jsonify({"datasets": data})
+    except SummarizationDatasetError as err:
+        return jsonify({"error": str(err)}), 500
+
+
+@app.route("/summarization/datasets/<dataset_id>/samples", methods=["GET"])
+def summarization_list_samples(dataset_id):
+    try:
+        previews = list_summarization_sample_previews(dataset_id)
+        return jsonify({"samples": previews})
+    except SummarizationDatasetError as err:
+        return jsonify({"error": str(err)}), 404
+
+
+@app.route("/summarization/datasets/<dataset_id>/samples/<sample_id>", methods=["GET"])
+def summarization_get_sample(dataset_id, sample_id):
+    try:
+        sample = load_summarization_sample(dataset_id, sample_id)
+        return jsonify({"sample": sample})
+    except SummarizationDatasetError as err:
+        return jsonify({"error": str(err)}), 404
 
 
 # ============================

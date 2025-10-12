@@ -1,0 +1,29 @@
+[
+  {
+    "id": "cnn_dailymail",
+    "title": "CNN / DailyMail",
+    "description": "Measures how well the model summarizes standard news articles.",
+    "samples_path": "backend/tests/data/summarization/cnn_dailymail.jsonl",
+    "language": "en",
+    "domain": "news",
+    "default_sample_limit": 50
+  },
+  {
+    "id": "xsum",
+    "title": "XSum",
+    "description": "Tests the model's ability to abstractly restate the source in new wording.",
+    "samples_path": "backend/tests/data/summarization/xsum.jsonl",
+    "language": "en",
+    "domain": "news",
+    "default_sample_limit": 50
+  },
+  {
+    "id": "samsum",
+    "title": "SAMSum",
+    "description": "Evaluates how well the model handles informal multi-speaker dialogues.",
+    "samples_path": "backend/tests/data/summarization/samsum.jsonl",
+    "language": "en",
+    "domain": "dialogue",
+    "default_sample_limit": 50
+  }
+]

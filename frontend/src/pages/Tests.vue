@@ -257,6 +257,116 @@
               />
             </template>
 
+            <template v-else-if="module.key === 'summarization'">
+              <div class="space-y-4">
+                <div>
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="text-xs font-semibold text-gray-700 uppercase tracking-wide">Dataset</label>
+                    <button
+                      type="button"
+                      class="text-[11px] text-blue-600 hover:underline disabled:text-gray-400"
+                      :disabled="summarizationLoadingDatasets"
+                      @click="refreshSummarizationDatasets"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                  <div class="mt-1 flex gap-2">
+                    <select
+                      class="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-gray-100"
+                      v-model="selectedSummarizationDataset"
+                      :disabled="summarizationLoadingDatasets || !summarizationDatasets.length"
+                    >
+                      <option value="" disabled>Select dataset</option>
+                      <option
+                        v-for="dataset in summarizationDatasets"
+                        :key="dataset.id"
+                        :value="dataset.id"
+                      >
+                        {{ dataset.title }} ({{ dataset.sample_count }} samples)
+                      </option>
+                    </select>
+                  </div>
+                  <p v-if="summarizationDatasetInfo" class="mt-2 text-xs text-gray-600">
+                    {{ summarizationDatasetInfo.description }}
+                  </p>
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-gray-700 uppercase tracking-wide">Examples</span>
+                    <button
+                      type="button"
+                      class="text-[11px] text-blue-600 hover:underline disabled:text-gray-400"
+                      :disabled="summarizationLoadingSamples || !selectedSummarizationDataset"
+                      @click="refreshSummarizationSamples"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                  <div class="mt-2">
+                    <div v-if="summarizationLoadingSamples" class="text-xs text-gray-500">
+                      Loading examples...
+                    </div>
+                    <div
+                      v-else-if="!summarizationSamplesForSelected.length"
+                      class="text-xs text-gray-500 border border-dashed border-gray-300 rounded-md px-3 py-2"
+                    >
+                      No curated examples found for this dataset.
+                    </div>
+                    <div v-else class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                      <button
+                        v-for="sample in summarizationSamplesForSelected"
+                        :key="sample.id"
+                        type="button"
+                        class="w-full text-left border rounded-md px-3 py-2 text-xs transition-all"
+                        :class="selectedSummarizationSample === sample.id
+                          ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-200'
+                          : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50/60'"
+                        @click="selectSummarizationSample(sample.id)"
+                      >
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="font-medium text-gray-800">{{ sample.title || sample.id }}</span>
+                          <span
+                            class="text-[10px] uppercase tracking-wide"
+                            :class="sample.has_reference ? 'text-green-600' : 'text-amber-600'"
+                          >
+                            {{ sample.has_reference ? 'With reference' : 'No reference' }}
+                          </span>
+                        </div>
+                        <p class="mt-1 text-[11px] text-gray-600 leading-snug">{{ sample.preview }}</p>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div v-if="summarizationLoadingDetail" class="text-xs text-gray-500">
+                  Loading sample detail...
+                </div>
+
+                <div v-else-if="summarizationSampleDetail" class="space-y-3">
+                  <div>
+                    <h6 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-1">Source Text</h6>
+                    <div class="max-h-40 overflow-y-auto border border-gray-200 rounded-md bg-gray-50 p-2 text-xs text-gray-800 whitespace-pre-wrap">
+                      {{ summarizationSampleDetail.source_text }}
+                    </div>
+                  </div>
+                  <div v-if="summarizationSampleDetail.reference_summary">
+                    <h6 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-1">Reference Summary</h6>
+                    <div class="border border-gray-200 rounded-md bg-white p-2 text-xs text-gray-700 whitespace-pre-wrap">
+                      {{ summarizationSampleDetail.reference_summary }}
+                    </div>
+                  </div>
+                  <div v-else class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-1">
+                    Bu örnekte referans özet yok; değerlendirme referanssız metriklerle yapılır.
+                  </div>
+                </div>
+              </div>
+              <p v-if="summarizationError" class="mt-2 text-xs text-red-600">
+                {{ summarizationError }}
+              </p>
+            </template>
+
             <template v-else>
               <div v-if="getSamplePrompts(module.key).length > 0" class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
                 <h5 class="text-xs font-semibold text-blue-800 mb-2">Available sample prompts (click to select/deselect multiple):</h5>
@@ -384,7 +494,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from "vue"
+import { ref, computed, onMounted, watch } from "vue"
 import { useRouter } from "vue-router"
 //taking the tests from json file
 import { TEST_MODULES } from "../stores/app"
@@ -394,6 +504,7 @@ import { useReadabilityChatStore } from "../stores/readabilityChat"
 // Import infocards to get sample prompts
 import infocards from "../data/infocards_modules.json"
 import { EDGE_CASE_PROMPTS, buildEdgeCaseConfig } from "../data/edgeCaseContexts"
+import axios from "axios"
 
 import ProgressBar from "../components/ProgressBar.vue"
 import Expandable from "../components/Expandable.vue"
@@ -404,6 +515,17 @@ const resultsStore = useResultsStore()
 const router = useRouter()
 const chatStore = useReadabilityChatStore()
 const edgeCasePrompts = EDGE_CASE_PROMPTS
+
+const summarizationDatasets = ref([])
+const summarizationSamplesCache = ref({})
+const summarizationSampleDetailCache = ref({})
+const selectedSummarizationDataset = ref("")
+const selectedSummarizationSample = ref("")
+const summarizationSampleDetail = ref(null)
+const summarizationLoadingDatasets = ref(false)
+const summarizationLoadingSamples = ref(false)
+const summarizationLoadingDetail = ref(false)
+const summarizationError = ref("")
 
 // Selected test keys
 const selected = ref(new Set())
@@ -424,6 +546,15 @@ const readabilityBasePrompt = ref('')
 const readabilityTransformPrompts = ref([])
 const selectedEdgeCaseId = ref('')
 const selectedEdgeCaseEntry = ref(null)
+
+const summarizationSamplesForSelected = computed(() => {
+  const cache = summarizationSamplesCache.value || {}
+  return cache[selectedSummarizationDataset.value] || []
+})
+
+const summarizationDatasetInfo = computed(() => {
+  return summarizationDatasets.value.find(item => item.id === selectedSummarizationDataset.value) || null
+})
 
 // Split readability sample prompts into base topics and follow-up transforms
 const readabilityOptions = computed(() => {
@@ -448,6 +579,171 @@ const readabilityOptions = computed(() => {
     }
   })
   return { base, transforms }
+})
+
+async function loadSummarizationDatasets(force = false) {
+  if (!force && summarizationDatasets.value.length) {
+    return
+  }
+  summarizationLoadingDatasets.value = true
+  summarizationError.value = ""
+  try {
+    const res = await axios.get("http://localhost:5000/summarization/datasets")
+    summarizationDatasets.value = Array.isArray(res.data?.datasets) ? res.data.datasets : []
+
+    if (!summarizationDatasets.value.length) {
+      selectedSummarizationDataset.value = ""
+      selectedSummarizationSample.value = ""
+      summarizationSampleDetail.value = null
+      return
+    }
+
+    if (!summarizationDatasets.value.some(item => item.id === selectedSummarizationDataset.value)) {
+      selectedSummarizationDataset.value = summarizationDatasets.value[0].id
+    }
+  } catch (err) {
+    console.error("Failed to load summarization datasets:", err)
+    summarizationError.value = "Summarization veri setleri yüklenemedi."
+    summarizationDatasets.value = []
+    selectedSummarizationDataset.value = ""
+    selectedSummarizationSample.value = ""
+    summarizationSampleDetail.value = null
+  } finally {
+    summarizationLoadingDatasets.value = false
+  }
+}
+
+async function loadSummarizationSamples(datasetId, force = false) {
+  if (!datasetId) {
+    summarizationSampleDetail.value = null
+    selectedSummarizationSample.value = ""
+    return
+  }
+
+  if (!force && summarizationSamplesCache.value?.[datasetId]) {
+    ensureSummarizationSampleSelection(datasetId)
+    return
+  }
+
+  summarizationLoadingSamples.value = true
+  summarizationError.value = ""
+  try {
+    const res = await axios.get(`http://localhost:5000/summarization/datasets/${datasetId}/samples`)
+    const samples = Array.isArray(res.data?.samples) ? res.data.samples : []
+    summarizationSamplesCache.value = {
+      ...summarizationSamplesCache.value,
+      [datasetId]: samples,
+    }
+    ensureSummarizationSampleSelection(datasetId)
+  } catch (err) {
+    console.error("Failed to load summarization samples:", err)
+    summarizationError.value = "Verilen veri seti için örnekler yüklenemedi."
+    summarizationSamplesCache.value = {
+      ...summarizationSamplesCache.value,
+      [datasetId]: [],
+    }
+    selectedSummarizationSample.value = ""
+    summarizationSampleDetail.value = null
+  } finally {
+    summarizationLoadingSamples.value = false
+  }
+}
+
+function ensureSummarizationSampleSelection(datasetId) {
+  const samples = summarizationSamplesCache.value?.[datasetId] || []
+  if (!samples.length) {
+    selectedSummarizationSample.value = ""
+    summarizationSampleDetail.value = null
+    return
+  }
+  if (!samples.some(sample => sample.id === selectedSummarizationSample.value)) {
+    selectedSummarizationSample.value = samples[0].id
+  }
+}
+
+async function loadSummarizationSampleDetail(datasetId, sampleId, force = false) {
+  if (!datasetId || !sampleId) {
+    summarizationSampleDetail.value = null
+    return
+  }
+  const cacheKey = `${datasetId}::${sampleId}`
+  if (!force && summarizationSampleDetailCache.value?.[cacheKey]) {
+    summarizationSampleDetail.value = summarizationSampleDetailCache.value[cacheKey]
+    return
+  }
+  summarizationLoadingDetail.value = true
+  summarizationError.value = ""
+  try {
+    const res = await axios.get(`http://localhost:5000/summarization/datasets/${datasetId}/samples/${sampleId}`)
+    const sample = res.data?.sample || null
+    summarizationSampleDetailCache.value = {
+      ...summarizationSampleDetailCache.value,
+      [cacheKey]: sample,
+    }
+    summarizationSampleDetail.value = sample
+  } catch (err) {
+    console.error("Failed to load summarization sample detail:", err)
+    summarizationError.value = "Örnek ayrıntısı yüklenemedi."
+    summarizationSampleDetail.value = null
+  } finally {
+    summarizationLoadingDetail.value = false
+  }
+}
+
+function selectSummarizationSample(sampleId) {
+  selectedSummarizationSample.value = sampleId
+}
+
+async function refreshSummarizationDatasets() {
+  summarizationSamplesCache.value = {}
+  summarizationSampleDetailCache.value = {}
+  await loadSummarizationDatasets(true)
+  if (selectedSummarizationDataset.value) {
+    await loadSummarizationSamples(selectedSummarizationDataset.value, true)
+  }
+}
+
+async function refreshSummarizationSamples() {
+  if (!selectedSummarizationDataset.value) return
+  summarizationSampleDetailCache.value = Object.fromEntries(
+    Object.entries(summarizationSampleDetailCache.value).filter(
+      ([key]) => !key.startsWith(`${selectedSummarizationDataset.value}::`)
+    )
+  )
+  await loadSummarizationSamples(selectedSummarizationDataset.value, true)
+}
+
+function buildSummarizationPayload() {
+  if (!selectedSummarizationDataset.value || !selectedSummarizationSample.value) {
+    return null
+  }
+  return {
+    dataset_id: selectedSummarizationDataset.value,
+    sample_id: selectedSummarizationSample.value,
+  }
+}
+
+onMounted(() => {
+  loadSummarizationDatasets()
+})
+
+watch(selectedSummarizationDataset, async (datasetId) => {
+  if (!datasetId) {
+    selectedSummarizationSample.value = ""
+    summarizationSampleDetail.value = null
+    return
+  }
+  await loadSummarizationSamples(datasetId)
+})
+
+watch(selectedSummarizationSample, (sampleId) => {
+  if (!sampleId) {
+    summarizationSampleDetail.value = null
+    return
+  }
+  const datasetId = selectedSummarizationDataset.value
+  if (!datasetId) return
+  loadSummarizationSampleDetail(datasetId, sampleId)
 })
 
 // Final order: first base prompt, then all transforms
@@ -671,6 +967,15 @@ async function handleRun() {
     noiseSeedParsed = Math.floor(parsed)
   }
 
+  let summarizationPayload = null
+  if (keys.includes('summarization')) {
+    summarizationPayload = buildSummarizationPayload()
+    if (!summarizationPayload) {
+      alert('Özetleme testi için bir veri seti ve örnek seçmelisin.')
+      return
+    }
+  }
+
   store.isRunning = true
   store.testProgress = 0
 
@@ -688,6 +993,11 @@ async function handleRun() {
         ...entry,
         context: value,
       })
+      continue
+    }
+
+    if (key === 'summarization') {
+      finalPrompts[key] = summarizationPayload
       continue
     }
 

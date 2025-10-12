@@ -51,7 +51,10 @@ def run_single_test(test_name: str, prompts: dict, sentence_counts: dict, model:
         edit_rate = None
 
         if isinstance(prompt_entry, dict):
-            prompt = prompt_entry.get("prompt", "")
+            if test_name == 'summarization':
+                prompt = prompt_entry
+            else:
+                prompt = prompt_entry.get("prompt", "")
             # Safely extract and validate base_seed
             try:
                 seed_val = prompt_entry.get("base_seed")

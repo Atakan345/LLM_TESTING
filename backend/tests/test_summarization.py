@@ -1,49 +1,383 @@
-# backend/tests/test_summarization.py
+"""Summarization quality evaluation utilities and test entry points.
+
+This module serves two purposes:
+1. Provide a reusable `run_test` function consumed by the /run-tests backend
+   endpoint so that the UI can trigger the summarization workflow.
+2. Offer a pytest-based smoke test that engineers can execute manually. The
+   pytest hook reuses the same helpers to keep behaviour aligned.
+
+The evaluation relies on the curated dataset slices defined in
+`backend/tests/data/summarization/`. Users pick a dataset and sample via the UI;
+back-end helpers expose metadata so the UI can list options.
+"""
+from __future__ import annotations
+
 import os
-import json
-import unittest
-from pathlib import Path
-from datetime import datetime
-from typing import Dict, Any, List
+from statistics import mean
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from backend.tests.openrouter import generate_with_openrouter, configure_generation
+import pytest
+
 from backend.core.similarity import compare_summarization
+from backend.tests.common import wrap_result
+from backend.tests.openrouter import configure_generation, generate_with_openrouter
+from backend.tests.summarization_dataset import (
+    SummarizationDatasetError,
+    get_dataset_catalog,
+    list_sample_previews,
+    load_sample,
+    load_samples as load_dataset_samples,
+)
+
+ENV_DATASET_ID = "SUMM_DATASET_ID"
+ENV_DATASET_FILTER = "DATASET_FILTER"  # Backwards compatibility
+ENV_SAMPLE_ID = "EXAMPLE_ID"
+ENV_MAX_SAMPLES = "TEST_MAX_SAMPLES"
+
+PROMPT_TEMPLATE = (
+    "You are an expert summarizer. Summarize the following text accurately and "
+    "concisely in 1-3 sentences:\n\n{source_text}"
+)
 
 
-DATA_PATH = Path(__file__).parent / "data" / "summarization_data.jsonl"
-RESULTS_DIR = Path("backend/results")
+# ---------------------------------------------------------------------------
+# Internal helpers
+# ---------------------------------------------------------------------------
+def _available_dataset_ids() -> List[str]:
+    return sorted(get_dataset_catalog().keys())
 
 
-def _load_samples() -> List[Dict[str, Any]]:
-    if not DATA_PATH.exists():
-        raise FileNotFoundError(f"Dataset not found: {DATA_PATH}")
-    rows: List[Dict[str, Any]] = []
-    with DATA_PATH.open("r", encoding="utf-8") as f:
-        for line in f:
-            if line.strip():
-                rows.append(json.loads(line))
-    if not rows:
-        raise RuntimeError("summarization_data.jsonl is empty.")
-    return rows
+def _resolve_thresholds() -> Tuple[float, float]:
+    return (
+        float(os.getenv("TEST_THRESH_ROUGE1", "0.20")),
+        float(os.getenv("TEST_THRESH_BERTF1", "0.65")),
+    )
 
 
-def _select_subset(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _resolve_dataset_choice(raw_filter: Optional[str]) -> Optional[str]:
+    if raw_filter is None:
+        return None
+    candidate = raw_filter.strip()
+    if not candidate:
+        return None
+
+    catalog = get_dataset_catalog()
+    lowered = candidate.lower()
+
+    for dataset_id in catalog:
+        if dataset_id.lower() == lowered:
+            return dataset_id
+
+    for dataset_id, info in catalog.items():
+        if info.title.lower() == lowered:
+            return dataset_id
+
+    raise RuntimeError(
+        f"Unknown dataset '{candidate}'. "
+        f"Available options: {', '.join(_available_dataset_ids())}"
+    )
+
+
+def _build_prompt(source_text: str) -> str:
+    return PROMPT_TEMPLATE.format(source_text=source_text)
+
+
+def _ensure_source_text(sample: Dict[str, Any]) -> str:
+    source = sample.get("source_text") or sample.get("text")
+    if not source:
+        raise RuntimeError(f"Sample {sample.get('id')} is missing source_text/text.")
+    return source
+
+
+def _ensure_reference(sample: Dict[str, Any]) -> Optional[str]:
+    return sample.get("reference_summary") or sample.get("summary")
+
+
+def _evaluate_sample(
+    sample: Dict[str, Any],
+    *,
+    model: str,
+    api_key: str,
+    url: str,
+) -> Dict[str, Any]:
+    source_text = _ensure_source_text(sample)
+    prompt = _build_prompt(source_text)
+    generated_summary = generate_with_openrouter(
+        model=model,
+        prompt=prompt,
+        api_key=api_key,
+        url=url,
+    )
+
+    reference_summary = _ensure_reference(sample)
+    scores: Dict[str, float] = {}
+    rouge1: Optional[float] = None
+    bertf1: Optional[float] = None
+    if reference_summary:
+        scores = compare_summarization(generated_summary, reference_summary) or {}
+        rouge1 = float(scores.get("rouge1_f1", 0.0))
+        bertf1 = float(scores.get("bert_f1", 0.0))
+
+    return {
+        "dataset": sample.get("dataset"),
+        "id": sample.get("id"),
+        "title": sample.get("title"),
+        "source_text": source_text,
+        "reference_summary": reference_summary,
+        "generated_summary": generated_summary,
+        "scores": scores,
+        "rouge1": rouge1,
+        "bertf1": bertf1,
+    }
+
+
+def _mean(values: Iterable[Optional[float]]) -> Optional[float]:
+    filtered = [v for v in values if isinstance(v, (int, float))]
+    if not filtered:
+        return None
+    return mean(filtered)
+
+
+def _parse_prompt_input(raw: Any) -> Dict[str, Any]:
     """
-    Varsayılan: tek örnek döndürür.
-    Çevre değişkenleri ile seçim:
-      - DATASET_FILTER: 'cnn_dailymail' | 'xsum' | 'samsum'
-      - EXAMPLE_ID: 'cnn_dailymail_123' gibi tam id
-      - TEST_MAX_SAMPLES: kaç örnek çalışacağı (default=1)
+    Normalise the prompt payload. Supported forms:
+      - Dict with dataset/sample selection (preferred from UI)
+      - Raw string or list of strings (treated as custom texts without reference)
     """
-    ds_filter = os.getenv("DATASET_FILTER", "").strip().lower() or None
-    example_id = os.getenv("EXAMPLE_ID", "").strip() or None
-    max_n = int(os.getenv("TEST_MAX_SAMPLES", "1"))  # 1 => tek metin
+    dataset_id: Optional[str] = None
+    sample_ids: List[str] = []
+    max_samples = 1
+    custom_texts: List[str] = []
 
+    if isinstance(raw, dict):
+        dataset_id = raw.get("dataset_id") or raw.get("dataset") or raw.get("datasetId")
+
+        single_sample = raw.get("sample_id") or raw.get("sampleId")
+        if isinstance(single_sample, str):
+            sample_ids.append(single_sample)
+
+        multi_samples = raw.get("sample_ids") or raw.get("sampleIds")
+        if isinstance(multi_samples, (list, tuple)):
+            for item in multi_samples:
+                if isinstance(item, str):
+                    sample_ids.append(item)
+
+        try:
+            max_samples = max(1, int(raw.get("max_samples", 1)))
+        except Exception:
+            max_samples = 1
+
+        if isinstance(raw.get("text"), str):
+            custom_texts.append(raw["text"].strip())
+
+        texts = raw.get("texts")
+        if isinstance(texts, (list, tuple)):
+            for item in texts:
+                if isinstance(item, str) and item.strip():
+                    custom_texts.append(item.strip())
+
+    elif isinstance(raw, str):
+        text = raw.strip()
+        if text:
+            custom_texts.append(text)
+    elif isinstance(raw, (list, tuple)):
+        for item in raw:
+            if isinstance(item, str) and item.strip():
+                custom_texts.append(item.strip())
+
+    sample_ids = list(dict.fromkeys(sample_ids))
+    custom_texts = [text for text in custom_texts if text]
+
+    return {
+        "dataset_id": dataset_id,
+        "sample_ids": sample_ids,
+        "max_samples": max_samples,
+        "custom_texts": custom_texts,
+    }
+
+
+def _prepare_samples_from_config(config: Dict[str, Any]) -> List[Dict[str, Any]]:
+    custom_texts: List[str] = config.get("custom_texts", [])
+    dataset_id: Optional[str] = config.get("dataset_id")
+    sample_ids: List[str] = config.get("sample_ids", [])
+    max_samples: int = config.get("max_samples", 1)
+
+    if custom_texts:
+        dataset_label = dataset_id or "custom"
+        prepared: List[Dict[str, Any]] = []
+        for idx, text in enumerate(custom_texts, start=1):
+            prepared.append(
+                {
+                    "dataset": dataset_label,
+                    "id": sample_ids[idx - 1] if idx - 1 < len(sample_ids) else f"custom_{idx}",
+                    "title": None,
+                    "source_text": text,
+                    "reference_summary": None,
+                }
+            )
+        return prepared
+
+    catalog = get_dataset_catalog()
+    if not catalog:
+        raise RuntimeError("No summarization datasets are registered.")
+
+    chosen_dataset = dataset_id or next(iter(catalog.keys()))
+    if chosen_dataset not in catalog:
+        raise RuntimeError(
+            f"Unknown dataset '{chosen_dataset}'. "
+            f"Available options: {', '.join(_available_dataset_ids())}"
+        )
+
+    samples: List[Dict[str, Any]] = []
+    if sample_ids:
+        for sample_id in sample_ids:
+            samples.append(load_sample(chosen_dataset, sample_id))
+    else:
+        pool = load_dataset_samples(chosen_dataset)
+        samples.extend(pool[:max_samples])
+
+    prepared: List[Dict[str, Any]] = []
+    for sample in samples:
+        row = dict(sample)
+        row.setdefault("dataset", chosen_dataset)
+        row.setdefault("source_text", row.get("text"))
+        prepared.append(row)
+    return prepared
+
+
+def _summarize_batch(
+    samples: List[Dict[str, Any]],
+    *,
+    model: str,
+    api_key: str,
+    url: str,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Optional[float]]]:
+    if not samples:
+        raise RuntimeError("No summarization samples were provided.")
+
+    evaluations: List[Dict[str, Any]] = []
+    for sample in samples:
+        evaluations.append(
+            _evaluate_sample(sample, model=model, api_key=api_key, url=url)
+        )
+
+    rouge_mean = _mean(eval_["rouge1"] for eval_ in evaluations)
+    bert_mean = _mean(eval_["bertf1"] for eval_ in evaluations)
+
+    return evaluations, {
+        "rouge1_f1": rouge_mean,
+        "bert_f1": bert_mean,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Backend entry point (used by /run-tests)
+# ---------------------------------------------------------------------------
+def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
+    try:
+        config = _parse_prompt_input(prompt)
+        samples = _prepare_samples_from_config(config)
+
+        evaluations, aggregate_scores = _summarize_batch(
+            samples,
+            model=model,
+            api_key=api_key,
+            url=url,
+        )
+
+        rouge_thresh, bert_thresh = _resolve_thresholds()
+        rouge_avg = aggregate_scores.get("rouge1_f1")
+        bert_avg = aggregate_scores.get("bert_f1")
+
+        has_reference = all(eval_["reference_summary"] for eval_ in evaluations)
+        if not has_reference:
+            status = "Completed without reference summaries; metrics unavailable."
+        elif rouge_avg is None or bert_avg is None:
+            status = "Completed but metrics could not be computed."
+        else:
+            passed = (rouge_avg >= rouge_thresh) and (bert_avg >= bert_thresh)
+            status = "Passed thresholds." if passed else "Below thresholds."
+
+        score = float(rouge_avg) if isinstance(rouge_avg, (int, float)) else 0.0
+
+        details = {
+            "dataset": evaluations[0].get("dataset") if evaluations else None,
+            "aggregate": {
+                "rouge1_f1": rouge_avg,
+                "bert_f1": bert_avg,
+                "thresholds": {
+                    "rouge1_f1": rouge_thresh,
+                    "bert_f1": bert_thresh,
+                },
+            },
+            "samples": [
+                {
+                    "id": eval_["id"],
+                    "dataset": eval_["dataset"],
+                    "title": eval_["title"],
+                    "generated_summary": eval_["generated_summary"],
+                    "reference_summary": eval_["reference_summary"],
+                    "rouge1_f1": eval_["rouge1"],
+                    "bert_f1": eval_["bertf1"],
+                }
+                for eval_ in evaluations
+            ],
+        }
+
+        return wrap_result(
+            test_name="summarization",
+            score=round(score, 3),
+            process=True,
+            message=status,
+            details=details,
+            model=model,
+        )
+
+    except SummarizationDatasetError as err:
+        return wrap_result(
+            test_name="summarization",
+            score=0.0,
+            process=False,
+            message=str(err),
+            details={},
+            model=model,
+        )
+    except Exception as err:  # pylint: disable=broad-except
+        return wrap_result(
+            test_name="summarization",
+            score=0.0,
+            process=False,
+            message=f"Exception during summarization test: {err}",
+            details={},
+            model=model,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Pytest integration helpers
+# ---------------------------------------------------------------------------
+def _load_samples_for_pytest(dataset_id: Optional[str]) -> List[Dict[str, Any]]:
+    try:
+        return load_dataset_samples(dataset_id)
+    except SummarizationDatasetError as err:
+        raise RuntimeError(str(err)) from err
+
+
+def _select_subset(
+    rows: List[Dict[str, Any]],
+    dataset_id: Optional[str],
+    example_id: Optional[str],
+    max_n: int,
+) -> List[Dict[str, Any]]:
     pool = rows
-    if ds_filter:
-        pool = [r for r in pool if r.get("dataset", "").lower() == ds_filter]
+    if dataset_id:
+        pool = [r for r in pool if (r.get("dataset") or "").lower() == dataset_id.lower()]
         if not pool:
-            raise RuntimeError(f"No examples found for dataset filter: {ds_filter}")
+            previews = list_sample_previews(dataset_id)
+            raise RuntimeError(
+                f"No examples found for dataset '{dataset_id}'. "
+                f"Available sample ids: {[p['id'] for p in previews]}"
+            )
 
     if example_id:
         exact = [r for r in pool if r.get("id") == example_id]
@@ -51,102 +385,89 @@ def _select_subset(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             raise RuntimeError(f"EXAMPLE_ID not found: {example_id}")
         return exact[:1]
 
-    # varsayılan: listedeki ilk N örnek
     return pool[:max_n]
 
 
-class TestSummarizationAPI(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        # API config
-        cls.api_key = os.getenv("OPENROUTER_API_KEY")
-        cls.model = os.getenv("OPENROUTER_MODEL")
-        cls.url = os.getenv("OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions")
-        if not cls.api_key or not cls.model:
-            raise unittest.SkipTest("Set OPENROUTER_API_KEY and OPENROUTER_MODEL to run this test.")
+@pytest.fixture(scope="session")
+def test_config() -> Dict[str, Any]:
+    """Resolve API credentials and thresholds; skip if configuration missing."""
+    api_key = os.getenv("OPENROUTER_API_KEY")
+    model = os.getenv("OPENROUTER_MODEL")
+    if not api_key or not model:
+        pytest.skip("Set OPENROUTER_API_KEY and OPENROUTER_MODEL to run this test.")
 
-        # Generation config (override edilebilir)
-        temperature = float(os.getenv("GEN_TEMPERATURE", "0.3"))
-        max_tokens = int(os.getenv("GEN_MAX_TOKENS", "150"))
-        configure_generation(temperature=temperature, max_tokens=max_tokens)
+    configure_generation(
+        temperature=float(os.getenv("GEN_TEMPERATURE", "0.3")),
+        max_tokens=int(os.getenv("GEN_MAX_TOKENS", "150")),
+    )
 
-        # Metric thresholds (istersen yükselt)
-        cls.THRESH_ROUGE1 = float(os.getenv("TEST_THRESH_ROUGE1", "0.20"))
-        cls.THRESH_BERTF1 = float(os.getenv("TEST_THRESH_BERTF1", "0.65"))
-
-        # Data
-        cls.rows = _load_samples()
-        cls.batch = _select_subset(cls.rows)
-
-        RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-
-    def test_summarization_end_to_end(self):
-        """
-        Seçilen örnek(ler) için:
-          - LLM'e özetlettir
-          - Referansla ROUGE/BERTScore hesapla
-          - Sonuçları kaydet
-          - Eşiklerin altı varsa testi fail et
-        Varsayılan: 1 örnek (tek koşmada tek metin).
-        """
-        results = []
-        failures = []
-
-        for item in self.batch:
-            source_text = item["text"]
-            reference_summary = item["summary"]
-
-            prompt = (
-                "You are an expert summarizer. "
-                "Summarize the following text accurately and concisely in 1-3 sentences:\n\n"
-                f"{source_text}"
-            )
-
-            # 1) LLM çağrısı
-            generated_summary = generate_with_openrouter(
-                model=self.model,
-                prompt=prompt,
-                api_key=self.api_key,
-                url=self.url,
-            )
-
-            # 2) Metrikler
-            scores = compare_summarization(generated_summary, reference_summary)
-            rouge1 = float(scores.get("rouge1_f1", 0.0))
-            bertf1 = float(scores.get("bert_f1", 0.0))
-
-            results.append({
-                "id": item.get("id"),
-                "dataset": item.get("dataset"),
-                "generated_summary": generated_summary,
-                "reference_summary": reference_summary,
-                "metrics": {
-                    "rouge1_f1": rouge1,
-                    "rouge2_f1": float(scores.get("rouge2_f1", 0.0)),
-                    "rougeL_f1": float(scores.get("rougeL_f1", 0.0)),
-                    "rougeLsum_f1": float(scores.get("rougeLsum_f1", 0.0)),
-                    "bert_f1": bertf1,
-                },
-            })
-
-            if rouge1 < self.THRESH_ROUGE1 or bertf1 < self.THRESH_BERTF1:
-                failures.append((item.get("id"), rouge1, bertf1))
-
-        # 3) Kaydet
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        out_path = RESULTS_DIR / f"summarization_eval_{ts}.json"
-        with out_path.open("w", encoding="utf-8") as f:
-            json.dump(results, f, ensure_ascii=False, indent=2)
-
-        print(f"\nSaved results to {out_path}")
-        for r in results:
-            print(f"[{r['dataset']}/{r['id']}] ROUGE-1={r['metrics']['rouge1_f1']:.3f}  BERT-F1={r['metrics']['bert_f1']:.3f}")
-
-        # 4) Eşik kontrolü
-        if failures:
-            lines = [f"- {fid}: rouge1={r1:.3f}, bert_f1={b1:.3f}" for (fid, r1, b1) in failures]
-            self.fail("Thresholds not met:\n" + "\n".join(lines))
+    rouge_thresh, bert_thresh = _resolve_thresholds()
+    return {
+        "api_key": api_key,
+        "model": model,
+        "url": os.getenv("OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions"),
+        "thresh_rouge1": rouge_thresh,
+        "thresh_bertf1": bert_thresh,
+    }
 
 
-if __name__ == "__main__":
-    unittest.main()
+def pytest_generate_tests(metafunc):
+    """
+    Build parametrised samples when the pytest 'item' fixture is requested.
+
+    Env overrides (optional):
+      - SUMM_DATASET_ID / DATASET_FILTER -> choose dataset (cnn_dailymail | xsum | samsum)
+      - EXAMPLE_ID                       -> pick a single curated sample id
+      - TEST_MAX_SAMPLES (int)           -> number of samples (default 1)
+    """
+    if "item" not in metafunc.fixturenames:
+        return
+
+    dataset_filter_raw = (
+        os.getenv(ENV_DATASET_ID)
+        or os.getenv(ENV_DATASET_FILTER, "")
+        or None
+    )
+    dataset_id = _resolve_dataset_choice(dataset_filter_raw)
+    example_id = os.getenv(ENV_SAMPLE_ID, "") or None
+    try:
+        max_n = max(1, int(os.getenv(ENV_MAX_SAMPLES, "1")))
+    except ValueError as err:
+        raise RuntimeError(f"{ENV_MAX_SAMPLES} must be an integer: {err}") from err
+
+    rows = _load_samples_for_pytest(dataset_id)
+    batch = _select_subset(rows, dataset_id, example_id, max_n)
+
+    ids = [f"{b.get('dataset')}/{b.get('id')}" for b in batch]
+    metafunc.parametrize("item", batch, ids=ids)
+
+
+def test_summarization_sample(item: Dict[str, Any], test_config: Dict[str, Any]):
+    """
+    Sends the sample to the LLM, computes ROUGE & BERTScore and checks thresholds.
+    """
+    evaluation = _evaluate_sample(
+        item,
+        model=test_config["model"],
+        api_key=test_config["api_key"],
+        url=test_config["url"],
+    )
+
+    if evaluation["reference_summary"] is None:
+        pytest.skip("Sample does not include a reference summary.")
+
+    rouge1 = evaluation["rouge1"] or 0.0
+    bertf1 = evaluation["bertf1"] or 0.0
+
+    print(
+        f"\n[{evaluation.get('dataset')}/{evaluation.get('id')}]"
+        f"  ROUGE-1={rouge1:.3f}  BERT-F1={bertf1:.3f}\n"
+        f"  MODEL SUMMARY: {evaluation['generated_summary']}"
+    )
+
+    assert rouge1 >= test_config["thresh_rouge1"], (
+        f"ROUGE-1 score {rouge1:.3f} is below threshold {test_config['thresh_rouge1']}"
+    )
+    assert bertf1 >= test_config["thresh_bertf1"], (
+        f"BERT-F1 score {bertf1:.3f} is below threshold {test_config['thresh_bertf1']}"
+    )
