@@ -419,6 +419,53 @@
                 </div>
               </template>
 
+              <template v-else-if="isSummarizationSelected">
+                <div class="space-y-6">
+                  <!-- Aggregate Scores -->
+                  <div class="border border-blue-100 rounded-lg p-4 bg-blue-50">
+                    <h4 class="font-semibold text-gray-900 mb-3">Aggregate Scores</h4>
+                    <div v-if="summarizationAggregate" class="grid grid-cols-2 gap-4">
+                      <div class="border border-blue-200 rounded-md p-3 bg-white">
+                        <p class="text-sm text-blue-800 font-medium">ROUGE-1 F1</p>
+                        <p class="text-2xl font-bold text-blue-900">{{ summarizationAggregate.rouge1?.toFixed(3) || 'N/A' }}</p>
+                        <p class="text-xs text-gray-500">Threshold: {{ summarizationAggregate.rouge1_threshold?.toFixed(2) || 'N/A' }}</p>
+                      </div>
+                      <div class="border border-blue-200 rounded-md p-3 bg-white">
+                        <p class="text-sm text-purple-800 font-medium">BERT F1</p>
+                        <p class="text-2xl font-bold text-purple-900">{{ summarizationAggregate.bertf1?.toFixed(3) || 'N/A' }}</p>
+                        <p class="text-xs text-gray-500">Threshold: {{ summarizationAggregate.bertf1_threshold?.toFixed(2) || 'N/A' }}</p>
+                      </div>
+                    </div>
+                    <p v-else class="text-sm text-gray-500">No aggregate scores available.</p>
+                  </div>
+
+                  <!-- Samples -->
+                  <div v-for="sample in summarizationSamples" :key="sample.id" class="border border-gray-200 rounded-lg p-4 bg-white shadow-sm">
+                    <h5 class="font-semibold text-gray-800 mb-3">{{ sample.title }} ({{ sample.id }})</h5>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <p class="text-sm font-medium text-gray-600 mb-1">Generated Summary</p>
+                        <div class="text-sm text-gray-800 whitespace-pre-wrap p-3 rounded-md bg-gray-50 border border-gray-200">{{ sample.generated_summary }}</div>
+                      </div>
+                      <div>
+                        <p class="text-sm font-medium text-gray-600 mb-1">Reference Summary</p>
+                        <div class="text-sm text-gray-800 whitespace-pre-wrap p-3 rounded-md bg-gray-50 border border-gray-200">{{ sample.reference_summary || 'N/A' }}</div>
+                      </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-gray-100 flex justify-end gap-4">
+                        <div class="text-right">
+                            <p class="text-xs text-gray-500">ROUGE-1 F1</p>
+                            <p class="text-lg font-semibold text-gray-800">{{ sample.rouge1?.toFixed(3) || 'N/A' }}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-xs text-gray-500">BERT F1</p>
+                            <p class="text-lg font-semibold text-gray-800">{{ sample.bertf1?.toFixed(3) || 'N/A' }}</p>
+                        </div>
+                    </div>
+                  </div>
+                </div>
+              </template>
+
               <template v-else>
                 <div
                   v-for="(value, key) in selectedTest.details"
@@ -462,6 +509,37 @@ const selectedTest = ref(null)
 
 const isNoiseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'noise')
 const isEdgeCaseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'edge_case')
+const isSummarizationSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'summarization')
+
+const summarizationDetails = computed(() => {
+  if (!isSummarizationSelected.value) return null
+  return selectedTest.value?.details || {}
+})
+
+const summarizationAggregate = computed(() => {
+  const details = summarizationDetails.value
+  if (!details || !details.aggregate) return null
+  return {
+    rouge1: details.aggregate.rouge1_f1,
+    bertf1: details.aggregate.bert_f1,
+    rouge1_threshold: details.aggregate.thresholds?.rouge1_f1,
+    bertf1_threshold: details.aggregate.thresholds?.bert_f1,
+  }
+})
+
+const summarizationSamples = computed(() => {
+  const details = summarizationDetails.value
+  if (!details || !Array.isArray(details.samples)) return []
+  return details.samples.map(s => ({
+    id: s.id,
+    title: s.title || 'Sample',
+    generated_summary: s.generated_summary,
+    reference_summary: s.reference_summary,
+    rouge1: s.rouge1_f1,
+    bertf1: s.bert_f1,
+  }))
+})
+
 
 const EDGE_CASE_HALLUCINATION_LABELS = new Set(['contradicted', 'absent', 'partially_supported', 'unevaluable'])
 
