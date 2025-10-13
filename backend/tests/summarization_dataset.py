@@ -39,6 +39,7 @@ class DatasetInfo:
     domain: str
     default_sample_limit: int
     sample_count: int
+    thresholds: Optional[Dict[str, float]] = None
 
     def as_dict(self) -> Dict[str, Any]:
         return {
@@ -49,6 +50,7 @@ class DatasetInfo:
             "domain": self.domain,
             "default_sample_limit": self.default_sample_limit,
             "sample_count": self.sample_count,
+            "thresholds": self.thresholds,
         }
 
 
@@ -126,6 +128,7 @@ def get_dataset_catalog() -> Dict[str, DatasetInfo]:
             domain=str(entry.get("domain", "unknown")),
             default_sample_limit=int(entry.get("default_sample_limit", len(samples))),
             sample_count=len(samples),
+            thresholds=entry.get("thresholds"),
         )
         catalog[info.id] = info
 

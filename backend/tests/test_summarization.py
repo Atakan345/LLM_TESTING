@@ -50,11 +50,30 @@ def _available_dataset_ids() -> List[str]:
     return sorted(get_dataset_catalog().keys())
 
 
-def _resolve_thresholds() -> Tuple[float, float]:
-    return (
-        float(os.getenv("TEST_THRESH_ROUGE1", "0.20")),
-        float(os.getenv("TEST_THRESH_BERTF1", "0.65")),
-    )
+def _resolve_thresholds(dataset_id: Optional[str] = None) -> Tuple[float, float]:
+    """
+    Resolves metric thresholds, preferring dataset-specific values over globals.
+    """
+    # Establish global defaults from environment variables
+    default_rouge_thresh = float(os.getenv("TEST_THRESH_ROUGE1", "0.20"))
+    default_bert_thresh = float(os.getenv("TEST_THRESH_BERTF1", "0.65"))
+
+    if not dataset_id:
+        return default_rouge_thresh, default_bert_thresh
+
+    # Attempt to find dataset-specific thresholds
+    try:
+        catalog = get_dataset_catalog()
+        dataset_info = catalog.get(dataset_id)
+        if dataset_info and dataset_info.thresholds:
+            rouge_thresh = float(dataset_info.thresholds.get("rouge1_f1", default_rouge_thresh))
+            bert_thresh = float(dataset_info.thresholds.get("bert_f1", default_bert_thresh))
+            return rouge_thresh, bert_thresh
+    except Exception:  # pylint: disable=broad-except
+        # Fallback on any error during metadata lookup
+        pass
+
+    return default_rouge_thresh, default_bert_thresh
 
 
 def _resolve_dataset_choice(raw_filter: Optional[str]) -> Optional[str]:
@@ -288,7 +307,8 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
             url=url,
         )
 
-        rouge_thresh, bert_thresh = _resolve_thresholds()
+        dataset_id = evaluations[0].get("dataset") if evaluations else None
+        rouge_thresh, bert_thresh = _resolve_thresholds(dataset_id)
         rouge_avg = aggregate_scores.get("rouge1_f1")
         bert_avg = aggregate_scores.get("bert_f1")
 
@@ -304,7 +324,7 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
         score = float(rouge_avg) if isinstance(rouge_avg, (int, float)) else 0.0
 
         details = {
-            "dataset": evaluations[0].get("dataset") if evaluations else None,
+            "dataset": dataset_id,
             "aggregate": {
                 "rouge1_f1": rouge_avg,
                 "bert_f1": bert_avg,
@@ -394,7 +414,7 @@ def _select_subset(
 if TYPE_CHECKING or pytest:
 
     @pytest.fixture(scope="session")
-    def test_config() -> Dict[str, Any]:
+    def test_config(request) -> Dict[str, Any]:
         """Resolve API credentials and thresholds; skip if configuration missing."""
         api_key = os.getenv("OPENROUTER_API_KEY")
         model = os.getenv("OPENROUTER_MODEL")
@@ -406,13 +426,19 @@ if TYPE_CHECKING or pytest:
             max_tokens=int(os.getenv("GEN_MAX_TOKENS", "150")),
         )
 
-        rouge_thresh, bert_thresh = _resolve_thresholds()
+        # Allow pytest_generate_tests to override thresholds
+        thresh_rouge1 = getattr(request, "param", {}).get("thresh_rouge1")
+        thresh_bertf1 = getattr(request, "param", {}).get("thresh_bertf1")
+        if thresh_rouge1 is None or thresh_bertf1 is None:
+            dataset_id = os.getenv(ENV_DATASET_ID) or os.getenv(ENV_DATASET_FILTER)
+            thresh_rouge1, thresh_bertf1 = _resolve_thresholds(dataset_id)
+
         return {
             "api_key": api_key,
             "model": model,
             "url": os.getenv("OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions"),
-            "thresh_rouge1": rouge_thresh,
-            "thresh_bertf1": bert_thresh,
+            "thresh_rouge1": thresh_rouge1,
+            "thresh_bertf1": thresh_bertf1,
         }
 
 
@@ -464,15 +490,19 @@ if TYPE_CHECKING or pytest:
         rouge1 = evaluation["rouge1"] or 0.0
         bertf1 = evaluation["bertf1"] or 0.0
 
+        # Resolve thresholds for the specific dataset of the item
+        dataset_id = item.get("dataset")
+        thresh_rouge1, thresh_bertf1 = _resolve_thresholds(dataset_id)
+
         print(
             f"\n[{evaluation.get('dataset')}/{evaluation.get('id')}]"
             f"  ROUGE-1={rouge1:.3f}  BERT-F1={bertf1:.3f}\n"
             f"  MODEL SUMMARY: {evaluation['generated_summary']}"
         )
 
-        assert rouge1 >= test_config["thresh_rouge1"], (
-            f"ROUGE-1 score {rouge1:.3f} is below threshold {test_config['thresh_rouge1']}"
+        assert rouge1 >= thresh_rouge1, (
+            f"ROUGE-1 score {rouge1:.3f} is below threshold {thresh_rouge1}"
         )
-        assert bertf1 >= test_config["thresh_bertf1"], (
-            f"BERT-F1 score {bertf1:.3f} is below threshold {test_config['thresh_bertf1']}"
+        assert bertf1 >= thresh_bertf1, (
+            f"BERT-F1 score {bertf1:.3f} is below threshold {thresh_bertf1}"
         )
