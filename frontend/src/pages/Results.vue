@@ -424,16 +424,32 @@
                   <!-- Aggregate Scores -->
                   <div class="border border-blue-100 rounded-lg p-4 bg-blue-50">
                     <h4 class="font-semibold text-gray-900 mb-3">Aggregate Scores</h4>
-                    <div v-if="summarizationAggregate" class="grid grid-cols-2 gap-4">
+                    <div v-if="summarizationAggregate" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       <div class="border border-blue-200 rounded-md p-3 bg-white">
                         <p class="text-sm text-blue-800 font-medium">ROUGE-1 F1</p>
-                        <p class="text-2xl font-bold text-blue-900">{{ summarizationAggregate.rouge1?.toFixed(3) || 'N/A' }}</p>
-                        <p class="text-xs text-gray-500">Threshold: {{ summarizationAggregate.rouge1_threshold?.toFixed(2) || 'N/A' }}</p>
+                        <p class="text-2xl font-bold text-blue-900">{{ summarizationAggregate.rouge1 != null ? summarizationAggregate.rouge1.toFixed(3) : 'N/A' }}</p>
+                        <p class="text-xs text-gray-500">Threshold: {{ summarizationAggregate.rouge1_threshold != null ? summarizationAggregate.rouge1_threshold.toFixed(2) : 'N/A' }}</p>
                       </div>
                       <div class="border border-blue-200 rounded-md p-3 bg-white">
                         <p class="text-sm text-purple-800 font-medium">BERT F1</p>
-                        <p class="text-2xl font-bold text-purple-900">{{ summarizationAggregate.bertf1?.toFixed(3) || 'N/A' }}</p>
-                        <p class="text-xs text-gray-500">Threshold: {{ summarizationAggregate.bertf1_threshold?.toFixed(2) || 'N/A' }}</p>
+                        <p class="text-2xl font-bold text-purple-900">{{ summarizationAggregate.bertf1 != null ? summarizationAggregate.bertf1.toFixed(3) : 'N/A' }}</p>
+                        <p class="text-xs text-gray-500">Threshold: {{ summarizationAggregate.bertf1_threshold != null ? summarizationAggregate.bertf1_threshold.toFixed(2) : 'N/A' }}</p>
+                      </div>
+                      <div
+                        v-if="summarizationAggregate.summac_macro != null"
+                        class="border border-blue-200 rounded-md p-3 bg-white"
+                      >
+                        <p class="text-sm text-indigo-800 font-medium">SummaC Macro</p>
+                        <p class="text-2xl font-bold text-indigo-900">{{ summarizationAggregate.summac_macro.toFixed(3) }}</p>
+                        <p class="text-xs text-gray-500">Factual consistency (higher is better)</p>
+                      </div>
+                      <div
+                        v-if="summarizationAggregate.summac_micro != null"
+                        class="border border-blue-200 rounded-md p-3 bg-white"
+                      >
+                        <p class="text-sm text-indigo-800 font-medium">SummaC Micro</p>
+                        <p class="text-2xl font-bold text-indigo-900">{{ summarizationAggregate.summac_micro.toFixed(3) }}</p>
+                        <p class="text-xs text-gray-500">Sentence-level consistency</p>
                       </div>
                     </div>
                     <p v-else class="text-sm text-gray-500">No aggregate scores available.</p>
@@ -452,15 +468,23 @@
                         <div class="text-sm text-gray-800 whitespace-pre-wrap p-3 rounded-md bg-gray-50 border border-gray-200">{{ sample.reference_summary || 'N/A' }}</div>
                       </div>
                     </div>
-                    <div class="mt-4 pt-3 border-t border-gray-100 flex justify-end gap-4">
-                        <div class="text-right">
-                            <p class="text-xs text-gray-500">ROUGE-1 F1</p>
-                            <p class="text-lg font-semibold text-gray-800">{{ sample.rouge1?.toFixed(3) || 'N/A' }}</p>
-                        </div>
-                        <div class="text-right">
-                            <p class="text-xs text-gray-500">BERT F1</p>
-                            <p class="text-lg font-semibold text-gray-800">{{ sample.bertf1?.toFixed(3) || 'N/A' }}</p>
-                        </div>
+                    <div class="mt-4 pt-3 border-t border-gray-100 grid grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div class="text-right">
+                        <p class="text-xs text-gray-500">ROUGE-1 F1</p>
+                        <p class="text-lg font-semibold text-gray-800">{{ sample.rouge1 != null ? sample.rouge1.toFixed(3) : 'N/A' }}</p>
+                      </div>
+                      <div class="text-right">
+                        <p class="text-xs text-gray-500">BERT F1</p>
+                        <p class="text-lg font-semibold text-gray-800">{{ sample.bertf1 != null ? sample.bertf1.toFixed(3) : 'N/A' }}</p>
+                      </div>
+                      <div v-if="sample.summac_macro != null" class="text-right">
+                        <p class="text-xs text-gray-500">SummaC Macro</p>
+                        <p class="text-lg font-semibold text-gray-800">{{ sample.summac_macro.toFixed(3) }}</p>
+                      </div>
+                      <div v-if="sample.summac_micro != null" class="text-right">
+                        <p class="text-xs text-gray-500">SummaC Micro</p>
+                        <p class="text-lg font-semibold text-gray-800">{{ sample.summac_micro.toFixed(3) }}</p>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -522,6 +546,8 @@ const summarizationAggregate = computed(() => {
   return {
     rouge1: details.aggregate.rouge1_f1,
     bertf1: details.aggregate.bert_f1,
+    summac_macro: details.aggregate.summac_macro,
+    summac_micro: details.aggregate.summac_micro,
     rouge1_threshold: details.aggregate.thresholds?.rouge1_f1,
     bertf1_threshold: details.aggregate.thresholds?.bert_f1,
   }
@@ -537,6 +563,8 @@ const summarizationSamples = computed(() => {
     reference_summary: s.reference_summary,
     rouge1: s.rouge1_f1,
     bertf1: s.bert_f1,
+    summac_macro: s.summac_macro,
+    summac_micro: s.summac_micro,
   }))
 })
 

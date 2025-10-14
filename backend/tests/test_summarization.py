@@ -132,13 +132,24 @@ def _evaluate_sample(
     )
 
     reference_summary = _ensure_reference(sample)
-    scores: Dict[str, float] = {}
+    scores = compare_summarization(
+        generated_summary,
+        reference_summary,
+        source_text=source_text,
+    )
     rouge1: Optional[float] = None
     bertf1: Optional[float] = None
+    summac_macro: Optional[float] = None
+    summac_micro: Optional[float] = None
+
     if reference_summary:
-        scores = compare_summarization(generated_summary, reference_summary) or {}
         rouge1 = float(scores.get("rouge1_f1", 0.0))
         bertf1 = float(scores.get("bert_f1", 0.0))
+
+    if "summac_macro" in scores:
+        summac_macro = float(scores["summac_macro"])
+    if "summac_micro" in scores:
+        summac_micro = float(scores["summac_micro"])
 
     return {
         "dataset": sample.get("dataset"),
@@ -150,6 +161,8 @@ def _evaluate_sample(
         "scores": scores,
         "rouge1": rouge1,
         "bertf1": bertf1,
+        "summac_macro": summac_macro,
+        "summac_micro": summac_micro,
     }
 
 
@@ -285,10 +298,14 @@ def _summarize_batch(
 
     rouge_mean = _mean(eval_["rouge1"] for eval_ in evaluations)
     bert_mean = _mean(eval_["bertf1"] for eval_ in evaluations)
+    summac_macro_mean = _mean(eval_.get("summac_macro") for eval_ in evaluations)
+    summac_micro_mean = _mean(eval_.get("summac_micro") for eval_ in evaluations)
 
     return evaluations, {
         "rouge1_f1": rouge_mean,
         "bert_f1": bert_mean,
+        "summac_macro": summac_macro_mean,
+        "summac_micro": summac_micro_mean,
     }
 
 
@@ -311,10 +328,15 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
         rouge_thresh, bert_thresh = _resolve_thresholds(dataset_id)
         rouge_avg = aggregate_scores.get("rouge1_f1")
         bert_avg = aggregate_scores.get("bert_f1")
+        summac_macro_avg = aggregate_scores.get("summac_macro")
+        summac_micro_avg = aggregate_scores.get("summac_micro")
 
         has_reference = all(eval_["reference_summary"] for eval_ in evaluations)
-        if not has_reference:
+        has_summac = any(eval_.get("summac_macro") is not None for eval_ in evaluations)
+        if not has_reference and not has_summac:
             status = "Completed without reference summaries; metrics unavailable."
+        elif not has_reference and has_summac:
+            status = "Completed without reference summaries; SummaC factuality scores available."
         elif rouge_avg is None or bert_avg is None:
             status = "Completed but metrics could not be computed."
         else:
@@ -328,6 +350,8 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
             "aggregate": {
                 "rouge1_f1": rouge_avg,
                 "bert_f1": bert_avg,
+                "summac_macro": summac_macro_avg,
+                "summac_micro": summac_micro_avg,
                 "thresholds": {
                     "rouge1_f1": rouge_thresh,
                     "bert_f1": bert_thresh,
@@ -342,6 +366,8 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
                     "reference_summary": eval_["reference_summary"],
                     "rouge1_f1": eval_["rouge1"],
                     "bert_f1": eval_["bertf1"],
+                    "summac_macro": eval_.get("summac_macro"),
+                    "summac_micro": eval_.get("summac_micro"),
                 }
                 for eval_ in evaluations
             ],
