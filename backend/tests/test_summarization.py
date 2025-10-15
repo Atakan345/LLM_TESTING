@@ -12,7 +12,10 @@ back-end helpers expose metadata so the UI can list options.
 """
 from __future__ import annotations
 
+import json
+import logging
 import os
+import re
 from statistics import mean
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
 
@@ -23,7 +26,11 @@ except ImportError:  # pragma: no cover - optional dependency for pytest integra
 
 from backend.core.similarity import compare_summarization
 from backend.tests.common import wrap_result
-from backend.tests.openrouter import configure_generation, generate_with_openrouter
+from backend.tests.openrouter import (
+    OpenRouterError,
+    configure_generation,
+    generate_with_openrouter,
+)
 from backend.tests.summarization_dataset import (
     SummarizationDatasetError,
     get_dataset_catalog,
@@ -39,8 +46,27 @@ ENV_MAX_SAMPLES = "TEST_MAX_SAMPLES"
 
 PROMPT_TEMPLATE = (
     "You are an expert summarizer. Summarize the following text accurately and "
-    "concisely in 1-3 sentences:\n\n{source_text}"
+    "concisely in 1-3 sentences. Respond only with the summary itself; do not include "
+    "analysis, preamble, or meta commentary.\n\n{source_text}"
 )
+
+JUDGE_MODEL_ENV = "SUMM_JUDGE_MODEL"
+JUDGE_TEMPERATURE_ENV = "SUMM_JUDGE_TEMPERATURE"
+JUDGE_MAX_TOKENS_ENV = "SUMM_JUDGE_MAX_TOKENS"
+JUDGE_METRICS = (
+    "relevance",
+    "coherence",
+    "factual_consistency",
+    "conciseness",
+    "overall_quality",
+)
+
+_JSON_OBJECT_PATTERN = re.compile(r"\{.*\}", re.DOTALL)
+
+logger = logging.getLogger(__name__)
+
+JudgeMetricPayload = Dict[str, Optional[Any]]
+JudgeParsedScores = Dict[str, JudgeMetricPayload]
 
 
 # ---------------------------------------------------------------------------
@@ -115,6 +141,144 @@ def _ensure_reference(sample: Dict[str, Any]) -> Optional[str]:
     return sample.get("reference_summary") or sample.get("summary")
 
 
+def _build_judge_prompt(source_text: str, summary: str) -> str:
+    criteria = "\n".join(
+        f"- {metric.replace('_', ' ').title()}"
+        for metric in JUDGE_METRICS
+    )
+    return (
+        "You are an impartial expert judge of summarization quality.\n"
+        "Evaluate the summary with respect to the source text strictly according to the instructions.\n"
+        "Follow these rules:\n"
+        "1. Read the source text carefully.\n"
+        "2. For each dimension listed below, provide:\n"
+        "   - A score from 1 to 5 (integers only; 1 = very poor, 3 = acceptable, 5 = excellent).\n"
+        "   - A concise one-sentence explanation (<= 20 words) justifying the score.\n"
+        "3. Return ONLY a single JSON object. Do not add explanations outside the JSON, code fences, or commentary.\n"
+        "Dimensions:\n"
+        f"{criteria}\n\n"
+        "### Source Text\n"
+        f"{source_text}\n\n"
+        "### Summary\n"
+        f"{summary}\n\n"
+        "### Response Format\n"
+        "{\n"
+        '  "relevance": {"score": <1-5>, "explanation": "<short sentence>"},\n'
+        '  "coherence": {"score": <1-5>, "explanation": "<short sentence>"},\n'
+        '  "factual_consistency": {"score": <1-5>, "explanation": "<short sentence>"},\n'
+        '  "conciseness": {"score": <1-5>, "explanation": "<short sentence>"},\n'
+        '  "overall_quality": {"score": <1-5>, "explanation": "<short sentence>"}\n'
+        "}"
+    )
+
+
+def _extract_json_object(text: str) -> str:
+    if not text:
+        raise ValueError("Judge response was empty.")
+    match = _JSON_OBJECT_PATTERN.search(text)
+    if not match:
+        raise ValueError(f"Judge response did not contain JSON: {text!r}")
+    return match.group(0)
+
+
+def _parse_judge_scores(raw_text: str) -> JudgeParsedScores:
+    payload = json.loads(_extract_json_object(raw_text))
+    results: JudgeParsedScores = {}
+    for metric in JUDGE_METRICS:
+        entry = payload.get(metric)
+        score: Optional[float] = None
+        explanation: Optional[str] = None
+
+        if isinstance(entry, dict):
+            raw_score = entry.get("score")
+            if isinstance(raw_score, (int, float)):
+                score = float(raw_score)
+            raw_explanation = entry.get("explanation")
+            if isinstance(raw_explanation, str):
+                explanation = raw_explanation.strip() or None
+        elif isinstance(entry, (int, float)):
+            score = float(entry)
+        elif isinstance(entry, str):
+            explanation = entry.strip() or None
+
+        if score is not None or explanation:
+            results[metric] = {"score": score, "explanation": explanation}
+
+    if not results:
+        raise ValueError(f"No valid judge scores found in payload: {payload!r}")
+    return results
+
+
+def _normalize_judge_score(score: float) -> float:
+    # Map 1-5 inclusive to 0-1 range linearly.
+    normalized = (score - 1.0) / 4.0
+    if normalized < 0.0:
+        return 0.0
+    if normalized > 1.0:
+        return 1.0
+    return normalized
+
+
+def _scale_judge_scores(parsed_scores: JudgeParsedScores) -> Dict[str, float]:
+    return {
+        metric: _normalize_judge_score(float(data["score"]))  # type: ignore[arg-type]
+        for metric, data in parsed_scores.items()
+        if isinstance(data.get("score"), (int, float))
+    }
+
+
+def _resolve_judge_generation_params() -> Tuple[float, int]:
+    try:
+        temperature = float(os.getenv(JUDGE_TEMPERATURE_ENV, "0.0"))
+    except ValueError:
+        temperature = 0.0
+
+    try:
+        max_tokens = int(os.getenv(JUDGE_MAX_TOKENS_ENV, "512"))
+    except ValueError:
+        max_tokens = 512
+
+    return temperature, max_tokens
+
+
+def _score_with_judge(
+    source_text: str,
+    summary: str,
+    *,
+    model: str,
+    api_key: str,
+    url: str,
+) -> Tuple[
+    Optional[JudgeParsedScores],
+    Optional[Dict[str, float]],
+]:
+    judge_model = os.getenv(JUDGE_MODEL_ENV) or model
+    temperature, max_tokens = _resolve_judge_generation_params()
+    prompt = _build_judge_prompt(source_text, summary)
+
+    try:
+        response = generate_with_openrouter(
+            model=judge_model,
+            prompt=prompt,
+            api_key=api_key,
+            url=url,
+            temperature=temperature,
+            max_tokens=max_tokens,
+        )
+        if os.getenv("SUMM_JUDGE_DEBUG", "0").lower() in {"1", "true", "yes"}:
+            logger.info("Judge prompt (truncated): %s", prompt[:500])
+            logger.info("Judge raw response: %s", response)
+        parsed = _parse_judge_scores(response)
+        scaled_scores = _scale_judge_scores(parsed)
+        return parsed, scaled_scores
+    except (OpenRouterError, ValueError, json.JSONDecodeError) as err:
+        logger.warning("LLM judge scoring failed: %s", err, exc_info=True)
+    except Exception as err:  # pragma: no cover - safety net
+        logger.exception("Unexpected error during LLM judge scoring: %s", err)
+
+    return None, None
+
+
 def _evaluate_sample(
     sample: Dict[str, Any],
     *,
@@ -151,6 +315,17 @@ def _evaluate_sample(
     if "summac_micro" in scores:
         summac_micro = float(scores["summac_micro"])
 
+    judge_raw: Optional[JudgeParsedScores] = None
+    judge_scaled: Optional[Dict[str, float]] = None
+    if generated_summary and source_text:
+        judge_raw, judge_scaled = _score_with_judge(
+            source_text,
+            generated_summary,
+            model=model,
+            api_key=api_key,
+            url=url,
+        )
+
     return {
         "dataset": sample.get("dataset"),
         "id": sample.get("id"),
@@ -163,6 +338,8 @@ def _evaluate_sample(
         "bertf1": bertf1,
         "summac_macro": summac_macro,
         "summac_micro": summac_micro,
+        "judge_scores_raw": judge_raw,
+        "judge_scores": judge_scaled,
     }
 
 
@@ -300,12 +477,43 @@ def _summarize_batch(
     bert_mean = _mean(eval_["bertf1"] for eval_ in evaluations)
     summac_macro_mean = _mean(eval_.get("summac_macro") for eval_ in evaluations)
     summac_micro_mean = _mean(eval_.get("summac_micro") for eval_ in evaluations)
+    judge_raw_mean: Dict[str, Optional[float]] = {}
+    judge_scaled_mean: Dict[str, Optional[float]] = {}
+
+    for metric in JUDGE_METRICS:
+        raw_values: List[Optional[float]] = []
+        scaled_values: List[Optional[float]] = []
+        for evaluation in evaluations:
+            raw_container = (evaluation.get("judge_scores_raw") or {}).get(metric)
+            raw_score: Optional[float] = None
+            if isinstance(raw_container, dict):
+                value = raw_container.get("score")
+                if isinstance(value, (int, float)):
+                    raw_score = float(value)
+            raw_values.append(raw_score)
+
+            scaled_container = (evaluation.get("judge_scores") or {}).get(metric)
+            if isinstance(scaled_container, (int, float)):
+                scaled_values.append(float(scaled_container))
+            else:
+                scaled_values.append(None)
+
+        raw_mean = _mean(raw_values)
+        scaled_mean = _mean(scaled_values)
+        if raw_mean is not None:
+            judge_raw_mean[metric] = raw_mean
+        if scaled_mean is not None:
+            judge_scaled_mean[metric] = scaled_mean
 
     return evaluations, {
         "rouge1_f1": rouge_mean,
         "bert_f1": bert_mean,
         "summac_macro": summac_macro_mean,
         "summac_micro": summac_micro_mean,
+        "judge": {
+            "raw": judge_raw_mean,
+            "scaled": judge_scaled_mean,
+        },
     }
 
 
@@ -330,6 +538,7 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
         bert_avg = aggregate_scores.get("bert_f1")
         summac_macro_avg = aggregate_scores.get("summac_macro")
         summac_micro_avg = aggregate_scores.get("summac_micro")
+        judge_avgs = aggregate_scores.get("judge") or {}
 
         has_reference = all(eval_["reference_summary"] for eval_ in evaluations)
         has_summac = any(eval_.get("summac_macro") is not None for eval_ in evaluations)
@@ -352,6 +561,7 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
                 "bert_f1": bert_avg,
                 "summac_macro": summac_macro_avg,
                 "summac_micro": summac_micro_avg,
+                "judge": judge_avgs,
                 "thresholds": {
                     "rouge1_f1": rouge_thresh,
                     "bert_f1": bert_thresh,
@@ -368,6 +578,8 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
                     "bert_f1": eval_["bertf1"],
                     "summac_macro": eval_.get("summac_macro"),
                     "summac_micro": eval_.get("summac_micro"),
+                    "judge_scores": eval_.get("judge_scores"),
+                    "judge_scores_raw": eval_.get("judge_scores_raw"),
                 }
                 for eval_ in evaluations
             ],

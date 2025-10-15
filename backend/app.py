@@ -3,6 +3,7 @@ import logging
 import os
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from dotenv import load_dotenv
 
 from backend.services.readability_chat_service import (
     create_session as rc_create_session,
@@ -20,6 +21,8 @@ from backend.tests.summarization_dataset import (
 )
 from backend.utils.payload_utils import extract_payload_fields, validate_payload
 from backend.utils.test_runner import run_tests_concurrently
+
+load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 

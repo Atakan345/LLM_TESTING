@@ -453,6 +453,27 @@
                       </div>
                     </div>
                     <p v-else class="text-sm text-gray-500">No aggregate scores available.</p>
+                    <div
+                      v-if="summarizationAggregate?.judgeMetrics?.length"
+                      class="mt-4 pt-4 border-t border-blue-200"
+                    >
+                      <h5 class="text-sm font-semibold text-gray-800 mb-3">LLM Judge Scores</h5>
+                      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div
+                          v-for="metric in summarizationAggregate.judgeMetrics"
+                          :key="metric.key"
+                          class="border border-indigo-200 rounded-md p-3 bg-white"
+                        >
+                          <p class="text-sm text-indigo-800 font-medium">{{ metric.label }}</p>
+                          <p class="text-xl font-bold text-indigo-900">
+                            {{ metric.scaled != null ? metric.scaled.toFixed(3) : 'N/A' }}
+                          </p>
+                          <p class="text-xs text-gray-500">
+                            Raw: {{ metric.raw != null ? metric.raw.toFixed(2) : 'N/A' }}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
                   <!-- Samples -->
@@ -484,6 +505,33 @@
                       <div v-if="sample.summac_micro != null" class="text-right">
                         <p class="text-xs text-gray-500">SummaC Micro</p>
                         <p class="text-lg font-semibold text-gray-800">{{ sample.summac_micro.toFixed(3) }}</p>
+                      </div>
+                    </div>
+                    <div
+                      v-if="sample.judgeMetrics.length"
+                      class="mt-3 pt-3 border-t border-gray-100"
+                    >
+                      <p class="text-xs font-semibold text-gray-600 mb-2">LLM Judge Scores</p>
+                      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                        <div
+                          v-for="metric in sample.judgeMetrics"
+                          :key="metric.key"
+                          class="text-right"
+                        >
+                          <p class="text-xs text-gray-500">{{ metric.label }}</p>
+                          <p class="text-sm font-semibold text-gray-800">
+                            {{ metric.scaled != null ? metric.scaled.toFixed(3) : 'N/A' }}
+                          </p>
+                          <p class="text-[11px] text-gray-500">
+                            Raw: {{ metric.raw != null ? metric.raw.toFixed(2) : 'N/A' }}
+                          </p>
+                          <p
+                            v-if="metric.explanation"
+                            class="text-[11px] text-gray-500 italic mt-1 text-left"
+                          >
+                            {{ metric.explanation }}
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -540,9 +588,21 @@ const summarizationDetails = computed(() => {
   return selectedTest.value?.details || {}
 })
 
+const JUDGE_KEYS = ['overall_quality', 'relevance', 'coherence', 'factual_consistency', 'conciseness']
+const JUDGE_LABELS = {
+  relevance: 'Relevance',
+  coherence: 'Coherence',
+  factual_consistency: 'Factual Consistency',
+  conciseness: 'Conciseness',
+  overall_quality: 'Overall Quality',
+}
+
 const summarizationAggregate = computed(() => {
   const details = summarizationDetails.value
   if (!details || !details.aggregate) return null
+  const judge = details.aggregate.judge || {}
+  const judgeScaled = judge.scaled || {}
+  const judgeRaw = judge.raw || {}
   return {
     rouge1: details.aggregate.rouge1_f1,
     bertf1: details.aggregate.bert_f1,
@@ -550,6 +610,14 @@ const summarizationAggregate = computed(() => {
     summac_micro: details.aggregate.summac_micro,
     rouge1_threshold: details.aggregate.thresholds?.rouge1_f1,
     bertf1_threshold: details.aggregate.thresholds?.bert_f1,
+    judgeMetrics: JUDGE_KEYS
+      .map(key => ({
+        key,
+        label: JUDGE_LABELS[key],
+        scaled: judgeScaled?.[key],
+        raw: judgeRaw?.[key],
+      }))
+      .filter(item => item.scaled !== null && item.scaled !== undefined),
   }
 })
 
@@ -565,6 +633,15 @@ const summarizationSamples = computed(() => {
     bertf1: s.bert_f1,
     summac_macro: s.summac_macro,
     summac_micro: s.summac_micro,
+    judgeMetrics: JUDGE_KEYS
+      .map(key => ({
+        key,
+        label: JUDGE_LABELS[key],
+        scaled: s.judge_scores?.[key],
+        raw: s.judge_scores_raw?.[key]?.score ?? null,
+        explanation: s.judge_scores_raw?.[key]?.explanation ?? null,
+      }))
+      .filter(item => item.scaled !== null && item.scaled !== undefined),
   }))
 })
 
