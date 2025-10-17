@@ -13,6 +13,20 @@
       <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
         <h2 class="text-xl font-semibold text-gray-900 mb-6">Summary</h2>
 
+        <div
+          v-if="isOldTab && oldMeta"
+          class="mb-4 text-sm text-gray-500 flex flex-wrap items-center gap-3 justify-between"
+        >
+          <span>
+            <span class="font-medium text-gray-700">Saved At:</span>
+            {{ formatTimestamp(oldMeta.createdAt) }}
+          </span>
+          <span v-if="oldMeta.tests && oldMeta.tests.length">
+            <span class="font-medium text-gray-700">Included Tests:</span>
+            {{ oldMeta.tests.join(', ') }}
+          </span>
+        </div>
+
         <!-- Model Info -->
         <p class="mb-6">
           <span class="font-medium">Model Name:</span>
@@ -579,6 +593,9 @@ const resultsStore = useResultsStore()
 const activeResults = computed(() => resultsStore.activeResults)
 const selectedTest = ref(null)
 
+const isOldTab = computed(() => resultsStore.activeResultsTab === 'old')
+const oldMeta = computed(() => resultsStore.resultsOldMeta)
+
 const isNoiseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'noise')
 const isEdgeCaseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'edge_case')
 const isSummarizationSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'summarization')
@@ -996,7 +1013,17 @@ function selectTest(test) {
 // Initialize tab
 onMounted(() => {
   resultsStore.setActiveTab('new')
+  resultsStore.fetchHistory()
 })
+
+function formatTimestamp(isoString) {
+  if (!isoString) return 'Unknown'
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) {
+    return isoString
+  }
+  return date.toLocaleString()
+}
 
 // Format snake_case keys → Title Case
 function formatKey(key) {

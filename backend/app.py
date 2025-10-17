@@ -12,6 +12,10 @@ from backend.services.readability_chat_service import (
     list_messages as rc_list_messages,
     post_user_message as rc_post_user_message,
 )
+from backend.services.results_service import (
+    fetch_recent_runs,
+    persist_test_run,
+)
 from backend.tests.openrouter import OpenRouterError, configure_generation
 from backend.tests.summarization_dataset import (
     SummarizationDatasetError,
@@ -84,7 +88,24 @@ def run_tests():
         TESTS_FOLDER,
     )
 
-    return jsonify({"results": results})
+    saved_entry = None
+    try:
+        saved_entry = persist_test_run(
+            model=model,
+            tests=tests,
+            raw_results=results,
+            generation={"temperature": temperature, "max_tokens": max_tokens},
+            prompts=prompts,
+            sentence_counts=sentence_counts,
+        )
+    except Exception as err:  # pylint: disable=broad-except
+        app.logger.error("Failed to persist test run: %s", err, exc_info=True)
+
+    response_body = {"results": results}
+    if saved_entry:
+        response_body["saved_result"] = saved_entry
+
+    return jsonify(response_body)
 
 
 # ============================
@@ -194,6 +215,22 @@ def readability_list_messages(sid):
 def readability_end_session(sid):
     out = rc_end_session(sid)
     return jsonify(out)
+
+
+@app.route("/results/history", methods=["GET"])
+def list_results_history():
+    try:
+        limit = int(request.args.get("limit", "5"))
+    except ValueError:
+        return jsonify({"error": "limit must be an integer"}), 400
+
+    try:
+        runs = fetch_recent_runs(limit=limit)
+    except Exception as err:  # pylint: disable=broad-except
+        app.logger.error("Failed to fetch history: %s", err, exc_info=True)
+        return jsonify({"error": "Failed to load history"}), 500
+
+    return jsonify({"results": runs})
 
 
 if __name__ == "__main__":

@@ -13,3 +13,4 @@ rouge-score>=0.1
 bert-score>=0.3
 torch>=2.0
 summac==0.0.4
+pymongo>=4.7
