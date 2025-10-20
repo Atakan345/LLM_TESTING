@@ -1,78 +1,83 @@
 import { defineStore } from 'pinia'
 import axios from 'axios'
 
+function normalizeRun(raw) {
+  if (!raw) return null
+
+  const view = raw.view || {}
+  const normalizedView = {
+    summary: view.summary || null,
+    details: Array.isArray(view.details) ? view.details : [],
+  }
+
+  return {
+    id: raw.id ?? null,
+    createdAt: raw.created_at ?? raw.createdAt ?? null,
+    model: raw.model ?? normalizedView.summary?.modelName ?? 'Unknown',
+    tests: Array.isArray(raw.tests) ? raw.tests : [],
+    view: normalizedView,
+  }
+}
+
 // Define the results store
 export const useResultsStore = defineStore('results', {
   state: () => ({
-    resultsOld: { summary: null, details: [] }, // Store for old test results
-    resultsOldMeta: null,                       // Metadata for the stored run
-    resultsNew: { summary: null, details: [] }, // Store for new test results
-    activeResultsTab: 'new',                     // Tracks which tab is active
+    resultsNew: { summary: null, details: [] }, // Store for newest test results
+    resultsHistory: [],                        // Array of previous runs (normalized)
+    historyLoaded: false,                      // Tracks whether history has been fetched
+    activeResultsTab: 'new',                   // Tracks which tab is active
   }),
 
   getters: {
-    // Return the currently active results based on tab
-    activeResults(state) {
-      return state.activeResultsTab === 'old'
-        ? state.resultsOld
-        : state.resultsNew
+    historyRuns(state) {
+      return state.resultsHistory
     },
   },
 
   actions: {
     // Set the results in the store
     setResults(payload) {
-      // Log the payload coming in to check backend and frontend data
-      console.log("Payload received in setResults:", payload)
+      console.log('Payload received in setResults:', payload)
 
       const rawResults = payload.results || {}
 
       // Convert backend object keyed by test name into array for details
-      const detailsArray = Object.values(rawResults).map(r => ({
-        name: r.summary?.test || "Unknown Test",
-        score: r.summary?.score || 0,
+      const detailsArray = Object.values(rawResults).map((r) => ({
+        name: r.summary?.test || 'Unknown Test',
+        score: r.summary?.score ?? 0,
         process: r.summary?.process ?? false,
-        message: r.summary?.message || "N/A",
+        message: r.summary?.message || 'N/A',
         details: r.details || {},
-        model: r.summary?.model || "Unknown",
+        model: r.summary?.model || 'Unknown',
         summary: r.summary || {},
       }))
 
       // Split into passed and failed arrays
       const passed = detailsArray
-        .filter(d => d.message?.toLowerCase().includes("success"))
-        .map(d => d.name)
+        .filter((d) => d.message?.toLowerCase().includes('success'))
+        .map((d) => d.name)
 
       const failed = detailsArray
-        .filter(d => !d.message?.toLowerCase().includes("success"))
-        .map(d => d.name)
+        .filter((d) => !d.message?.toLowerCase().includes('success'))
+        .map((d) => d.name)
 
-      // Since there’s only one model, just grab it from the first detail
-      const modelName = detailsArray[0]?.model || "Unknown"
+      const modelName = detailsArray[0]?.model || 'Unknown'
 
       // Update the new results store
       this.resultsNew = {
         summary: {
-          modelName: modelName,
+          modelName,
           passed,
           failed,
         },
         details: detailsArray,
       }
 
-      // Log the store after setting results to confirm
-      console.log("Updated resultsNew in store:", this.resultsNew)
+      console.log('Updated resultsNew in store:', this.resultsNew)
 
-      // If the backend saved the run, reflect it in the old tab immediately
       const saved = payload.saved_result
       if (saved?.view) {
-        this.resultsOld = saved.view
-        this.resultsOldMeta = {
-          id: saved.id || null,
-          createdAt: saved.created_at || null,
-          model: saved.model || null,
-          tests: Array.isArray(saved.tests) ? saved.tests : [],
-        }
+        this.upsertHistoryRun(saved)
       }
     },
 
@@ -81,31 +86,42 @@ export const useResultsStore = defineStore('results', {
       this.resultsNew = { summary: null, details: [] }
     },
 
+    upsertHistoryRun(rawRun) {
+      const normalized = normalizeRun(rawRun)
+      if (!normalized) return
+
+      const existingIndex = this.resultsHistory.findIndex((run) => run.id && run.id === normalized.id)
+      if (existingIndex >= 0) {
+        this.resultsHistory.splice(existingIndex, 1, normalized)
+      } else {
+        this.resultsHistory.unshift(normalized)
+      }
+
+      this.historyLoaded = true
+    },
+
     async fetchHistory(limit = 5) {
       try {
         const response = await axios.get('http://localhost:5000/results/history', {
           params: { limit },
         })
-        const first = response.data?.results?.[0]
-        if (first?.view) {
-          this.resultsOld = first.view
-          this.resultsOldMeta = {
-            id: first.id || null,
-            createdAt: first.created_at || null,
-            model: first.model || null,
-            tests: Array.isArray(first.tests) ? first.tests : [],
-          }
-        }
+        const runs = Array.isArray(response.data?.results) ? response.data.results : []
+        this.resultsHistory = runs
+          .map((run) => normalizeRun(run))
+          .filter((run) => run !== null)
+        this.historyLoaded = true
       } catch (err) {
         console.error('Failed to fetch history:', err)
+        this.historyLoaded = true
+        this.resultsHistory = this.resultsHistory || []
       }
     },
 
     // Switch between old and new results tab
-    setActiveTab(tab) {
+    async setActiveTab(tab) {
       this.activeResultsTab = tab
-      if (tab === 'old' && !this.resultsOld.summary) {
-        this.fetchHistory()
+      if (tab === 'old' && !this.historyLoaded) {
+        await this.fetchHistory()
       }
     },
   },

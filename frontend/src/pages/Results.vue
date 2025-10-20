@@ -8,22 +8,60 @@
       />
     </div>
 
+    <!-- ===================== HISTORY RUNS (OLD TAB) ===================== -->
+    <section v-if="isOldTab" class="mb-8">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-semibold text-gray-900">Previous Runs</h2>
+        <span v-if="historyRuns.length" class="text-sm text-gray-500">
+          Showing {{ historyRuns.length }} run{{ historyRuns.length > 1 ? 's' : '' }}
+        </span>
+      </div>
+      <div v-if="historyRuns.length" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div
+          v-for="(run, index) in historyRuns"
+          :key="run.id || run.createdAt || index"
+          @click="selectRun(index)"
+          class="border rounded-lg bg-white p-4 shadow-sm cursor-pointer transition-all duration-200"
+          :class="index === selectedRunIndex ? 'border-blue-500 ring-2 ring-blue-200 shadow-md' : 'border-gray-200 hover:border-blue-300 hover:shadow-md'"
+        >
+          <div class="flex items-start justify-between mb-2">
+            <p class="text-sm font-medium text-gray-500">Saved</p>
+            <span class="text-xs text-gray-400">{{ index + 1 }} / {{ historyRuns.length }}</span>
+          </div>
+          <p class="text-base font-semibold text-gray-900">
+            {{ formatTimestamp(run.createdAt) }}
+          </p>
+          <p class="text-sm text-gray-600 mt-2">
+            <span class="font-medium text-gray-700">Model:</span>
+            {{ run.model || 'Unknown' }}
+          </p>
+          <p class="text-sm text-gray-600 mt-1">
+            <span class="font-medium text-gray-700">Tests:</span>
+            {{ run.tests?.length || run.view?.details?.length || 0 }}
+          </p>
+        </div>
+      </div>
+      <p v-else class="text-sm text-gray-500">
+        No previous runs found. Execute a test run to populate history.
+      </p>
+    </section>
+
     <!-- ===================== SUMMARY SECTION ===================== -->
     <section v-if="activeResults?.summary" class="mb-8">
       <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
         <h2 class="text-xl font-semibold text-gray-900 mb-6">Summary</h2>
 
         <div
-          v-if="isOldTab && oldMeta"
+          v-if="isOldTab && selectedRunMeta"
           class="mb-4 text-sm text-gray-500 flex flex-wrap items-center gap-3 justify-between"
         >
           <span>
             <span class="font-medium text-gray-700">Saved At:</span>
-            {{ formatTimestamp(oldMeta.createdAt) }}
+            {{ formatTimestamp(selectedRunMeta.createdAt) }}
           </span>
-          <span v-if="oldMeta.tests && oldMeta.tests.length">
+          <span v-if="selectedRunMeta.tests && selectedRunMeta.tests.length">
             <span class="font-medium text-gray-700">Included Tests:</span>
-            {{ oldMeta.tests.join(', ') }}
+            {{ selectedRunMeta.tests.join(', ') }}
           </span>
         </div>
 
@@ -584,17 +622,82 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useResultsStore } from '../stores/results'
 import Tabs from '../components/Tabs.vue'
 import infocards from '../data/infocards_modules.json'
 
 const resultsStore = useResultsStore()
-const activeResults = computed(() => resultsStore.activeResults)
+const isOldTab = computed(() => resultsStore.activeResultsTab === 'old')
+
+const historyRuns = computed(() => resultsStore.historyRuns || [])
+const selectedRunIndex = ref(0)
+
+const selectedRun = computed(() => {
+  if (!isOldTab.value) return null
+  const runs = historyRuns.value
+  if (!Array.isArray(runs) || runs.length === 0) {
+    return null
+  }
+  const safeIndex = Math.min(Math.max(selectedRunIndex.value ?? 0, 0), runs.length - 1)
+  return runs[safeIndex]
+})
+
+const activeResults = computed(() => {
+  if (isOldTab.value) {
+    return selectedRun.value?.view ?? null
+  }
+  return resultsStore.resultsNew
+})
+
+const selectedRunMeta = computed(() => {
+  if (!isOldTab.value) return null
+  const run = selectedRun.value
+  if (!run) return null
+  const viewTests = Array.isArray(run.view?.details)
+    ? run.view.details.map((d) => d.name).filter(Boolean)
+    : []
+  return {
+    createdAt: run.createdAt,
+    model: run.model || 'Unknown',
+    tests: run.tests?.length ? run.tests : viewTests,
+  }
+})
+
 const selectedTest = ref(null)
 
-const isOldTab = computed(() => resultsStore.activeResultsTab === 'old')
-const oldMeta = computed(() => resultsStore.resultsOldMeta)
+watch(
+  [historyRuns, isOldTab],
+  ([runs, old]) => {
+    if (!old) return
+    if (!Array.isArray(runs) || runs.length === 0) {
+      selectedRunIndex.value = 0
+      return
+    }
+    if (
+      selectedRunIndex.value === null ||
+      Number.isNaN(selectedRunIndex.value) ||
+      selectedRunIndex.value < 0 ||
+      selectedRunIndex.value >= runs.length
+    ) {
+      selectedRunIndex.value = 0
+    }
+  },
+  { immediate: true }
+)
+
+watch(
+  activeResults,
+  (results) => {
+    const details = results?.details
+    if (Array.isArray(details) && details.length > 0) {
+      selectedTest.value = details[0]
+    } else {
+      selectedTest.value = null
+    }
+  },
+  { immediate: true }
+)
 
 const isNoiseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'noise')
 const isEdgeCaseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'edge_case')
@@ -1004,6 +1107,17 @@ const edgeCaseClaims = computed(() => {
   const details = selectedTest.value?.details || {}
   return collectEdgeCaseRows(details)
 })
+
+function selectRun(index) {
+  selectedRunIndex.value = index
+  const run = historyRuns.value?.[index]
+  const details = run?.view?.details
+  if (Array.isArray(details) && details.length > 0) {
+    selectedTest.value = details[0]
+  } else {
+    selectedTest.value = null
+  }
+}
 
 // Function to select a test to view details
 function selectTest(test) {

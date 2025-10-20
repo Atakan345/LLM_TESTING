@@ -11,6 +11,6 @@ textblob==0.17.1
 better-profanity==0.7.0
 rouge-score==0.1.2
 bert-score==0.3.13
-torch==2.4.1
+torch==2.9.0
 huggingface-hub==0.35.3
 pymongo[srv]==4.10.1
