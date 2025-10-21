@@ -155,11 +155,10 @@ def fetch_recent_runs(limit: int = 5) -> List[Dict[str, Any]]:
     Retrieve the most recent persisted runs ordered by newest first.
     """
     collection = _get_collection()
-    cursor = (
-        collection.find({}, {"view": 1, "model": 1, "tests": 1, "created_at": 1})
-        .sort("created_at", -1)
-        .limit(max(1, limit))
-    )
+    cursor = collection.find({}, {"view": 1, "model": 1, "tests": 1, "created_at": 1}).sort("created_at", -1)
+
+    if limit is not None and limit > 0:
+        cursor = cursor.limit(limit)
 
     runs: List[Dict[str, Any]] = []
     for doc in cursor:

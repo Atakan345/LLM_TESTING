@@ -100,10 +100,14 @@ export const useResultsStore = defineStore('results', {
       this.historyLoaded = true
     },
 
-    async fetchHistory(limit = 5) {
+    async fetchHistory(limit = 0) {
       try {
+        const params = {}
+        if (limit !== undefined && limit !== null) {
+          params.limit = limit
+        }
         const response = await axios.get('http://localhost:5000/results/history', {
-          params: { limit },
+          params,
         })
         const runs = Array.isArray(response.data?.results) ? response.data.results : []
         this.resultsHistory = runs

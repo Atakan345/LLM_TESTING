@@ -16,29 +16,31 @@
           Showing {{ historyRuns.length }} run{{ historyRuns.length > 1 ? 's' : '' }}
         </span>
       </div>
-      <div v-if="historyRuns.length" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <div
-          v-for="(run, index) in historyRuns"
-          :key="run.id || run.createdAt || index"
-          @click="selectRun(index)"
-          class="border rounded-lg bg-white p-4 shadow-sm cursor-pointer transition-all duration-200"
-          :class="index === selectedRunIndex ? 'border-blue-500 ring-2 ring-blue-200 shadow-md' : 'border-gray-200 hover:border-blue-300 hover:shadow-md'"
-        >
-          <div class="flex items-start justify-between mb-2">
-            <p class="text-sm font-medium text-gray-500">Saved</p>
-            <span class="text-xs text-gray-400">{{ index + 1 }} / {{ historyRuns.length }}</span>
+      <div v-if="historyRuns.length" class="overflow-x-auto pb-2">
+        <div class="flex gap-4 min-w-max">
+          <div
+            v-for="(run, index) in historyRuns"
+            :key="run.id || run.createdAt || index"
+            @click="selectRun(index)"
+            class="border rounded-lg bg-white p-4 shadow-sm cursor-pointer transition-all duration-200 min-w-[240px] max-w-[280px]"
+            :class="index === selectedRunIndex ? 'border-blue-500 ring-2 ring-blue-200 shadow-md' : 'border-gray-200 hover:border-blue-300 hover:shadow-md'"
+          >
+            <div class="flex items-start justify-between mb-2">
+              <p class="text-sm font-medium text-gray-500">Saved</p>
+              <span class="text-xs text-gray-400 whitespace-nowrap">{{ index + 1 }} / {{ historyRuns.length }}</span>
+            </div>
+            <p class="text-base font-semibold text-gray-900">
+              {{ formatTimestamp(run.createdAt) }}
+            </p>
+            <p class="text-sm text-gray-600 mt-2">
+              <span class="font-medium text-gray-700">Model:</span>
+              {{ run.model || 'Unknown' }}
+            </p>
+            <p class="text-sm text-gray-600 mt-1">
+              <span class="font-medium text-gray-700">Tests:</span>
+              {{ run.tests?.length || run.view?.details?.length || 0 }}
+            </p>
           </div>
-          <p class="text-base font-semibold text-gray-900">
-            {{ formatTimestamp(run.createdAt) }}
-          </p>
-          <p class="text-sm text-gray-600 mt-2">
-            <span class="font-medium text-gray-700">Model:</span>
-            {{ run.model || 'Unknown' }}
-          </p>
-          <p class="text-sm text-gray-600 mt-1">
-            <span class="font-medium text-gray-700">Tests:</span>
-            {{ run.tests?.length || run.view?.details?.length || 0 }}
-          </p>
         </div>
       </div>
       <p v-else class="text-sm text-gray-500">
