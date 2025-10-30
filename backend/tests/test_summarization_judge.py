@@ -41,6 +41,19 @@ def test_parse_judge_scores_handles_plain_numbers():
     assert result["coherence"]["score"] == 4.0
 
 
+def test_parse_judge_scores_coerces_string_numbers():
+    payload = {
+        "relevance": {"score": "5", "explanation": "Strong coverage."},
+        "coherence": {"score": "3"},
+        "factual_consistency": "4",
+    }
+    result = _parse_judge_scores(json.dumps(payload))
+    assert result["relevance"]["score"] == 5.0
+    assert result["relevance"]["explanation"] == "Strong coverage."
+    assert result["coherence"]["score"] == 3.0
+    assert result["factual_consistency"]["score"] == 4.0
+
+
 def test_scale_judge_scores_maps_range():
     parsed = {
         "relevance": {"score": 1, "explanation": "Irrelevant."},

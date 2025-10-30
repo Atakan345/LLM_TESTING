@@ -181,6 +181,20 @@ def _extract_json_object(text: str) -> str:
     return match.group(0)
 
 
+def _coerce_judge_score(value: Any) -> Optional[float]:
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        candidate = value.strip()
+        if not candidate:
+            return None
+        try:
+            return float(candidate)
+        except ValueError:
+            return None
+    return None
+
+
 def _parse_judge_scores(raw_text: str) -> JudgeParsedScores:
     payload = json.loads(_extract_json_object(raw_text))
     results: JudgeParsedScores = {}
@@ -190,16 +204,18 @@ def _parse_judge_scores(raw_text: str) -> JudgeParsedScores:
         explanation: Optional[str] = None
 
         if isinstance(entry, dict):
-            raw_score = entry.get("score")
-            if isinstance(raw_score, (int, float)):
-                score = float(raw_score)
+            score = _coerce_judge_score(entry.get("score"))
             raw_explanation = entry.get("explanation")
             if isinstance(raw_explanation, str):
                 explanation = raw_explanation.strip() or None
         elif isinstance(entry, (int, float)):
             score = float(entry)
         elif isinstance(entry, str):
-            explanation = entry.strip() or None
+            maybe_score = _coerce_judge_score(entry)
+            if maybe_score is not None:
+                score = maybe_score
+            else:
+                explanation = entry.strip() or None
 
         if score is not None or explanation:
             results[metric] = {"score": score, "explanation": explanation}
