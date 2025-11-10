@@ -11,8 +11,8 @@ from .openrouter import OpenRouterError, generate_with_openrouter
 
 __all__ = ["run_test", "run_tests"]
 
-CLAIM_EXTRACTION_MODEL = "mistralai/mistral-small-3.2-24b-instruct:free"
-CLAIM_CLASSIFIER_MODEL = "shisa-ai/shisa-v2-llama3.3-70b:free"
+CLAIM_EXTRACTION_MODEL = "google/gemma-3n-e2b-it:free"
+CLAIM_CLASSIFIER_MODEL = "google/gemma-3n-e2b-it:free"
 
 SUMMARY_PROMPT = (
     "<task>\n"

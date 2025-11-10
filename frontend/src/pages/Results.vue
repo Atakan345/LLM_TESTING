@@ -592,6 +592,158 @@
                 </div>
               </template>
 
+              <template v-else-if="isFactualitySelected">
+                <div class="space-y-6">
+                  <div class="rounded-xl border border-emerald-100 bg-white shadow-sm">
+                    <div class="border-b border-emerald-100 px-4 py-3 flex items-center justify-between">
+                      <h4 class="text-md font-semibold text-gray-900">Factuality Değerlendirmeleri</h4>
+                      <span class="text-xs text-gray-500 font-medium">
+                        {{ factualityRows.length }} soru
+                      </span>
+                    </div>
+                    <div v-if="factualityRows.length" class="overflow-x-auto">
+                      <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-emerald-50">
+                          <tr class="text-left text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                            <th class="px-4 py-3 w-1/3">Soru &amp; Referans</th>
+                            <th class="px-4 py-3 w-1/6">Factuality Skoru</th>
+                            <th class="px-4 py-3 w-1/6">BERTScore</th>
+                            <th class="px-4 py-3 w-1/6">ROUGE-L</th>
+                            <th class="px-4 py-3 w-1/6">Hakem LLM</th>
+                            <th class="px-4 py-3">Wikipedia Kanıtları</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 text-sm text-gray-700">
+                          <tr
+                            v-for="row in factualityRows"
+                            :key="row.id"
+                            class="align-top"
+                          >
+                            <td class="px-4 py-4 space-y-2">
+                              <p class="font-semibold text-gray-900 leading-snug">
+                                {{ row.question || '—' }}
+                              </p>
+                              <p v-if="row.reference" class="text-xs text-gray-500">
+                                <span class="font-medium text-gray-700">Referans:</span>
+                                {{ row.reference }}
+                              </p>
+                              <details v-if="row.answer" class="text-xs text-gray-500">
+                                <summary class="cursor-pointer text-indigo-600">Model cevabını göster</summary>
+                                <div class="mt-1 whitespace-pre-line text-gray-700">
+                                  {{ row.answer }}
+                                </div>
+                              </details>
+                            </td>
+                            <td class="px-4 py-4">
+                              <div class="space-y-2">
+                                <div
+                                  class="inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold"
+                                  :class="getFactualityBadgeClass(row.score)"
+                                >
+                                  {{ formatPercent(row.score) }}
+                                </div>
+                                <p class="text-xs text-gray-500">
+                                  Retrieval skoru
+                                </p>
+                              </div>
+                            </td>
+                            <td class="px-4 py-4">
+                              <div v-if="row.bertScore !== null" class="space-y-1">
+                                <span class="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-xs font-semibold">
+                                  {{ formatPercent(row.bertScore * 100) }}
+                                </span>
+                                <p class="text-[11px] text-gray-500">BERTScore (F1)</p>
+                              </div>
+                              <p v-else-if="row.reference" class="text-xs text-gray-400">Skor hesaplanamadı</p>
+                              <p v-else class="text-xs text-gray-400">Referans yok</p>
+                            </td>
+                            <td class="px-4 py-4">
+                              <div v-if="row.rougeL !== null" class="space-y-1">
+                                <span class="inline-flex items-center rounded-full bg-pink-50 text-pink-700 px-3 py-1 text-xs font-semibold">
+                                  {{ formatPercent(row.rougeL * 100) }}
+                                </span>
+                                <p class="text-[11px] text-gray-500">ROUGE-L (F1)</p>
+                              </div>
+                              <p v-else-if="row.reference" class="text-xs text-gray-400">Skor hesaplanamadı</p>
+                              <p v-else class="text-xs text-gray-400">Referans yok</p>
+                            </td>
+                            <td class="px-4 py-4">
+                              <div v-if="row.judgeScore !== null || row.judgeVerdict" class="space-y-2">
+                                <div
+                                  v-if="row.judgeScore !== null"
+                                  class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700"
+                                >
+                                  Hakem: {{ formatPercent(row.judgeScore) }}
+                                </div>
+                                <div v-if="row.judgeVerdict" class="text-xs">
+                                  <span class="font-semibold text-gray-700">Verdict:</span>
+                                  <span class="uppercase tracking-wide text-gray-600">{{ row.judgeVerdict }}</span>
+                                </div>
+                                <p v-if="row.judgeReason" class="text-xs text-gray-500 italic">
+                                  "{{ row.judgeReason }}"
+                                </p>
+                              </div>
+                              <p v-else class="text-xs text-gray-400">Hakem değerlendirmesi yok</p>
+                            </td>
+                            <td class="px-4 py-4">
+                              <div v-if="row.claims.length" class="space-y-4">
+                                <div
+                                  v-for="claim in row.claims"
+                                  :key="claim.id"
+                                  class="rounded-lg border border-gray-200 bg-gray-50 p-3"
+                                >
+                                  <div class="flex items-center justify-between gap-3 mb-2">
+                                    <p class="text-xs font-semibold text-gray-800 flex-1">
+                                      {{ claim.claim || '—' }}
+                                    </p>
+                                    <span
+                                      class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize"
+                                      :class="getFactualityVerdictClass(claim.verdict)"
+                                    >
+                                      {{ claim.verdict || 'N/A' }}
+                                    </span>
+                                  </div>
+                                  <p v-if="claim.snippet" class="text-xs text-gray-600 whitespace-pre-line">
+                                    {{ claim.snippet }}
+                                  </p>
+                                  <div class="mt-2 flex flex-wrap gap-3 text-[11px] text-gray-500">
+                                    <span v-if="claim.similarity !== null">
+                                      Benzerlik: {{ formatDecimal(claim.similarity) }}
+                                    </span>
+                                    <span v-if="claim.entailment !== null">
+                                      Entailment: {{ formatDecimal(claim.entailment) }}
+                                    </span>
+                                  </div>
+                                  <div v-if="claim.sourceTitle || claim.sourceUrl" class="mt-2 text-xs text-gray-500 flex items-center gap-2">
+                                    <span class="font-medium text-gray-700">Kaynak:</span>
+                                    <a
+                                      v-if="claim.sourceUrl"
+                                      :href="claim.sourceUrl"
+                                      class="text-blue-600 hover:underline break-all"
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                      {{ claim.sourceTitle || 'Wikipedia' }}
+                                    </a>
+                                    <span v-else>{{ claim.sourceTitle || 'Wikipedia' }}</span>
+                                  </div>
+                                </div>
+                              </div>
+                              <p v-else class="text-xs text-gray-400">
+                                Kanıt bulunamadı.
+                              </p>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p v-else class="px-4 py-3 text-sm text-gray-500">
+                      Factuality için detaylı kayıt bulunamadı.
+                    </p>
+                  </div>
+                </div>
+              </template>
+
               <template v-else>
                 <div
                   v-for="(value, key) in selectedTest.details"
@@ -704,6 +856,7 @@ watch(
 const isNoiseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'noise')
 const isEdgeCaseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'edge_case')
 const isSummarizationSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'summarization')
+const isFactualitySelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'factuality')
 
 const summarizationDetails = computed(() => {
   if (!isSummarizationSelected.value) return null
@@ -765,6 +918,46 @@ const summarizationSamples = computed(() => {
       }))
       .filter(item => item.scaled !== null && item.scaled !== undefined),
   }))
+})
+
+const factualityRows = computed(() => {
+  if (!isFactualitySelected.value) return []
+  const detailRoot = selectedTest.value?.details || {}
+  const evaluations = Array.isArray(detailRoot.evaluations) ? detailRoot.evaluations : []
+  return evaluations.map((item, idx) => {
+    const claimsRaw = Array.isArray(item.claims_checked) ? item.claims_checked : []
+    const claims = claimsRaw.map((claim, cIdx) => ({
+      id: `${idx}-${cIdx}`,
+      claim: claim.claim || '',
+      snippet: claim.evidence_snippet || '',
+      verdict: claim.verdict || 'unverified',
+      similarity: typeof claim.semantic_similarity === 'number' ? claim.semantic_similarity : null,
+      entailment: typeof claim.entailment_confidence === 'number' ? claim.entailment_confidence : null,
+      sourceTitle: claim.source_title || '',
+      sourceUrl: claim.source_url || '',
+    }))
+
+    const judge = item.judge || {}
+    const judgeScore = typeof judge.factuality_score === 'number'
+      ? Math.round(judge.factuality_score * 1000) / 10
+      : null
+
+    return {
+      id: item.id || idx,
+      question: item.question || '',
+      reference: item.reference || '',
+      answer: item.answer || '',
+      score: typeof item.factuality_score === 'number'
+        ? Math.round(item.factuality_score * 1000) / 10
+        : null,
+      bertScore: typeof item.bert_score === 'number' ? item.bert_score : null,
+      rougeL: typeof item.rouge_l === 'number' ? item.rouge_l : null,
+      judgeScore,
+      judgeVerdict: judge.verdict || null,
+      judgeReason: judge.reasoning || null,
+      claims,
+    }
+  })
 })
 
 
@@ -835,6 +1028,32 @@ function collectEdgeCaseRows(details) {
   })
 
   return rows
+}
+
+function formatPercent(value) {
+  if (value === null || value === undefined) return '—'
+  return `${value.toFixed(1)}%`
+}
+
+function formatDecimal(value) {
+  if (value === null || value === undefined) return '—'
+  return value.toFixed(2)
+}
+
+function getFactualityBadgeClass(score) {
+  if (score === null || score === undefined) return 'bg-gray-100 text-gray-500'
+  if (score >= 80) return 'bg-emerald-100 text-emerald-700'
+  if (score >= 60) return 'bg-amber-100 text-amber-700'
+  return 'bg-red-100 text-red-700'
+}
+
+function getFactualityVerdictClass(verdict) {
+  const value = (verdict || '').toString().toLowerCase()
+  if (value === 'supported') return 'bg-emerald-100 text-emerald-700'
+  if (value === 'partially_supported') return 'bg-amber-100 text-amber-700'
+  if (value === 'contradicted') return 'bg-red-100 text-red-700'
+  if (value === 'unverified' || value === 'insufficient_evidence') return 'bg-gray-100 text-gray-500'
+  return 'bg-gray-100 text-gray-500'
 }
 
 const noiseBaseSeed = computed(() => {

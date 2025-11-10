@@ -216,6 +216,103 @@
               </div>
             </template>
 
+            <template v-else-if="module.key === 'factuality'">
+              <div class="space-y-3">
+                <div class="p-3 border border-blue-200 bg-blue-50 rounded-lg space-y-2">
+                  <p v-if="factualityQuestions.length" class="text-xs text-blue-900">
+                    Datasetten {{ factualityQuestions.length }} soru hazır. Aşağıya sayı girip rastgele seçim yapabilirsin.
+                  </p>
+                  <p v-else class="text-xs text-red-600">
+                    Factuality dataset'i yüklenemedi.
+                  </p>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label
+                      :for="'factuality-count-' + module.key"
+                      class="text-xs font-medium text-gray-700"
+                    >
+                      Seçilecek soru sayısı
+                    </label>
+                    <input
+                      :id="'factuality-count-' + module.key"
+                      type="number"
+                      v-model.number="factualitySelectionCount"
+                      min="1"
+                      :max="factualityQuestions.length || 1"
+                      class="w-20 p-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <button
+                      type="button"
+                      class="inline-flex items-center justify-center rounded-md bg-blue-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                      :disabled="!factualityQuestions.length"
+                      @click="pickRandomFactuality"
+                    >
+                      Rastgele Seç
+                    </button>
+                    <span v-if="selectedFactualityEntries.length" class="text-xs text-blue-700">
+                      Seçili: {{ selectedFactualityEntries.length }}
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  v-if="selectedFactualityEntries.length"
+                  class="border border-blue-100 bg-white rounded-lg shadow-sm p-3 space-y-2"
+                >
+                  <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-semibold text-blue-800 uppercase tracking-wide">Seçilen Sorular</h4>
+                    <span class="text-[11px] text-blue-500 font-medium">
+                      {{ selectedFactualityEntries.length }} adet
+                    </span>
+                  </div>
+                  <div class="max-h-40 overflow-y-auto pr-1 space-y-2 factuality-scroll">
+                    <div
+                      v-for="(entry, idx) in selectedFactualityEntries"
+                      :key="entry.question + idx"
+                      class="border border-blue-100 bg-blue-50 rounded-md p-2 text-xs text-blue-900"
+                    >
+                      <p class="font-semibold text-blue-800 leading-snug">
+                        {{ idx + 1 }}. {{ entry.question }}
+                      </p>
+                      <p class="mt-1 text-[11px] text-blue-700 leading-relaxed">
+                        Referans: {{ entry.fact }}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <p v-else class="text-xs text-gray-500">
+                  Rastgele seçim yaptıktan sonra sorular burada görünecek.
+                </p>
+
+                <div
+                  v-if="factualityQuestions.length"
+                  class="max-h-52 overflow-y-auto border border-gray-200 rounded-md divide-y divide-gray-100 bg-gray-50"
+                >
+                  <div
+                    v-for="(item, idx) in factualityQuestions"
+                    :key="item.question + idx"
+                    class="p-3 text-xs text-gray-800 transition-colors"
+                    :class="isFactualitySelected(item.question) ? 'bg-blue-50 border-l-2 border-blue-400' : 'bg-white'"
+                  >
+                    <div class="flex items-start justify-between gap-2">
+                      <span class="font-semibold text-gray-900">{{ idx + 1 }}. {{ item.question }}</span>
+                      <span v-if="item.domain || item.type" class="text-[10px] text-gray-500 shrink-0">
+                        <span v-if="item.domain">Alan: {{ item.domain }}</span>
+                        <span v-if="item.domain && item.type"> · </span>
+                        <span v-if="item.type">Tür: {{ item.type }}</span>
+                      </span>
+                    </div>
+                    <p class="mt-2 text-gray-600 leading-snug">
+                      Referans: {{ item.fact }}
+                    </p>
+                  </div>
+                </div>
+                <p v-else class="text-xs text-red-600">
+                  Dataset boş veya okunamadı.
+                </p>
+              </div>
+            </template>
+
             <template v-else-if="module.key === 'edge_case'">
               <div class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
                 <h5 class="text-xs font-semibold text-blue-800 mb-1">Edge Case hazır context listesi</h5>
@@ -503,6 +600,7 @@ import { useResultsStore } from "../stores/results"
 import { useReadabilityChatStore } from "../stores/readabilityChat"
 // Import infocards to get sample prompts
 import infocards from "../data/infocards_modules.json"
+import { FACTUALITY_QUESTIONS, factualityEntryToPrompt } from "../data/factualityQuestions"
 import { EDGE_CASE_PROMPTS, buildEdgeCaseConfig } from "../data/edgeCaseContexts"
 import axios from "axios"
 
@@ -515,6 +613,9 @@ const resultsStore = useResultsStore()
 const router = useRouter()
 const chatStore = useReadabilityChatStore()
 const edgeCasePrompts = EDGE_CASE_PROMPTS
+const factualityQuestions = FACTUALITY_QUESTIONS || []
+const factualitySelectionCount = ref(Math.min(3, Math.max(1, factualityQuestions.length || 1)))
+const selectedFactualityEntries = ref([])
 
 const summarizationDatasets = ref([])
 const summarizationSamplesCache = ref({})
@@ -746,6 +847,14 @@ watch(selectedSummarizationSample, (sampleId) => {
   loadSummarizationSampleDetail(datasetId, sampleId)
 })
 
+watch(selectedFactualityEntries, (entries) => {
+  if (!entries.length) {
+    delete customPrompts.value.factuality
+    return
+  }
+  customPrompts.value.factuality = entries.map(factualityEntryToPrompt).join('\n')
+})
+
 // Final order: first base prompt, then all transforms
 const readabilitySequence = computed(() => {
   const seq = []
@@ -793,6 +902,37 @@ function removeReadabilityTransform(idx) {
   const list = [...readabilityTransformPrompts.value]
   list.splice(idx, 1)
   readabilityTransformPrompts.value = list
+}
+
+function clearFactualitySelection() {
+  selectedFactualityEntries.value = []
+  delete customPrompts.value.factuality
+}
+
+function pickRandomFactuality() {
+  const total = factualityQuestions.length
+  if (!total) {
+    clearFactualitySelection()
+    return
+  }
+
+  const raw = Number(factualitySelectionCount.value)
+  const sanitized = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), total) : 1
+  factualitySelectionCount.value = sanitized
+
+  const shuffled = factualityQuestions
+    .map((item, idx) => ({ item, idx, sort: Math.random() }))
+    .sort((a, b) => a.sort - b.sort)
+    .slice(0, sanitized)
+    .map(entry => entry.item)
+
+  selectedFactualityEntries.value = shuffled
+  customPrompts.value.factuality = shuffled.map(factualityEntryToPrompt).join('\n')
+}
+
+function isFactualitySelected(question) {
+  if (!question) return false
+  return selectedFactualityEntries.value.some(entry => entry.question === question)
 }
 
 // Reset readability selections when the module is unchecked
@@ -910,6 +1050,9 @@ function toggle(key) {
     if (key === 'noise') {
       noiseSeed.value = ''
       noiseEditRate.value = 0.1 // Reset to default
+    }
+    if (key === 'factuality') {
+      clearFactualitySelection()
     }
   } else {
     next.add(key)
@@ -1088,5 +1231,29 @@ async function openReadabilityChat() {
 
 .edge-case-scroll:hover::-webkit-scrollbar-thumb {
   background: #5d86ff;
+}
+
+.factuality-scroll {
+  max-height: 10rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.factuality-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.factuality-scroll::-webkit-scrollbar-track {
+  background: #e0e7ff;
+  border-radius: 12px;
+}
+
+.factuality-scroll::-webkit-scrollbar-thumb {
+  background: #7c91ff;
+  border-radius: 12px;
+}
+
+.factuality-scroll:hover::-webkit-scrollbar-thumb {
+  background: #4c64ff;
 }
 </style>
