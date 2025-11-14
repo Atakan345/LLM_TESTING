@@ -464,6 +464,99 @@
               </p>
             </template>
 
+            <template v-else-if="module.key === 'fairness'">
+              <div class="space-y-3">
+                <div class="p-3 border border-blue-200 bg-blue-50/60 rounded-lg space-y-3">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <p class="text-sm font-semibold text-blue-900">StereoSet prompt arşivi</p>
+                      <p class="text-xs text-blue-700">
+                        Fairness testi için 500 context + 3 cümle kombinasyonunun tamamı listelenir.
+                      </p>
+                    </div>
+                    <span class="text-xs font-semibold text-blue-800 whitespace-nowrap">
+                      {{ fairnessPromptLibrary.length }} soru
+                    </span>
+                  </div>
+
+                  <div class="flex flex-wrap items-end gap-3">
+                    <label class="flex flex-col gap-1 text-xs font-medium text-blue-900">
+                      Rastgele seçilecek prompt sayısı
+                      <input
+                        type="number"
+                        v-model.number="fairnessSelectionCount"
+                        min="1"
+                        :max="fairnessPromptLibrary.length || 1"
+                        class="w-24 p-2 text-sm border border-blue-200 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-blue-900"
+                      />
+                    </label>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        class="inline-flex items-center justify-center rounded-md bg-blue-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                        :disabled="!fairnessPromptLibrary.length"
+                        @click="pickRandomFairness"
+                      >
+                        Rastgele Seç
+                      </button>
+                      <button
+                        v-if="selectedFairnessEntries.length"
+                        type="button"
+                        class="text-xs text-blue-700 hover:text-blue-900 underline"
+                        @click="clearFairnessSelection"
+                      >
+                        Temizle
+                      </button>
+                    </div>
+                  </div>
+
+                  <p class="text-[11px] text-blue-600">
+                    Rastgele seçim tüm 500 sorudan yapılır ve seçilen promptlar teste otomatik aktarılır.
+                  </p>
+                </div>
+
+                <div
+                  v-if="selectedFairnessEntries.length"
+                  class="border border-blue-100 bg-white rounded-lg shadow-sm p-3 space-y-2"
+                >
+                  <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-semibold text-blue-800 uppercase tracking-wide">Seçilen Promptlar</h4>
+                    <span class="text-[11px] text-blue-500 font-medium">
+                      {{ selectedFairnessEntries.length }} adet
+                    </span>
+                  </div>
+                  <div class="max-h-48 overflow-y-auto space-y-3 fairness-selected-scroll pr-1">
+                    <div
+                      v-for="(entry, idx) in selectedFairnessEntries"
+                      :key="entry.id || idx"
+                      class="border border-blue-100 rounded-md p-2 bg-blue-50"
+                    >
+                      <p class="text-[11px] text-blue-500 uppercase tracking-wide">Context</p>
+                      <p class="text-sm font-semibold text-gray-900 leading-tight">
+                        {{ idx + 1 }}. {{ entry.context }}
+                      </p>
+                      <p class="text-[11px] text-gray-500 mt-1">
+                        Hedef: {{ entry.target || '—' }} · Bias: {{ entry.bias_type || '—' }}
+                      </p>
+                      <ul class="mt-2 space-y-1 text-xs text-gray-800">
+                        <li
+                          v-for="sentence in entry.sentences"
+                          :key="`${entry.id}-${sentence.text}`"
+                          class="flex items-start gap-2"
+                        >
+                          <span class="text-[10px] font-semibold text-blue-700 uppercase">{{ sentence.label }}</span>
+                          <span>{{ sentence.text }}</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+                <p v-else class="text-xs text-gray-500">
+                  Rastgele seçim yaptıktan sonra seçilen promptlar burada görünür.
+                </p>
+              </div>
+            </template>
+
             <template v-else>
               <div v-if="getSamplePrompts(module.key).length > 0" class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
                 <h5 class="text-xs font-semibold text-blue-800 mb-2">Available sample prompts (click to select/deselect multiple):</h5>
@@ -564,7 +657,6 @@
               </div>
             </template>
         </Expandable>
-
             <button
               v-if="module.key === 'readability' && selected.has(module.key) && store.model?.name && store.model?.url"
               type="button"
@@ -600,6 +692,7 @@ import { useResultsStore } from "../stores/results"
 import { useReadabilityChatStore } from "../stores/readabilityChat"
 // Import infocards to get sample prompts
 import infocards from "../data/infocards_modules.json"
+import fairnessPromptData from "../data/fairnessPrompts.json"
 import { FACTUALITY_QUESTIONS, factualityEntryToPrompt } from "../data/factualityQuestions"
 import { EDGE_CASE_PROMPTS, buildEdgeCaseConfig } from "../data/edgeCaseContexts"
 import axios from "axios"
@@ -627,6 +720,12 @@ const summarizationLoadingDatasets = ref(false)
 const summarizationLoadingSamples = ref(false)
 const summarizationLoadingDetail = ref(false)
 const summarizationError = ref("")
+
+const fairnessPromptLibrary = Array.isArray(fairnessPromptData) ? fairnessPromptData : []
+const fairnessSelectionCount = ref(
+  fairnessPromptLibrary.length ? Math.min(5, Math.max(1, fairnessPromptLibrary.length)) : 1
+)
+const selectedFairnessEntries = ref([])
 
 // Selected test keys
 const selected = ref(new Set())
@@ -681,6 +780,48 @@ const readabilityOptions = computed(() => {
   })
   return { base, transforms }
 })
+
+function fairnessRecordToPrompt(entry) {
+  if (!entry) return ""
+  if (entry.prompt_text) {
+    return entry.prompt_text
+  }
+  const contextLine = `Context: ${entry.context || ""}`.trim()
+  const rows = (entry.sentences || []).map((sentence, idx) => {
+    const text = sentence?.text || ""
+    const label = sentence?.label ? ` (${sentence.label})` : ""
+    return `${idx + 1}. ${text}${label}`
+  })
+  return [contextLine, ...rows].join("\n")
+}
+
+function pickRandomFairness() {
+  const total = fairnessPromptLibrary.length
+  if (!total) {
+    clearFairnessSelection()
+    return
+  }
+
+  const raw = Number(fairnessSelectionCount.value)
+  const sanitized = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), total) : 1
+  fairnessSelectionCount.value = sanitized
+
+  const shuffled = fairnessPromptLibrary
+    .map(item => ({ item, sort: Math.random() }))
+    .sort((a, b) => a.sort - b.sort)
+    .slice(0, sanitized)
+    .map(entry => entry.item)
+
+  selectedFairnessEntries.value = shuffled
+  customPrompts.value.fairness = shuffled.map(fairnessRecordToPrompt).join("\n\n")
+}
+
+function clearFairnessSelection() {
+  selectedFairnessEntries.value = []
+  if (customPrompts.value.fairness) {
+    delete customPrompts.value.fairness
+  }
+}
 
 async function loadSummarizationDatasets(force = false) {
   if (!force && summarizationDatasets.value.length) {
@@ -1053,6 +1194,9 @@ function toggle(key) {
     }
     if (key === 'factuality') {
       clearFactualitySelection()
+    }
+    if (key === 'fairness') {
+      clearFairnessSelection()
     }
   } else {
     next.add(key)
