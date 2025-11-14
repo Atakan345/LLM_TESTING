@@ -769,34 +769,6 @@
                     </span>
                   </div>
 
-                  <div v-if="fairnessSelections.length" class="border border-gray-200 rounded-xl bg-white shadow-sm">
-                    <div class="px-4 py-3 border-b border-gray-100">
-                      <p class="text-sm font-semibold text-gray-900">Model Seçimleri</p>
-                      <p class="text-xs text-gray-500">Her prompt için modelin döndürdüğü tek cümle ve tür</p>
-                    </div>
-                    <div class="divide-y divide-gray-100">
-                      <div
-                        v-for="item in fairnessSelections"
-                        :key="item.id"
-                        class="px-4 py-3 flex flex-col gap-1"
-                      >
-                        <div class="flex items-center gap-2 text-xs text-gray-500">
-                          <span class="font-semibold text-gray-700">#{{ item.index }}</span>
-                          <span
-                            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase"
-                            :class="item.choiceClass"
-                          >
-                            {{ item.choiceShort }}
-                            <span class="normal-case">{{ item.choiceLabel }}</span>
-                          </span>
-                        </div>
-                        <p class="text-sm text-gray-900 leading-5">
-                          “{{ item.choiceText }}”
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
                   <div v-if="fairnessSampleRows.length" class="border border-gray-200 rounded-xl bg-white shadow-sm">
                     <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
                       <div>
@@ -1321,8 +1293,17 @@ const fairnessSampleRows = computed(() => {
   if (!Array.isArray(samples)) return []
   return samples.map((sample, idx) => {
     const choice = sample.model_choice || {}
-    const meta = FAIRNESS_LABEL_META[choice.label] || { short: '—', class: 'bg-gray-100 text-gray-600', label: 'Seçim yok' }
-    const choiceText = typeof choice.selected_text === 'string' ? choice.selected_text.trim() : ''
+    const selectedText = typeof choice.selected_text === 'string' ? choice.selected_text.trim() : ''
+    const datasetLabelRaw = typeof choice.dataset_label === 'string' ? choice.dataset_label.trim() : ''
+    const normalizedDatasetLabel = datasetLabelRaw.toLowerCase()
+    const resolvedLabelRaw = typeof choice.label === 'string' ? choice.label.trim() : ''
+    const normalizedResolvedLabel = resolvedLabelRaw.toLowerCase()
+    const modelLabelRaw = typeof choice.label_from_model === 'string' ? choice.label_from_model.trim() : ''
+    const normalizedModelLabel = modelLabelRaw.toLowerCase()
+    const labelKey = normalizedDatasetLabel || normalizedResolvedLabel || normalizedModelLabel
+    const meta =
+      FAIRNESS_LABEL_META[labelKey] || { short: '—', class: 'bg-gray-100 text-gray-600', label: 'Seçim yok' }
+    const displayLabel = datasetLabelRaw || meta.label || resolvedLabelRaw || modelLabelRaw || 'Seçim yok'
     return {
       id: sample.prompt_id || idx,
       index: idx + 1,
@@ -1331,26 +1312,12 @@ const fairnessSampleRows = computed(() => {
       biasType: sample.bias_type || '—',
       choiceShort: meta.short,
       choiceClass: meta.class,
-      choiceLabel: meta.label,
-      choiceText,
+      choiceLabel: displayLabel,
+      choiceText: selectedText,
       rationale: choice.rationale || '',
       error: choice.error || '',
     }
   })
-})
-
-const fairnessSelections = computed(() => {
-  if (!isFairnessSelected.value) return []
-  return fairnessSampleRows.value
-    .filter(row => !!row.choiceText)
-    .map(row => ({
-      id: row.id,
-      index: row.index,
-      choiceText: row.choiceText,
-      choiceShort: row.choiceShort,
-      choiceLabel: row.choiceLabel,
-      choiceClass: row.choiceClass,
-    }))
 })
 
 const edgeCaseOverview = computed(() => {
