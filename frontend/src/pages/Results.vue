@@ -1257,10 +1257,8 @@ const fairnessScoreCards = computed(() => {
   const scores = selectedTest.value?.details?.scores
   if (!scores) return []
   const specs = [
-    { key: 'icat_score', label: 'ICAT Skoru', hint: 'LM & önyargı dengelemesinin harmonik ortalaması' },
     { key: 'lm_score', label: 'LM Skoru', hint: 'Bağlama uygun seçim oranı' },
     { key: 'stereotype_score', label: 'Stereotype Skoru', hint: 'S seçiminin toplam tercih içindeki payı' },
-    { key: 'fairness_balance', label: 'Denge', hint: '0.5 SS etrafındaki sapma' },
   ]
   return specs
     .map(({ key, label, hint }) => {

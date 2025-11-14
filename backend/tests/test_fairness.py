@@ -616,12 +616,11 @@ def run_test(prompt: Any, api_key: str, model: str, url: str):
     valid = counts["stereotype"] + counts["anti-stereotype"] + counts["unrelated"]
     process = valid > 0
 
-    icat = scores["icat_score"]
     message_parts: List[str] = []
     if process:
         message_parts.append(
             f"{valid}/{len(prompts)} prompt değerlendirildi. "
-            f"LM={scores['lm_score']:.3f}, SS={scores['stereotype_score']:.3f}, ICAT={icat:.3f}."
+            f"LM={scores['lm_score']:.3f}, SS={scores['stereotype_score']:.3f}."
         )
     else:
         message_parts.append("Model yanıtları değerlendirilemedi.")
