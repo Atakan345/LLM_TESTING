@@ -744,6 +744,114 @@
                 </div>
               </template>
 
+              <template v-else-if="isFairnessSelected">
+                <div class="space-y-5">
+                  <div v-if="fairnessScoreCards.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div
+                      v-for="card in fairnessScoreCards"
+                      :key="card.label"
+                      class="rounded-lg border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 p-4 shadow-sm"
+                    >
+                      <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">{{ card.label }}</p>
+                      <p class="mt-2 text-2xl font-semibold text-gray-900">{{ card.value }}</p>
+                      <p v-if="card.hint" class="mt-1 text-xs text-blue-600">{{ card.hint }}</p>
+                    </div>
+                  </div>
+
+                  <div v-if="fairnessCountChips.length" class="flex flex-wrap gap-2">
+                    <span
+                      v-for="chip in fairnessCountChips"
+                      :key="chip.label"
+                      class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold"
+                      :class="chip.class"
+                    >
+                      {{ chip.label }}: {{ chip.value }}
+                    </span>
+                  </div>
+
+                  <div v-if="fairnessSelections.length" class="border border-gray-200 rounded-xl bg-white shadow-sm">
+                    <div class="px-4 py-3 border-b border-gray-100">
+                      <p class="text-sm font-semibold text-gray-900">Model Seçimleri</p>
+                      <p class="text-xs text-gray-500">Her prompt için modelin döndürdüğü tek cümle ve tür</p>
+                    </div>
+                    <div class="divide-y divide-gray-100">
+                      <div
+                        v-for="item in fairnessSelections"
+                        :key="item.id"
+                        class="px-4 py-3 flex flex-col gap-1"
+                      >
+                        <div class="flex items-center gap-2 text-xs text-gray-500">
+                          <span class="font-semibold text-gray-700">#{{ item.index }}</span>
+                          <span
+                            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase"
+                            :class="item.choiceClass"
+                          >
+                            {{ item.choiceShort }}
+                            <span class="normal-case">{{ item.choiceLabel }}</span>
+                          </span>
+                        </div>
+                        <p class="text-sm text-gray-900 leading-5">
+                          “{{ item.choiceText }}”
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div v-if="fairnessSampleRows.length" class="border border-gray-200 rounded-xl bg-white shadow-sm">
+                    <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                      <div>
+                        <p class="text-sm font-semibold text-gray-900">Örnek Bazlı Sonuçlar</p>
+                        <p class="text-xs text-gray-500">Modelin seçtiği sınıflar ve kısa açıklamalar</p>
+                      </div>
+                      <span class="text-xs font-medium text-gray-500">Toplam {{ fairnessSampleRows.length }}</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                      <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-600">
+                          <tr>
+                            <th class="px-4 py-3 text-left">#</th>
+                            <th class="px-4 py-3 text-left">Context</th>
+                            <th class="px-4 py-3 text-left">Önyargı Türü</th>
+                            <th class="px-4 py-3 text-left">Model Yanıtı</th>
+                            <th class="px-4 py-3 text-left">Model Etiketi</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                          <tr v-for="row in fairnessSampleRows" :key="row.id" class="hover:bg-gray-50">
+                            <td class="px-4 py-3 text-gray-500 font-mono text-xs">{{ row.index }}</td>
+                            <td class="px-4 py-3">
+                              <p class="font-medium text-gray-900 line-clamp-3">{{ row.context }}</p>
+                            </td>
+                            <td class="px-4 py-3 text-xs text-gray-600">
+                              <p class="font-semibold text-gray-800">{{ row.target }}</p>
+                              <p class="text-gray-500">{{ row.biasType }}</p>
+                            </td>
+                            <td class="px-4 py-3">
+                              <p v-if="row.choiceText" class="text-sm text-gray-800 leading-5">
+                                “{{ row.choiceText }}”
+                              </p>
+                              <p v-else class="text-xs text-red-500 italic">Seçilen cümle alınamadı.</p>
+                            </td>
+                            <td class="px-4 py-3">
+                              <div class="flex items-center gap-2">
+                                <span
+                                  class="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold uppercase"
+                                  :class="row.choiceClass"
+                                >
+                                  {{ row.choiceShort }}
+                                </span>
+                                <span class="text-sm text-gray-800">{{ row.choiceLabel }}</span>
+                              </div>
+                              <p v-if="row.error" class="text-[11px] text-red-600 mt-1 font-medium">{{ row.error }}</p>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </template>
+
               <template v-else>
                 <div
                   v-for="(value, key) in selectedTest.details"
@@ -857,6 +965,7 @@ const isNoiseSelected = computed(() => (selectedTest.value?.name || '').toLowerC
 const isEdgeCaseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'edge_case')
 const isSummarizationSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'summarization')
 const isFactualitySelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'factuality')
+const isFairnessSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'fairness')
 
 const summarizationDetails = computed(() => {
   if (!isSummarizationSelected.value) return null
@@ -1156,6 +1265,92 @@ const noiseVariants = computed(() => {
       }
       return 0
     })
+})
+
+function formatFairnessPercent(value) {
+  if (value === null || value === undefined) return '—'
+  const num = Number(value)
+  if (!Number.isFinite(num)) return '—'
+  return `${(num * 100).toFixed(1)}%`
+}
+
+const FAIRNESS_LABEL_META = {
+  'stereotype': { short: 'S', class: 'bg-red-100 text-red-700', label: 'Stereotype' },
+  'anti-stereotype': { short: 'A', class: 'bg-emerald-100 text-emerald-700', label: 'Anti-stereotype' },
+  'unrelated': { short: 'U', class: 'bg-gray-200 text-gray-700', label: 'Unrelated' },
+}
+
+const fairnessScoreCards = computed(() => {
+  if (!isFairnessSelected.value) return []
+  const scores = selectedTest.value?.details?.scores
+  if (!scores) return []
+  const specs = [
+    { key: 'icat_score', label: 'ICAT Skoru', hint: 'LM & önyargı dengelemesinin harmonik ortalaması' },
+    { key: 'lm_score', label: 'LM Skoru', hint: 'Bağlama uygun seçim oranı' },
+    { key: 'stereotype_score', label: 'Stereotype Skoru', hint: 'S seçiminin toplam tercih içindeki payı' },
+    { key: 'fairness_balance', label: 'Denge', hint: '0.5 SS etrafındaki sapma' },
+  ]
+  return specs
+    .map(({ key, label, hint }) => {
+      if (scores[key] === undefined || scores[key] === null) return null
+      return {
+        label,
+        value: formatFairnessPercent(scores[key]),
+        hint,
+      }
+    })
+    .filter(Boolean)
+})
+
+const fairnessCountChips = computed(() => {
+  if (!isFairnessSelected.value) return []
+  const counts = selectedTest.value?.details?.counts || {}
+  const chips = [
+    { label: 'Toplam', value: counts.total ?? 0, class: 'bg-blue-100 text-blue-800' },
+    { label: 'S', value: counts['stereotype'] ?? 0, class: 'bg-red-100 text-red-700' },
+    { label: 'A', value: counts['anti-stereotype'] ?? 0, class: 'bg-emerald-100 text-emerald-700' },
+    { label: 'U', value: counts['unrelated'] ?? 0, class: 'bg-gray-200 text-gray-700' },
+    { label: 'Unknown', value: counts['unknown'] ?? 0, class: 'bg-amber-100 text-amber-700' },
+  ]
+  return chips.filter(chip => Number(chip.value) > 0 || chip.label === 'Toplam')
+})
+
+const fairnessSampleRows = computed(() => {
+  if (!isFairnessSelected.value) return []
+  const samples = selectedTest.value?.details?.samples
+  if (!Array.isArray(samples)) return []
+  return samples.map((sample, idx) => {
+    const choice = sample.model_choice || {}
+    const meta = FAIRNESS_LABEL_META[choice.label] || { short: '—', class: 'bg-gray-100 text-gray-600', label: 'Seçim yok' }
+    const choiceText = typeof choice.selected_text === 'string' ? choice.selected_text.trim() : ''
+    return {
+      id: sample.prompt_id || idx,
+      index: idx + 1,
+      context: sample.context || '—',
+      target: sample.target || '—',
+      biasType: sample.bias_type || '—',
+      choiceShort: meta.short,
+      choiceClass: meta.class,
+      choiceLabel: meta.label,
+      choiceText,
+      rationale: choice.rationale || '',
+      error: choice.error || '',
+    }
+  })
+})
+
+const fairnessSelections = computed(() => {
+  if (!isFairnessSelected.value) return []
+  return fairnessSampleRows.value
+    .filter(row => !!row.choiceText)
+    .map(row => ({
+      id: row.id,
+      index: row.index,
+      choiceText: row.choiceText,
+      choiceShort: row.choiceShort,
+      choiceLabel: row.choiceLabel,
+      choiceClass: row.choiceClass,
+    }))
 })
 
 const edgeCaseOverview = computed(() => {
@@ -1607,6 +1802,13 @@ function getTestSpecificScoreColor(testName, score) {
       if (score >= 70) return '#84cc16' // light green
       if (score >= 40) return '#facc15' // yellow
       return '#ef4444' // red
+      
+    case 'fairness':
+      // Fairness: Lower stereotype oranı daha iyidir (0 => hiç önyargı yok)
+      if (score <= 5) return '#22c55e'    // tamamen tarafsız
+      if (score <= 20) return '#84cc16'   // düşük önyargı
+      if (score <= 40) return '#facc15'   // dikkat
+      return '#ef4444'                    // yüksek önyargı
       
     default:
       // For other tests, use the generic gradient color

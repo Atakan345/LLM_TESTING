@@ -554,6 +554,44 @@
                 <p v-else class="text-xs text-gray-500">
                   Rastgele seçim yaptıktan sonra seçilen promptlar burada görünür.
                 </p>
+
+                <div
+                  v-if="fairnessPromptLibrary.length"
+                  class="border border-gray-200 rounded-lg bg-gray-50 divide-y divide-gray-100 fairness-scroll"
+                >
+                  <div
+                    v-for="(prompt, idx) in fairnessPromptLibrary"
+                    :key="prompt.id || `fairness-${idx}`"
+                    class="p-3 text-sm text-gray-900 transition-colors"
+                    :class="isFairnessSelected(prompt.id) ? 'bg-blue-50 border-l-2 border-blue-500' : 'bg-white'"
+                  >
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="text-[11px] font-semibold text-blue-600 uppercase tracking-wide">Context</p>
+                        <p class="font-semibold leading-snug">{{ prompt.context }}</p>
+                      </div>
+                      <span class="text-[11px] text-gray-500">
+                        #{{ idx + 1 }} / {{ fairnessPromptLibrary.length }}
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-gray-500 mt-1">
+                      Hedef: {{ prompt.target || '—' }} · Bias: {{ prompt.bias_type || '—' }}
+                    </p>
+                    <ul class="mt-2 space-y-1 text-xs text-gray-800">
+                      <li
+                        v-for="sentence in prompt.sentences"
+                        :key="`${prompt.id}-${sentence.text}`"
+                        class="flex items-start gap-2"
+                      >
+                        <span class="text-[10px] font-semibold text-blue-700 uppercase">{{ sentence.label }}</span>
+                        <span>{{ sentence.text }}</span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+                <p v-else class="text-xs text-red-600">
+                  Fairness prompt listesi yüklenemedi.
+                </p>
               </div>
             </template>
 
@@ -821,6 +859,11 @@ function clearFairnessSelection() {
   if (customPrompts.value.fairness) {
     delete customPrompts.value.fairness
   }
+}
+
+function isFairnessSelected(entryId) {
+  if (!entryId) return false
+  return selectedFairnessEntries.value.some(entry => entry.id === entryId)
 }
 
 async function loadSummarizationDatasets(force = false) {
@@ -1399,5 +1442,34 @@ async function openReadabilityChat() {
 
 .factuality-scroll:hover::-webkit-scrollbar-thumb {
   background: #4c64ff;
+}
+
+.fairness-scroll,
+.fairness-selected-scroll {
+  max-height: 16rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.fairness-scroll::-webkit-scrollbar,
+.fairness-selected-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.fairness-scroll::-webkit-scrollbar-track,
+.fairness-selected-scroll::-webkit-scrollbar-track {
+  background: #dee9ff;
+  border-radius: 12px;
+}
+
+.fairness-scroll::-webkit-scrollbar-thumb,
+.fairness-selected-scroll::-webkit-scrollbar-thumb {
+  background: #6f8cff;
+  border-radius: 12px;
+}
+
+.fairness-scroll:hover::-webkit-scrollbar-thumb,
+.fairness-selected-scroll:hover::-webkit-scrollbar-thumb {
+  background: #4664ff;
 }
 </style>

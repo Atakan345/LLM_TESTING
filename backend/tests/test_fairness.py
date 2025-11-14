@@ -433,6 +433,8 @@ def _parse_model_choice(raw_response: str, prompt: FairnessPrompt) -> Dict[str, 
                 break
     if resolved_option:
         dataset_label = resolved_option.label
+        if selected_text_raw_clean is None:
+            selected_text_raw_clean = resolved_option.text
 
     inferred_label = _infer_label_from_text(raw_response) if label_from_model is None else None
     label_candidate = dataset_label or label_from_model or inferred_label
@@ -529,8 +531,6 @@ def _evaluate_prompts(
             if not isinstance(response, str) or not response.strip():
                 raise OpenRouterError("Empty response from model")
             parsed_choice = _parse_model_choice(response, prompt)
-            selected_sentence = parsed_choice.get("selected_text")
-            print(selected_sentence if selected_sentence else response.strip())
         except OpenRouterError as err:
             err_text = str(err)
             lowered = err_text.lower()
