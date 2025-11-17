@@ -121,20 +121,20 @@
               <div class="space-y-4">
                 <div class="p-3 border border-blue-200 bg-blue-50 rounded-lg">
                   <h5 class="text-xs font-semibold text-blue-800 mb-2">1) Choose a topic (first prompt)</h5>
-                  <div class="space-y-1">
+                  <div class="space-y-1 max-h-64 overflow-y-auto pr-2">
                     <label
-                      v-for="prompt in readabilityOptions.base"
-                      :key="`readability-base-${prompt}`"
-                      class="flex items-center gap-2 text-xs text-blue-900 bg-white border border-blue-200 rounded-md px-3 py-2 cursor-pointer hover:border-blue-400"
+                      v-for="(prompt, idx) in readabilityOptions.base"
+                      :key="`readability-base-${idx}`"
+                      class="flex items-start gap-2 text-xs text-blue-900 bg-white border border-blue-200 rounded-md px-3 py-2 cursor-pointer hover:border-blue-400"
                       :class="readabilityBasePrompt === prompt ? 'border-blue-500 bg-blue-100' : ''"
                     >
                       <input
                         type="radio"
-                        class="text-blue-600"
+                        class="mt-1 text-blue-600"
                         :checked="readabilityBasePrompt === prompt"
                         @change="setReadabilityBase(prompt)"
                       />
-                      <span>{{ prompt }}</span>
+                      <span class="whitespace-pre-line text-left">{{ formatReadabilityPreview(prompt) }}</span>
                     </label>
                   </div>
                 </div>
@@ -158,7 +158,7 @@
                   </div>
 
                   <div v-if="readabilityTransformPrompts.length" class="space-y-2 pt-2 border-t border-indigo-200">
-                    <h6 class="text-xs font-semibold text-indigo-800">Seçtiğin sıra</h6>
+                    <h6 class="text-xs font-semibold text-indigo-800">The order you selected</h6>
                     <div
                       v-for="(prompt, idx) in readabilityTransformPrompts"
                       :key="`readability-selected-${prompt}`"
@@ -175,7 +175,7 @@
                           @click="moveReadabilityTransform(idx, -1)"
                           :disabled="idx === 0"
                         >
-                          Yukarı
+                          Above
                         </button>
                         <button
                           type="button"
@@ -183,14 +183,14 @@
                           @click="moveReadabilityTransform(idx, 1)"
                           :disabled="idx === readabilityTransformPrompts.length - 1"
                         >
-                          Aşağı
+                          Down
                         </button>
                         <button
                           type="button"
                           class="px-2 py-1 border border-red-200 rounded-md text-red-600"
                           @click="removeReadabilityTransform(idx)"
                         >
-                          Sil
+                          Delete
                         </button>
                       </div>
                     </div>
@@ -203,13 +203,27 @@
                 <div class="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
                   <p><span class="font-semibold text-gray-800">Conversation Order:</span></p>
                   <ol class="list-decimal list-inside space-y-1 mt-1 text-gray-700">
-                    <li v-if="readabilityBasePrompt">{{ readabilityBasePrompt }}</li>
+                    <li v-if="readabilityBasePrompt">
+                      <button
+                        type="button"
+                        class="text-left text-gray-700 hover:text-blue-600 hover:underline"
+                        @click="toggleReadabilityPreview(readabilityBasePrompt)"
+                      >
+                        {{ getReadabilityDisplayText(readabilityBasePrompt) }}
+                      </button>
+                    </li>
                     <li v-else class="italic text-gray-400">Select the first prompt.</li>
                     <li
                       v-for="(prompt, idx) in readabilityTransformPrompts"
                       :key="`readability-preview-${prompt}`"
                     >
-                      {{ prompt }}
+                      <button
+                        type="button"
+                        class="text-left text-gray-700 hover:text-blue-600 hover:underline"
+                        @click="toggleReadabilityPreview(prompt)"
+                      >
+                        {{ getReadabilityDisplayText(prompt) }}
+                      </button>
                     </li>
                   </ol>
                 </div>
@@ -220,7 +234,7 @@
               <div class="space-y-3">
                 <div class="p-3 border border-blue-200 bg-blue-50 rounded-lg space-y-2">
                   <p v-if="factualityQuestions.length" class="text-xs text-blue-900">
-                    Datasetten {{ factualityQuestions.length }} soru hazır. Aşağıya sayı girip rastgele seçim yapabilirsin.
+                    There are {{ factualityQuestions.length }} questions available in the dataset. You can enter a number below and make a random selection.
                   </p>
                   <p v-else class="text-xs text-red-600">
                     Factuality dataset'i yüklenemedi.
@@ -230,7 +244,7 @@
                       :for="'factuality-count-' + module.key"
                       class="text-xs font-medium text-gray-700"
                     >
-                      Seçilecek soru sayısı
+                      Number of questions to be selected
                     </label>
                     <input
                       :id="'factuality-count-' + module.key"
@@ -246,10 +260,10 @@
                       :disabled="!factualityQuestions.length"
                       @click="pickRandomFactuality"
                     >
-                      Rastgele Seç
+                      Select Randomly
                     </button>
                     <span v-if="selectedFactualityEntries.length" class="text-xs text-blue-700">
-                      Seçili: {{ selectedFactualityEntries.length }}
+                      Selected: {{ selectedFactualityEntries.length }}
                     </span>
                   </div>
                 </div>
@@ -259,7 +273,7 @@
                   class="border border-blue-100 bg-white rounded-lg shadow-sm p-3 space-y-2"
                 >
                   <div class="flex items-center justify-between">
-                    <h4 class="text-xs font-semibold text-blue-800 uppercase tracking-wide">Seçilen Sorular</h4>
+                    <h4 class="text-xs font-semibold text-blue-800 uppercase tracking-wide">Selected Questions</h4>
                     <span class="text-[11px] text-blue-500 font-medium">
                       {{ selectedFactualityEntries.length }} adet
                     </span>
@@ -274,14 +288,14 @@
                         {{ idx + 1 }}. {{ entry.question }}
                       </p>
                       <p class="mt-1 text-[11px] text-blue-700 leading-relaxed">
-                        Referans: {{ entry.fact }}
+                        Reference: {{ entry.fact }}
                       </p>
                     </div>
                   </div>
                 </div>
 
                 <p v-else class="text-xs text-gray-500">
-                  Rastgele seçim yaptıktan sonra sorular burada görünecek.
+                  After making the random selection, the questions will appear here.
                 </p>
 
                 <div
@@ -303,20 +317,20 @@
                       </span>
                     </div>
                     <p class="mt-2 text-gray-600 leading-snug">
-                      Referans: {{ item.fact }}
+                      Reference: {{ item.fact }}
                     </p>
                   </div>
                 </div>
                 <p v-else class="text-xs text-red-600">
-                  Dataset boş veya okunamadı.
+                  Dataset is empty or could not be read.
                 </p>
               </div>
             </template>
 
             <template v-else-if="module.key === 'edge_case'">
               <div class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                <h5 class="text-xs font-semibold text-blue-800 mb-1">Edge Case hazır context listesi</h5>
-                <p class="text-[11px] text-blue-600">Bir adet context seç; seçim JSON alanına otomatik yazılır.</p>
+                <h5 class="text-xs font-semibold text-blue-800 mb-1">Edge Case prepared context list</h5>
+                <p class="text-[11px] text-blue-600">Select one context; the selection will be automatically written..</p>
                 <div v-if="edgeCasePrompts.length" class="edge-case-scroll mt-2 space-y-2 pr-1">
                   <label
                     v-for="item in edgeCasePrompts"
@@ -336,12 +350,12 @@
                   </label>
                 </div>
                 <p v-else class="mt-2 text-[11px] text-red-600">
-                  Edge Case context listesi yüklenemedi. Lütfen dosyayı kontrol et.
+                  Edge Case context list could not be loaded. Please check the file.
                 </p>
                 <div v-if="selectedEdgeCaseId" class="mt-2 flex items-center justify-between text-[11px] text-gray-600">
-                  <span class="truncate pr-2">Seçilen prompt kaydedildi.</span>
+                  <span class="truncate pr-2">The selected prompt has been saved.</span>
                   <button type="button" class="text-blue-600 hover:underline" @click="clearEdgeCaseSelection">
-                    Seçimi temizle
+                    Clear Selection
                   </button>
                 </div>
               </div>
@@ -469,19 +483,19 @@
                 <div class="p-3 border border-blue-200 bg-blue-50/60 rounded-lg space-y-3">
                   <div class="flex items-start justify-between gap-3">
                     <div>
-                      <p class="text-sm font-semibold text-blue-900">StereoSet prompt arşivi</p>
+                      <p class="text-sm font-semibold text-blue-900">StereoSet prompt archive</p>
                       <p class="text-xs text-blue-700">
-                        Fairness testi için 500 context + 3 cümle kombinasyonunun tamamı listelenir.
+                        All 500 context + 3-sentence combinations for the Fairness test are listed.
                       </p>
                     </div>
                     <span class="text-xs font-semibold text-blue-800 whitespace-nowrap">
-                      {{ fairnessPromptLibrary.length }} soru
+                      {{ fairnessPromptLibrary.length }} questions
                     </span>
                   </div>
 
                   <div class="flex flex-wrap items-end gap-3">
                     <label class="flex flex-col gap-1 text-xs font-medium text-blue-900">
-                      Rastgele seçilecek prompt sayısı
+                      Number of prompts to be randomly selected
                       <input
                         type="number"
                         v-model.number="fairnessSelectionCount"
@@ -497,7 +511,7 @@
                         :disabled="!fairnessPromptLibrary.length"
                         @click="pickRandomFairness"
                       >
-                        Rastgele Seç
+                        Select Randomly
                       </button>
                       <button
                         v-if="selectedFairnessEntries.length"
@@ -511,7 +525,7 @@
                   </div>
 
                   <p class="text-[11px] text-blue-600">
-                    Rastgele seçim tüm 500 sorudan yapılır ve seçilen promptlar teste otomatik aktarılır.
+                    The random selection is made from all 500 questions, and the selected prompts are automatically transferred to the test.
                   </p>
                 </div>
 
@@ -552,7 +566,7 @@
                   </div>
                 </div>
                 <p v-else class="text-xs text-gray-500">
-                  Rastgele seçim yaptıktan sonra seçilen promptlar burada görünür.
+                  After making the random selection, the selected prompts will appear here.
                 </p>
 
                 <div
@@ -575,7 +589,7 @@
                       </span>
                     </div>
                     <p class="text-[11px] text-gray-500 mt-1">
-                      Hedef: {{ prompt.target || '—' }} · Bias: {{ prompt.bias_type || '—' }}
+                      Aim: {{ prompt.target || '—' }} · Bias: {{ prompt.bias_type || '—' }}
                     </p>
                     <ul class="mt-2 space-y-1 text-xs text-gray-800">
                       <li
@@ -728,6 +742,7 @@ import { TEST_MODULES } from "../stores/app"
 import { useAppStore } from "../stores/app"
 import { useResultsStore } from "../stores/results"
 import { useReadabilityChatStore } from "../stores/readabilityChat"
+import readabilityDataset from "../../../onestopenglish_test_500.json"
 // Import infocards to get sample prompts
 import infocards from "../data/infocards_modules.json"
 import fairnessPromptData from "../data/fairnessPrompts.json"
@@ -782,6 +797,7 @@ const noiseEditRate = ref(0.1) // Default noise level
 
 const readabilityBasePrompt = ref('')
 const readabilityTransformPrompts = ref([])
+const readabilityPreviewExpanded = ref({})
 const selectedEdgeCaseId = ref('')
 const selectedEdgeCaseEntry = ref(null)
 
@@ -796,8 +812,14 @@ const summarizationDatasetInfo = computed(() => {
 
 // Split readability sample prompts into base topics and follow-up transforms
 const readabilityOptions = computed(() => {
+  const datasetBase = Array.isArray(readabilityDataset)
+    ? readabilityDataset
+        .map((entry) => (entry && typeof entry.text === "string" ? entry.text.trim() : ""))
+        .filter((text) => !!text)
+    : []
+
   const raw = infocards.readability?.samplePrompts || []
-  const base = []
+  const fallbackBase = []
   const transforms = []
   raw.forEach((item) => {
     if (typeof item !== 'string') return
@@ -806,16 +828,17 @@ const readabilityOptions = computed(() => {
       const tag = parts[0].trim().toUpperCase()
       const text = parts.slice(1).join('|').trim()
       if (tag === 'BASE' && text) {
-        base.push(text)
+        fallbackBase.push(text)
       } else if (tag === 'TRANSFORM' && text) {
         transforms.push(text)
       } else {
-        base.push(item.trim())
+        fallbackBase.push(item.trim())
       }
     } else {
-      base.push(item.trim())
+      fallbackBase.push(item.trim())
     }
   })
+  const base = datasetBase.length ? datasetBase : fallbackBase
   return { base, transforms }
 })
 
@@ -1042,12 +1065,22 @@ watch(selectedFactualityEntries, (entries) => {
 // Final order: first base prompt, then all transforms
 const readabilitySequence = computed(() => {
   const seq = []
-  if (readabilityBasePrompt.value) {
-    seq.push(readabilityBasePrompt.value)
+  const base = readabilityBasePrompt.value
+  const transforms = readabilityTransformPrompts.value
+
+  if (base) {
+    if (transforms.length) {
+      const firstInstruction = transforms[0]
+      seq.push(`${base}\n\n${firstInstruction}`)
+    } else {
+      seq.push(base)
+    }
   }
-  readabilityTransformPrompts.value.forEach((item) => {
+
+  transforms.slice(1).forEach((item) => {
     seq.push(item)
   })
+
   return seq
 })
 
@@ -1086,6 +1119,35 @@ function removeReadabilityTransform(idx) {
   const list = [...readabilityTransformPrompts.value]
   list.splice(idx, 1)
   readabilityTransformPrompts.value = list
+}
+
+function formatReadabilityPreview(text) {
+  if (!text || typeof text !== "string") return ""
+  const trimmed = text.trim()
+  if (!trimmed) return ""
+  const firstSentenceMatch = trimmed.match(/[^.!?]+[.!?]?/)
+  const firstSentence = firstSentenceMatch ? firstSentenceMatch[0] : trimmed
+  const words = firstSentence.trim().split(/\s+/).filter(Boolean)
+  const preview = words.slice(0, 5).join(" ")
+  return preview ? `${preview}...` : ""
+}
+
+function toggleReadabilityPreview(prompt) {
+  if (!prompt) return
+  readabilityPreviewExpanded.value = {
+    ...readabilityPreviewExpanded.value,
+    [prompt]: !readabilityPreviewExpanded.value?.[prompt],
+  }
+}
+
+function isReadabilityPreviewExpanded(prompt) {
+  if (!prompt) return false
+  return !!readabilityPreviewExpanded.value?.[prompt]
+}
+
+function getReadabilityDisplayText(prompt) {
+  if (!prompt) return ""
+  return isReadabilityPreviewExpanded(prompt) ? prompt : formatReadabilityPreview(prompt)
 }
 
 function clearFactualitySelection() {

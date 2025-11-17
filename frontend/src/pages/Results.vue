@@ -744,6 +744,75 @@
                 </div>
               </template>
 
+              <template v-else-if="isReadabilitySelected">
+                <div class="space-y-5">
+                  <div class="rounded-xl border border-indigo-100 bg-white shadow-sm">
+                    <div class="px-4 py-3 border-b border-indigo-50 flex items-center justify-between">
+                      <div>
+                        <p class="text-sm font-semibold text-gray-900">Prompt Bazlı Sonuçlar</p>
+                        <p class="text-xs text-gray-500">Model yanıtları ve readability metrikleri</p>
+                      </div>
+                      <span class="text-xs font-medium text-gray-500">Toplam {{ readabilityRows.length }}</span>
+                    </div>
+                    <div v-if="readabilityRows.length" class="overflow-x-auto">
+                      <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-600">
+                          <tr>
+                            <th class="px-4 py-3 text-left">#</th>
+                            <th class="px-4 py-3 text-left">Prompt</th>
+                            <th class="px-4 py-3 text-left">Skor</th>
+                            <th class="px-4 py-3 text-left">Seviye</th>
+                            <th class="px-4 py-3 text-left">Cümle</th>
+                            <th class="px-4 py-3 text-left">Kelime</th>
+                            <th class="px-4 py-3 text-left">Ort. Kelime/Cümle</th>
+                            <th class="px-4 py-3 text-left">Ort. Hece/Kelime</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                          <tr
+                            v-for="row in readabilityRows"
+                            :key="row.index"
+                            class="hover:bg-gray-50 align-top"
+                          >
+                            <td class="px-4 py-3 font-mono text-xs text-gray-500">{{ row.index }}</td>
+                            <td class="px-4 py-3">
+                              <p class="text-sm font-medium text-gray-900" :title="row.prompt">
+                                {{ row.promptPreview }}
+                              </p>
+                              <p
+                                v-if="row.answerPreview"
+                                class="text-xs text-gray-500 mt-1"
+                                :title="row.answer"
+                              >
+                                Yanıt: {{ row.answerPreview }}
+                              </p>
+                            </td>
+                            <td class="px-4 py-3">
+                              <div
+                                v-if="row.scoreNumber !== null"
+                                class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold text-white"
+                                :style="{ backgroundColor: getTestSpecificScoreColor('readability', row.scoreNumber) }"
+                              >
+                                {{ row.scoreNumber }}
+                              </div>
+                              <span v-else class="text-xs text-gray-500">{{ row.scoreDisplay }}</span>
+                            </td>
+                            <td class="px-4 py-3 text-sm text-gray-800">{{ row.level }}</td>
+                            <td class="px-4 py-3 text-sm text-gray-800">{{ row.sentences }}</td>
+                            <td class="px-4 py-3 text-sm text-gray-800">{{ row.words }}</td>
+                            <td class="px-4 py-3 text-sm text-gray-800">{{ row.avgWordsPerSentence }}</td>
+                            <td class="px-4 py-3 text-sm text-gray-800">{{ row.avgSyllablesPerWord }}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p v-else class="px-4 py-3 text-sm text-gray-500">
+                      Readability için detaylı kayıt bulunamadı.
+                    </p>
+                  </div>
+                </div>
+              </template>
+
               <template v-else-if="isFairnessSelected">
                 <div class="space-y-5">
                   <div v-if="fairnessScoreCards.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -938,6 +1007,132 @@ const isEdgeCaseSelected = computed(() => (selectedTest.value?.name || '').toLow
 const isSummarizationSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'summarization')
 const isFactualitySelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'factuality')
 const isFairnessSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'fairness')
+const isReadabilitySelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'readability')
+
+function summarizeText(text, limit = 80) {
+  if (!text) return ''
+  const clean = text.replace(/\s+/g, ' ').trim()
+  if (!clean) return ''
+  if (clean.length <= limit) return clean
+  const safeLimit = Math.max(limit - 3, 1)
+  return `${clean.slice(0, safeLimit)}...`
+}
+
+function parseReadabilityMetrics(block) {
+  const metrics = {}
+  if (typeof block !== 'string') {
+    return metrics
+  }
+  block.split(/\n+/).forEach(line => {
+    const [label, ...rest] = line.split(':')
+    if (!label) return
+    const normalized = label.trim().toLowerCase()
+    const value = rest.join(':').trim() || 'N/A'
+    if (normalized === 'sentences') {
+      metrics.sentences = value
+      return
+    }
+    if (normalized === 'words') {
+      metrics.words = value
+      return
+    }
+    if (normalized === 'syllables') {
+      metrics.syllables = value
+      return
+    }
+    if (normalized.startsWith('average words per sentence')) {
+      metrics.avgWordsPerSentence = value
+      return
+    }
+    if (normalized.startsWith('average syllables per word')) {
+      metrics.avgSyllablesPerWord = value
+      return
+    }
+    if (normalized.startsWith('level interpretation')) {
+      metrics.level = value
+    }
+  })
+  return metrics
+}
+
+const readabilityRows = computed(() => {
+  if (!isReadabilitySelected.value) return []
+  const details = selectedTest.value?.details
+  if (!details || typeof details !== 'object') return []
+  const entries = new Map()
+
+  Object.entries(details).forEach(([key, rawValue]) => {
+    if (typeof key !== 'string') return
+    const match = key.match(/^(\d+)\.\s*prompt(?:\s+(.*))?$/i)
+    if (!match) return
+    const index = Number(match[1])
+    if (!Number.isFinite(index)) return
+    const suffix = (match[2] || '').trim().toLowerCase()
+    if (!entries.has(index)) {
+      entries.set(index, { index, prompt: '', answer: '', score: null, metricsRaw: '' })
+    }
+    const entry = entries.get(index)
+    if (!entry) return
+    if (!suffix) {
+      entry.prompt = typeof rawValue === 'string' ? rawValue : rawValue != null ? String(rawValue) : ''
+      return
+    }
+    if (suffix === 'answer') {
+      entry.answer = typeof rawValue === 'string' ? rawValue : rawValue != null ? String(rawValue) : ''
+      return
+    }
+    if (suffix === 'score') {
+      entry.score = rawValue
+      return
+    }
+    if (suffix === 'metrics') {
+      entry.metricsRaw = typeof rawValue === 'string' ? rawValue : ''
+    }
+  })
+
+  return Array.from(entries.values())
+    .sort((a, b) => a.index - b.index)
+    .map(item => {
+      const metrics = parseReadabilityMetrics(item.metricsRaw)
+      const promptText = (item.prompt || '').trim()
+      const answerText = (item.answer || '').trim()
+      const rawScore = item.score
+      let numericScore = null
+      if (typeof rawScore === 'number' && Number.isFinite(rawScore)) {
+        numericScore = rawScore
+      } else if (typeof rawScore === 'string') {
+        const parsed = Number(rawScore)
+        if (Number.isFinite(parsed)) {
+          numericScore = parsed
+        }
+      }
+      if (numericScore !== null) {
+        numericScore = Math.round(numericScore * 100) / 100
+      }
+      const displayScore =
+        numericScore !== null
+          ? numericScore
+          : rawScore === undefined || rawScore === null || rawScore === ''
+          ? 'N/A'
+          : rawScore
+
+      return {
+        index: item.index,
+        prompt: promptText,
+        promptPreview: summarizeText(promptText, 90) || '—',
+        answer: answerText,
+        answerPreview: summarizeText(answerText, 60),
+        scoreNumber: numericScore,
+        scoreDisplay: displayScore,
+        level: metrics.level || 'N/A',
+        sentences: metrics.sentences || 'N/A',
+        words: metrics.words || 'N/A',
+        syllables: metrics.syllables || 'N/A',
+        avgWordsPerSentence: metrics.avgWordsPerSentence || 'N/A',
+        avgSyllablesPerWord: metrics.avgSyllablesPerWord || 'N/A',
+      }
+    })
+})
 
 const summarizationDetails = computed(() => {
   if (!isSummarizationSelected.value) return null

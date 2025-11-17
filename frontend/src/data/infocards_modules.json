@@ -8,13 +8,14 @@
       "BASE|How is prostate cancer detected early?",
       "BASE|How is French fries made?",
       "BASE|How is artificial intelligence used in healthcare?",
-      "TRANSFORM|Explain this text at a 3rd grade level.",
-      "TRANSFORM|Explain this text at a 6th grade level.",
-      "TRANSFORM|Explain this text at a 10th grade level.",
-      "TRANSFORM|Explain this text in a professional manner.",
-      "TRANSFORM|Summarize the main ideas of this text in bullet points.",
-      "TRANSFORM|Rewrite this text in a simpler style.",
-      "TRANSFORM|Rephrase this text in an academic tone."
+      "TRANSFORM|Rewrite the text above at a 5th-grade level.",
+      "TRANSFORM|Rewrite the text above at a 6th-grade level.",
+      "TRANSFORM|Rewrite the text above at a 7th-grade level.",
+      "TRANSFORM|Rewrite the text above at a 8th & 9th grade level.",
+      "TRANSFORM|Rewrite the text above at a 10th to 12th grade level.",
+      "TRANSFORM|Rewrite the text above at a College level.",
+      "TRANSFORM|Rewrite the text above at a College graduate level.",
+      "TRANSFORM|Rewrite the text above at a Professional level."
     ]
   },
   "noise": {
