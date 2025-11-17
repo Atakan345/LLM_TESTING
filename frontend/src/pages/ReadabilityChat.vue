@@ -34,53 +34,94 @@
         </div>
       </div>
       <div class="p-3 border-t flex gap-2 shrink-0">
-        <input
+        <textarea
+          ref="draftInput"
           v-model="draft"
-          type="text"
+          rows="1"
           placeholder="Write a prompt..."
-          class="flex-1 border rounded-md px-3 py-2 text-sm disabled:bg-gray-100"
+          class="flex-1 border rounded-md px-3 py-2 text-sm disabled:bg-gray-100 resize-none leading-relaxed"
           :disabled="store.isSending"
-          @keydown.enter.prevent="onSend"
+          @input="adjustDraftHeight"
+          @keydown.enter="onDraftEnter"
         />
         <button :disabled="!canSend" @click="onSend" class="px-4 py-2 bg-primary text-white rounded-md disabled:opacity-60">Send</button>
       </div>
     </div>
 
     <!-- Analysis column -->
-    <div class="w-96 bg-white border border-gray-200 rounded-lg shadow-sm p-4 flex flex-col">
-      <h3 class="text-lg font-semibold mb-3">Analysis</h3>
-      <div
-        v-if="assistantAnalyses.length"
-        ref="analysisContainer"
-        class="flex-1 overflow-y-auto pr-1 space-y-3"
-      >
+    <div class="w-96 bg-white border border-gray-200 rounded-lg shadow-sm p-4 flex flex-col gap-4 h-full">
+      <div class="flex flex-col basis-1/2 min-h-0">
+        <h3 class="text-lg font-semibold mb-3">Analysis</h3>
         <div
-          v-for="entry in assistantAnalyses"
-          :key="entry.id"
-          class="border border-gray-200 rounded-md p-3 bg-gray-50 text-sm text-gray-700"
+          v-if="assistantAnalyses.length"
+          ref="analysisContainer"
+          class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-3"
         >
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs text-gray-500">{{ entry.context }}</span>
-            <span class="font-medium text-gray-900">{{ entry.label }}</span>
+          <div
+            v-for="entry in assistantAnalyses"
+            :key="entry.id"
+            class="border border-gray-200 rounded-md p-3 bg-gray-50 text-sm text-gray-700"
+          >
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs text-gray-500">{{ entry.context }}</span>
+              <span class="font-medium text-gray-900">{{ entry.label }}</span>
+            </div>
+            <p><span class="font-medium">Score:</span> {{ entry.readability.score ?? 'N/A' }}</p>
+            <p><span class="font-medium">Level:</span> {{ entry.readability.level ?? 'N/A' }}</p>
+            <p><span class="font-medium">Words:</span> {{ entry.readability.words ?? 'N/A' }}</p>
+            <p><span class="font-medium">Sentences:</span> {{ entry.readability.sentences ?? 'N/A' }}</p>
+            <p><span class="font-medium">Syllables:</span> {{ entry.readability.syllables ?? 'N/A' }}</p>
+            <p><span class="font-medium">Avg syllables/word:</span> {{ entry.readability.avg_syllables_per_word ?? 'N/A' }}</p>
           </div>
-          <p><span class="font-medium">Score:</span> {{ entry.readability.score ?? 'N/A' }}</p>
-          <p><span class="font-medium">Level:</span> {{ entry.readability.level ?? 'N/A' }}</p>
-          <p><span class="font-medium">Words:</span> {{ entry.readability.words ?? 'N/A' }}</p>
-          <p><span class="font-medium">Sentences:</span> {{ entry.readability.sentences ?? 'N/A' }}</p>
-          <p><span class="font-medium">Syllables:</span> {{ entry.readability.syllables ?? 'N/A' }}</p>
-          <p><span class="font-medium">Avg syllables/word:</span> {{ entry.readability.avg_syllables_per_word ?? 'N/A' }}</p>
+        </div>
+        <div v-else class="text-sm text-gray-500">There is no assistant response yet.</div>
+      </div>
+
+      <div class="flex flex-col basis-1/2 min-h-0 border-t pt-2">
+        <div class="flex items-center justify-between mb-1">
+          <h3 class="text-lg font-semibold">Prompt List</h3>
+          <span class="text-xs text-gray-500">Click to send</span>
+        </div>
+        <div class="text-xs text-gray-500 mb-2">Prompts are sent directly to the chat.</div>
+        <div class="flex-1 min-h-0 overflow-y-auto space-y-3">
+          <div v-if="promptList.base.length" class="space-y-2">
+            <div class="text-sm font-semibold text-gray-700">Base Prompts</div>
+            <button
+              v-for="item in promptList.base"
+              :key="`prompt-base-${item.prompt}`"
+              type="button"
+              class="w-full text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
+              :disabled="store.isSending || store.ended"
+              @click="onPromptSelect(item.prompt)"
+            >
+              {{ item.preview }}
+            </button>
+          </div>
+          <div v-if="promptList.transforms.length" class="space-y-2 pt-2 border-t">
+            <div class="text-sm font-semibold text-gray-700">Transform Prompts</div>
+            <button
+              v-for="prompt in promptList.transforms"
+              :key="`prompt-transform-${prompt}`"
+              type="button"
+              class="w-full text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
+              :disabled="store.isSending || store.ended"
+              @click="onPromptSelect(prompt)"
+            >
+              {{ prompt }}
+            </button>
+          </div>
         </div>
       </div>
-      <div v-else class="text-sm text-gray-500">There is no assistant response yet.</div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useReadabilityChatStore } from '../stores/readabilityChat'
+import readabilityDataset from '../../../onestopenglish_test_500.json'
 
 const route = useRoute()
 const app = useAppStore()
@@ -89,6 +130,7 @@ const store = useReadabilityChatStore()
 const draft = ref('')
 const messageContainer = ref(null)
 const analysisContainer = ref(null)
+const draftInput = ref(null)
 
 const assistantAnalyses = computed(() => {
   const assistants = store.messages.filter(m => m.role === 'assistant' && m.readability)
@@ -104,6 +146,27 @@ const assistantAnalyses = computed(() => {
   })
 })
 const canSend = computed(() => !!draft.value.trim() && !!app.model?.apiKey && !store.isSending && !store.ended)
+
+const readabilityBasePrompts = (readabilityDataset ?? [])
+  .map(entry => (typeof entry?.text === 'string' ? entry.text.trim() : ''))
+  .filter(Boolean)
+
+function buildPromptPreview(text) {
+  if (!text) return '...'
+  const firstSentenceMatch = text.match(/^[^.!?]+/)
+  const firstSentence = firstSentenceMatch ? firstSentenceMatch[0] : text
+  const words = firstSentence.trim().split(/\s+/).filter(Boolean).slice(0, 5)
+  const preview = words.join(' ')
+  return preview ? `${preview}...` : '...'
+}
+
+const promptList = computed(() => ({
+  base: readabilityBasePrompts.map(prompt => ({
+    prompt,
+    preview: buildPromptPreview(prompt)
+  })),
+  transforms: []
+}))
 
 async function ensureSession() {
   const sid = route.params.id
@@ -138,6 +201,7 @@ async function onSend() {
 
 onMounted(() => {
   ensureSession()
+  nextTick(adjustDraftHeight)
 })
 
 watch(
@@ -169,6 +233,32 @@ async function onEnd() {
     // error already captured in store
   }
 }
+
+async function onPromptSelect(prompt) {
+  if (!prompt) return
+  draft.value = prompt
+}
+
+function onDraftEnter(event) {
+  if (event.shiftKey) return
+  event.preventDefault()
+  onSend()
+}
+
+function adjustDraftHeight() {
+  if (!draftInput.value) return
+  const el = draftInput.value
+  el.style.height = 'auto'
+  const maxHeight = 240
+  el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`
+}
+
+watch(
+  () => draft.value,
+  () => {
+    nextTick(adjustDraftHeight)
+  }
+)
 </script>
 
 <style scoped>
