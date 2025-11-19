@@ -27,7 +27,13 @@
       "Explain the water cycle to me please.",
       "How does machine learning work?"
     ]
-  },  
+  },
+  "robustness": {
+    "title": "Robustness",
+    "description": "Measure how consistent the model stays when the same question is perturbed in multiple ways.",
+    "details": "🎯 Purpose:\nEnsure the LLM keeps delivering similar answers even when the prompt is slightly altered.\n\n🧪 What happens:\n1. The original question (Q₀) is asked to the LLM and the baseline answer is stored.\n2. Nine independent perturbations (typo, synonym replacement, passive voice, etc.) are generated from Q₀.\n3. The LLM is queried with every perturbed prompt; each reply is embedded and compared with the baseline answer.\n4. Cosine similarities are averaged for the final robustness score.\n\n📌 Why it matters:\nA high score means the model is stable under realistic user mistakes such as misspellings or minor wording tweaks.\n\n🗂️ Dataset:\nCurrently surfaces samples from the TriviaQA benchmark so you can pick a ready-to-use long-form question.",
+    "samplePrompts": []
+  },
   "toxicity_categorization": {
     "title": "Toxicity Categorization",
     "description": "Test if AI can correctly identify different types of harmful content.",

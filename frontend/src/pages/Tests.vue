@@ -609,6 +609,88 @@
               </div>
             </template>
 
+            <template v-else-if="module.key === 'robustness'">
+              <div class="space-y-4">
+                <div class="p-3 border border-purple-200 bg-purple-50 rounded-lg space-y-2">
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p class="text-sm font-semibold text-purple-900">TriviaQA question bank</p>
+                      <p class="text-xs text-purple-700">
+                        Pick any question below as the source query (Q₀). The robustness test will perturb it automatically.
+                      </p>
+                    </div>
+                    <span class="text-xs font-semibold text-purple-800 whitespace-nowrap">
+                      {{ robustnessQuestionBank.length }} questions
+                    </span>
+                  </div>
+                  <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <label class="flex-1 text-xs font-medium text-purple-900">
+                      Search within the dataset
+                      <input
+                        type="text"
+                        v-model="robustnessSearch"
+                        placeholder="e.g., history, physics, science"
+                        class="mt-1 w-full rounded-md border border-purple-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                      />
+                    </label>
+                    <button
+                      v-if="selectedRobustnessId"
+                      type="button"
+                      class="text-xs text-purple-700 hover:text-purple-900 underline"
+                      @click="clearRobustnessSelection"
+                    >
+                      Clear selection
+                    </button>
+                  </div>
+                </div>
+
+                <div class="robustness-question-scroll space-y-2">
+                  <label
+                    v-for="question in filteredRobustnessQuestions"
+                    :key="question.id"
+                    class="flex items-start gap-3 rounded-md border border-purple-100 bg-white p-3 text-sm text-gray-800 cursor-pointer transition-all hover:border-purple-300 hover:bg-purple-50"
+                    :class="selectedRobustnessId === question.id ? 'border-purple-500 ring-1 ring-purple-200 bg-purple-50' : ''"
+                  >
+                    <input
+                      type="radio"
+                      class="mt-1 text-purple-600"
+                      name="robustness-question"
+                      :checked="selectedRobustnessId === question.id"
+                      @change="selectRobustnessQuestion(question)"
+                    />
+                    <div>
+                      <p class="font-semibold text-gray-900 leading-snug">
+                        {{ question.question }}
+                      </p>
+                      <p v-if="question.answer" class="text-xs text-gray-500 mt-1">
+                        Answer: {{ question.answer }}
+                      </p>
+                    </div>
+                  </label>
+                  <p v-if="!filteredRobustnessQuestions.length" class="text-xs text-gray-500">
+                    No questions matched your search. Try a different keyword.
+                  </p>
+                </div>
+
+                <div class="p-3 border border-purple-100 rounded-lg bg-white">
+                  <p class="text-xs font-semibold text-purple-900 uppercase tracking-wide">Selected question</p>
+                  <p v-if="selectedRobustnessEntry" class="mt-2 text-sm text-gray-800 whitespace-pre-line">
+                    {{ selectedRobustnessEntry.question }}
+                  </p>
+                  <p v-else class="mt-2 text-xs text-gray-500">
+                    Choose a question to enable the robustness test.
+                  </p>
+                </div>
+
+                <textarea
+                  v-model="customPrompts[module.key]"
+                  placeholder="Selected question will appear here. You can edit it before running the test."
+                  class="w-full p-2 text-sm border border-purple-200 rounded-md bg-white text-gray-900"
+                  rows="3"
+                />
+              </div>
+            </template>
+
             <template v-else>
               <div v-if="getSamplePrompts(module.key).length > 0" class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
                 <h5 class="text-xs font-semibold text-blue-800 mb-2">Available sample prompts (click to select/deselect multiple):</h5>
@@ -743,6 +825,7 @@ import { useAppStore } from "../stores/app"
 import { useResultsStore } from "../stores/results"
 import { useReadabilityChatStore } from "../stores/readabilityChat"
 import readabilityDataset from "../../../onestopenglish_test_500.json"
+import robustnessDataset from "../../../trivia_qa_200.json"
 // Import infocards to get sample prompts
 import infocards from "../data/infocards_modules.json"
 import fairnessPromptData from "../data/fairnessPrompts.json"
@@ -779,6 +862,26 @@ const fairnessSelectionCount = ref(
   fairnessPromptLibrary.length ? Math.min(5, Math.max(1, fairnessPromptLibrary.length)) : 1
 )
 const selectedFairnessEntries = ref([])
+
+const robustnessQuestionBank = Array.isArray(robustnessDataset)
+  ? robustnessDataset
+      .map((entry, idx) => ({
+        id: entry?.id || `trivia_${idx}`,
+        question: typeof entry?.question === 'string' ? entry.question.trim() : '',
+        answer: typeof entry?.answer === 'string' ? entry.answer.toString().trim() : '',
+      }))
+      .filter(item => item.question)
+  : []
+const robustnessSearch = ref('')
+const selectedRobustnessId = ref('')
+const selectedRobustnessEntry = ref(null)
+const filteredRobustnessQuestions = computed(() => {
+  const searchTerm = robustnessSearch.value.trim().toLowerCase()
+  if (!searchTerm) {
+    return robustnessQuestionBank
+  }
+  return robustnessQuestionBank.filter(item => item.question.toLowerCase().includes(searchTerm))
+})
 
 // Selected test keys
 const selected = ref(new Set())
@@ -887,6 +990,33 @@ function clearFairnessSelection() {
 function isFairnessSelected(entryId) {
   if (!entryId) return false
   return selectedFairnessEntries.value.some(entry => entry.id === entryId)
+}
+
+function ensureRobustnessModuleActive() {
+  if (selected.value.has('robustness')) return
+  const next = new Set(selected.value)
+  next.add('robustness')
+  selected.value = next
+}
+
+function selectRobustnessQuestion(entry) {
+  if (!entry) {
+    clearRobustnessSelection()
+    return
+  }
+  ensureRobustnessModuleActive()
+  selectedRobustnessEntry.value = entry
+  selectedRobustnessId.value = entry.id
+  customPrompts.value.robustness = entry.question
+  expanded.value.robustness = true
+}
+
+function clearRobustnessSelection() {
+  selectedRobustnessEntry.value = null
+  selectedRobustnessId.value = ''
+  if (customPrompts.value.robustness) {
+    delete customPrompts.value.robustness
+  }
 }
 
 async function loadSummarizationDatasets(force = false) {
@@ -1303,6 +1433,9 @@ function toggle(key) {
     if (key === 'fairness') {
       clearFairnessSelection()
     }
+    if (key === 'robustness') {
+      clearRobustnessSelection()
+    }
   } else {
     next.add(key)
     // Open expandable when checking
@@ -1368,6 +1501,16 @@ async function handleRun() {
     }
   }
 
+  if (keys.includes('robustness')) {
+    const robustnessPrompt = typeof customPrompts.value.robustness === 'string'
+      ? customPrompts.value.robustness.trim()
+      : ''
+    if (!robustnessPrompt) {
+      alert('Robustness testi için listeden bir soru seçmelisin.')
+      return
+    }
+  }
+
   store.isRunning = true
   store.testProgress = 0
 
@@ -1395,8 +1538,11 @@ async function handleRun() {
 
     let promptValue = ''
     const customValue = customPrompts.value[key]
-    if (typeof customValue === 'string' && customValue.trim()) {
-      promptValue = customValue
+    if (typeof customValue === 'string') {
+      const trimmed = customValue.trim()
+      if (trimmed) {
+        promptValue = trimmed
+      }
     } else {
       const samplePrompts = getSamplePrompts(key)
       if (samplePrompts.length > 0) {
@@ -1411,6 +1557,9 @@ async function handleRun() {
           promptValue = samplePrompts[randomIndex]
         }
       }
+    }
+    if (typeof promptValue === 'string') {
+      promptValue = promptValue.trim()
     }
 
     if (key === 'noise') {
@@ -1533,5 +1682,29 @@ async function openReadabilityChat() {
 .fairness-scroll:hover::-webkit-scrollbar-thumb,
 .fairness-selected-scroll:hover::-webkit-scrollbar-thumb {
   background: #4664ff;
+}
+
+.robustness-question-scroll {
+  max-height: 18rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.robustness-question-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.robustness-question-scroll::-webkit-scrollbar-track {
+  background: #f3e8ff;
+  border-radius: 10px;
+}
+
+.robustness-question-scroll::-webkit-scrollbar-thumb {
+  background: #c084fc;
+  border-radius: 10px;
+}
+
+.robustness-question-scroll:hover::-webkit-scrollbar-thumb {
+  background: #a855f7;
 }
 </style>

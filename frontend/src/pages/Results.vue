@@ -346,6 +346,85 @@
                 </div>
               </template>
 
+              <template v-else-if="isRobustnessSelected && robustnessDetails">
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="rounded-lg border border-purple-100 bg-purple-50 p-4">
+                    <p class="text-xs font-semibold text-purple-600 uppercase tracking-wide">Original Query</p>
+                    <p class="mt-2 text-sm text-gray-900 whitespace-pre-line">{{ robustnessDetails.query || '—' }}</p>
+                  </div>
+                  <div class="rounded-lg border border-purple-100 bg-purple-50 p-4">
+                    <p class="text-xs font-semibold text-purple-600 uppercase tracking-wide">Original Answer</p>
+                    <p class="mt-2 text-sm text-gray-900 whitespace-pre-line">{{ robustnessDetails.originalAnswer || '—' }}</p>
+                  </div>
+                  <div class="rounded-lg border border-purple-100 bg-white p-4 sm:col-span-2">
+                    <p class="text-xs font-semibold text-purple-600 uppercase tracking-wide">Final Similarity (mean cosine)</p>
+                    <div class="mt-2 flex flex-wrap items-baseline gap-3">
+                      <span class="text-3xl font-bold text-purple-900">
+                        {{ formatRobustnessSimilarity(robustnessDetails.finalScore) }}
+                      </span>
+                      <span class="text-sm text-gray-500">
+                        {{ formatRobustnessPercent(robustnessDetails.finalScore) }}
+                      </span>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">0 → completely different · 1 → identical responses</p>
+                  </div>
+                </div>
+
+                <div class="mt-6">
+                  <div class="flex items-center justify-between mb-3">
+                    <h4 class="text-lg font-semibold text-gray-900">Perturbation Runs</h4>
+                    <span class="text-sm text-gray-500">{{ robustnessDetails.runs.length }} variants</span>
+                  </div>
+                  <div class="overflow-x-auto border border-gray-100 rounded-lg">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                      <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                        <tr>
+                          <th class="px-4 py-2 text-left">Variant</th>
+                          <th class="px-4 py-2 text-left">Perturbed Query</th>
+                          <th class="px-4 py-2 text-left">Answer</th>
+                          <th class="px-4 py-2 text-left">Similarity</th>
+                          <th class="px-4 py-2 text-left">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-gray-100 bg-white">
+                        <tr v-for="run in robustnessDetails.runs" :key="run.key">
+                          <td class="px-4 py-3 align-top">
+                            <p class="font-semibold text-gray-900">{{ run.label }}</p>
+                            <p v-if="run.rawVariant" class="text-[11px] text-gray-500">{{ run.rawVariant }}</p>
+                          </td>
+                          <td class="px-4 py-3 align-top text-gray-800 whitespace-pre-line">
+                            {{ run.perturbedQuery || '—' }}
+                          </td>
+                          <td class="px-4 py-3 align-top text-gray-800 whitespace-pre-line">
+                            <span v-if="run.answer">{{ run.answer }}</span>
+                            <span v-else class="text-gray-400">—</span>
+                            <p v-if="run.error" class="mt-2 text-xs text-red-600">
+                              Error: {{ run.error }}
+                            </p>
+                          </td>
+                          <td class="px-4 py-3 align-top font-mono text-gray-900">
+                            {{ formatRobustnessSimilarity(run.similarity) }}
+                          </td>
+                          <td class="px-4 py-3 align-top">
+                            <span
+                              class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
+                              :class="run.error ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'"
+                            >
+                              {{ run.error ? 'Failed' : 'Completed' }}
+                            </span>
+                          </td>
+                        </tr>
+                        <tr v-if="!robustnessDetails.runs.length">
+                          <td colspan="5" class="px-4 py-4 text-center text-sm text-gray-500">
+                            No perturbation attempts were recorded.
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </template>
+
               <template v-else-if="isEdgeCaseSelected">
                 <div class="space-y-6">
                   <div class="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-purple-50 p-5 shadow-sm">
@@ -1008,6 +1087,7 @@ const isSummarizationSelected = computed(() => (selectedTest.value?.name || '').
 const isFactualitySelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'factuality')
 const isFairnessSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'fairness')
 const isReadabilitySelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'readability')
+const isRobustnessSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'robustness')
 
 function summarizeText(text, limit = 80) {
   if (!text) return ''
@@ -1017,6 +1097,64 @@ function summarizeText(text, limit = 80) {
   const safeLimit = Math.max(limit - 3, 1)
   return `${clean.slice(0, safeLimit)}...`
 }
+
+const ROBUSTNESS_VARIANT_LABELS = {
+  character_typo: 'Character Typo',
+  character_substitution: 'Character Substitution',
+  character_foreign_insertion: 'Foreign Characters',
+  word_synonym_replacement: 'Synonym Replacement',
+  word_deletion: 'Word Deletion',
+  word_neutral_insertion: 'Neutral Word Insertion',
+  sentence_irrelevant_handle: 'Handle Injection',
+  sentence_paraphrasing: 'Paraphrasing',
+  sentence_syntactic_transformation: 'Syntactic Transformation',
+}
+
+function formatRobustnessVariant(name) {
+  if (!name) return 'Variant'
+  const key = name.toLowerCase()
+  if (ROBUSTNESS_VARIANT_LABELS[key]) {
+    return ROBUSTNESS_VARIANT_LABELS[key]
+  }
+  return key
+    .split(/[_-]/)
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : ''))
+    .join(' ')
+}
+
+function formatRobustnessSimilarity(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value.toFixed(3)
+  }
+  return 'N/A'
+}
+
+function formatRobustnessPercent(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return '—'
+  }
+  return `${Math.round(value * 1000) / 10}%`
+}
+
+const robustnessDetails = computed(() => {
+  if (!isRobustnessSelected.value) return null
+  const details = selectedTest.value?.details || {}
+  const runsRaw = Array.isArray(details.perturbation_results) ? details.perturbation_results : []
+  return {
+    query: details.query || '',
+    originalAnswer: details.original_answer || '',
+    finalScore: typeof details.final_score === 'number' ? details.final_score : null,
+    runs: runsRaw.map((run, idx) => ({
+      key: run?.variant || `variant-${idx}`,
+      label: formatRobustnessVariant(run?.variant),
+      rawVariant: run?.variant || '',
+      perturbedQuery: run?.perturbed_query || '',
+      answer: run?.answer || '',
+      similarity: typeof run?.similarity === 'number' ? run.similarity : null,
+      error: typeof run?.error === 'string' && run.error.trim() ? run.error.trim() : null,
+    })),
+  }
+})
 
 function parseReadabilityMetrics(block) {
   const metrics = {}
