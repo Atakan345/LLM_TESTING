@@ -192,22 +192,64 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
     if model_comet and sources and references:
         try:
             logger.info("Calculating COMET...")
-            data = [{"src": s, "mt": c, "ref": r} for s, c, r in zip(sources, candidates, references)]
-            model_output = model_comet.predict(data, batch_size=8, gpus=0, progress_bar=False)
-            comet_val = model_output.system_score
+            # Use a simpler approach without PyTorch Lightning Trainer
+            # Prepare data for COMET
+            data = [{"src": src, "mt": mt, "ref": ref} for src, mt, ref in zip(sources, candidates, references)]
+            
+            # Workaround for multiprocessing_context bug on macOS with Apple Silicon
+            # The COMET library's predict() method checks torch.backends.mps.is_available()
+            # and sets multiprocessing_context="fork" when it's True, but with num_workers=0,
+            # which causes a ValueError. We'll temporarily monkey-patch this check.
+            import torch
+            
+            # Save original function
+            original_mps_is_available = None
+            if hasattr(torch.backends, 'mps') and hasattr(torch.backends.mps, 'is_available'):
+                original_mps_is_available = torch.backends.mps.is_available
+                # Replace with a function that returns False
+                torch.backends.mps.is_available = lambda: False
+            
+            try:
+                # Now call predict() - it won't set multiprocessing_context
+                model_output = model_comet.predict(data, batch_size=8, gpus=0)
+                
+                # Extract scores from output
+                if hasattr(model_output, "system_score"):
+                    comet_val = model_output.system_score
+                    scores = model_output.scores
+                elif isinstance(model_output, tuple):
+                    comet_val = model_output[0]
+                    scores = model_output[1]
+                elif isinstance(model_output, dict):
+                    comet_val = model_output.get("system_score", 0.0)
+                    scores = model_output.get("scores", [])
+                else:
+                    logger.warning(f"Unexpected COMET output type: {type(model_output)}")
+                    comet_val = 0.0
+                    scores = [0.0] * len(data)
+                
+                # Ensure scores is a list of floats
+                if hasattr(scores, "tolist"):
+                    scores = scores.tolist()
+                
+            finally:
+                # Restore original function
+                if original_mps_is_available is not None:
+                    torch.backends.mps.is_available = original_mps_is_available
+            
+            comet_val = sum(scores) / len(scores) if scores else -1.0
             metrics["comet"] = comet_val
             logger.info(f"COMET calculated. System score: {comet_val}")
             
             # Assign per-item scores
-            if hasattr(model_output, 'scores'):
-                logger.info(f"Assigning COMET scores. Count: {len(model_output.scores)}")
-                for i, score in enumerate(model_output.scores):
-                    if i < len(results):
-                        results[i]["comet_score"] = score
-            else:
-                logger.warning("COMET output object has no 'scores' attribute.")
+            for i, score in enumerate(scores):
+                if i < len(results):
+                    results[i]["comet_score"] = score
+                    
         except Exception as e:
             logger.error(f"COMET calculation failed: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
             metrics["comet"] = -1.0
     else:
         logger.warning("Skipping COMET: Model not loaded or missing data.")
