@@ -10,9 +10,11 @@ except ImportError:
 
 try:
     from comet import download_model, load_from_checkpoint
-    comet_model = None
+    HAS_COMET = True
 except ImportError:
-    comet_model = None
+    HAS_COMET = False
+    download_model = None
+    load_from_checkpoint = None
 
 try:
     from bleurt import score as bleurt_score
@@ -31,7 +33,7 @@ _BLEURT_SCORER = None
 
 def _get_comet_model():
     global _COMET_MODEL
-    if _COMET_MODEL is None and comet_model is not None:
+    if _COMET_MODEL is None and HAS_COMET:
         try:
             # Using a lightweight model for speed if available, or standard wmt20-comet-da
             model_path = download_model("Unbabel/wmt22-comet-da")
@@ -106,7 +108,7 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
         if not source_text:
             continue
             
-        full_prompt = f"{instruction}\n\n{source_text}"
+        full_prompt = f"You are an expert translator. Translate the following text to English. Do not add explanations or extra text.\n\n{source_text}"
         
         try:
             response = generate_with_openrouter(
@@ -151,6 +153,10 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
     # 3. Calculate Metrics
     metrics = {}
     
+    logger.info(f"Starting metric calculation. Candidates: {len(candidates)}, References: {len(references)}")
+    logger.info(f"BERTScore available: {bert_score is not None}")
+    logger.info(f"COMET imported: {HAS_COMET}")
+
     # Initialize per-item scores in results
     for res in results:
         res["bert_score"] = None
@@ -160,9 +166,11 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
     bert_score_avg = -1.0
     if bert_score and references:
         try:
+            logger.info("Calculating BERTScore...")
             P, R, F1 = bert_score(candidates, references, lang="en", verbose=False)
             bert_score_avg = F1.mean().item()
             metrics["bert_score"] = bert_score_avg
+            logger.info(f"BERTScore calculated. Avg: {bert_score_avg}")
             
             # Assign per-item scores
             for i, f1_val in enumerate(F1):
@@ -172,28 +180,37 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
             logger.error(f"BERTScore calculation failed: {e}")
             metrics["bert_score"] = 0.0
     else:
+        logger.warning("Skipping BERTScore: Library not loaded or no references.")
         metrics["bert_score"] = -1.0 # Not available
 
     # COMET
     # COMET requires (src, mt, ref)
     comet_val = -1.0
     model_comet = _get_comet_model()
+    logger.info(f"COMET model loaded: {model_comet is not None}")
+    
     if model_comet and sources and references:
         try:
+            logger.info("Calculating COMET...")
             data = [{"src": s, "mt": c, "ref": r} for s, c, r in zip(sources, candidates, references)]
-            model_output = model_comet.predict(data, batch_size=8, gpus=0)
+            model_output = model_comet.predict(data, batch_size=8, gpus=0, progress_bar=False)
             comet_val = model_output.system_score
             metrics["comet"] = comet_val
+            logger.info(f"COMET calculated. System score: {comet_val}")
             
             # Assign per-item scores
             if hasattr(model_output, 'scores'):
+                logger.info(f"Assigning COMET scores. Count: {len(model_output.scores)}")
                 for i, score in enumerate(model_output.scores):
                     if i < len(results):
                         results[i]["comet_score"] = score
+            else:
+                logger.warning("COMET output object has no 'scores' attribute.")
         except Exception as e:
             logger.error(f"COMET calculation failed: {e}")
             metrics["comet"] = -1.0
     else:
+        logger.warning("Skipping COMET: Model not loaded or missing data.")
         metrics["comet"] = -1.0
 
     # BLEURT
