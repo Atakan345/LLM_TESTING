@@ -996,7 +996,7 @@
                   <div class="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
                     <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
                       <h4 class="font-semibold text-gray-900">Translation Details</h4>
-                      <span class="text-xs text-gray-500">{{ translationRows.length }} items</span>
+                      <span class="text-xs text-gray-500">{{ translationRows.length }} Samples</span>
                     </div>
                     <div class="overflow-x-auto">
                       <table class="min-w-full divide-y divide-gray-200 text-sm">
@@ -1004,7 +1004,7 @@
                           <tr>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reference</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Candidate (AI)</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Response (AI)</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">COMET</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">BERTScore</th>
                           </tr>
