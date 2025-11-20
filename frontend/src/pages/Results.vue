@@ -972,6 +972,59 @@
                 </div>
               </template>
 
+              <template v-else-if="isTranslationSelected">
+                <div class="space-y-6">
+                  <!-- Metrics Summary -->
+                  <div v-if="translationMetrics.length" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div
+                      v-for="metric in translationMetrics"
+                      :key="metric.label"
+                      class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm"
+                    >
+                      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">{{ metric.label }}</p>
+                      <p class="mt-1 text-2xl font-bold text-gray-900">
+                        {{ typeof metric.value === 'number' ? metric.value.toFixed(4) : metric.value }}
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Detailed Results Table -->
+                  <div class="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+                    <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                      <h4 class="font-semibold text-gray-900">Translation Details</h4>
+                      <span class="text-xs text-gray-500">{{ translationRows.length }} items</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                      <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50">
+                          <tr>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reference</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Candidate (AI)</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 bg-white">
+                          <tr v-for="row in translationRows" :key="row.id" class="hover:bg-gray-50">
+                            <td class="px-4 py-3 align-top w-1/3">
+                              <p class="text-xs text-gray-400 mb-1">{{ row.instruction }}</p>
+                              <p class="text-gray-900 whitespace-pre-wrap">{{ row.source }}</p>
+                            </td>
+                            <td class="px-4 py-3 align-top w-1/3">
+                              <p class="text-gray-600 whitespace-pre-wrap">{{ row.reference }}</p>
+                            </td>
+                            <td class="px-4 py-3 align-top w-1/3">
+                              <p v-if="row.candidate" class="text-gray-900 whitespace-pre-wrap">{{ row.candidate }}</p>
+                              <p v-else-if="row.error" class="text-red-600 text-xs italic">Error: {{ row.error }}</p>
+                              <p v-else class="text-gray-400 italic">No output</p>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </template>
+
               <template v-else>
                 <div
                   v-for="(value, key) in selectedTest.details"
@@ -1088,6 +1141,32 @@ const isFactualitySelected = computed(() => (selectedTest.value?.name || '').toL
 const isFairnessSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'fairness')
 const isReadabilitySelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'readability')
 const isRobustnessSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'robustness')
+const isTranslationSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'translation')
+
+const translationMetrics = computed(() => {
+  if (!isTranslationSelected.value) return []
+  const metrics = selectedTest.value?.details?.metrics || {}
+  return [
+    { label: 'BERTScore', value: metrics.bert_score },
+    { label: 'COMET', value: metrics.comet },
+    { label: 'BLEURT', value: metrics.bleurt },
+    { label: 'ESIM', value: metrics.esim },
+  ].filter(m => m.value !== undefined && m.value !== null && m.value !== -1)
+})
+
+const translationRows = computed(() => {
+  if (!isTranslationSelected.value) return []
+  const results = selectedTest.value?.details?.results
+  if (!Array.isArray(results)) return []
+  return results.map((item, idx) => ({
+    id: idx,
+    instruction: item.instruction || 'Translate:',
+    source: item.source || '',
+    reference: item.reference || '',
+    candidate: item.candidate || '',
+    error: item.error || null
+  }))
+})
 
 function summarizeText(text, limit = 80) {
   if (!text) return ''

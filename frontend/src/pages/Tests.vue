@@ -1717,6 +1717,16 @@ async function handleRun() {
       promptValue = promptValue.trim()
     }
 
+    if (key === 'translation') {
+      // Send structured data for translation test
+      finalPrompts[key] = selectedTranslationItems.value.map(item => ({
+        instruction: item.instruction,
+        text: item.text,
+        reference: item.reference
+      }))
+      continue
+    }
+
     if (key === 'noise') {
       finalPrompts[key] = {
         prompt: promptValue,
