@@ -78,7 +78,7 @@
           <h3 class="text-lg font-semibold text-gray-900 mb-3">📊 Overall Performance</h3>
           <div class="flex items-center gap-4 mb-3">
             <div class="text-2xl font-bold" :style="{ color: getGradientColor(averageScore) }">
-              {{ averageScore }}%
+              {{ averageScore.toFixed(2) }}%
             </div>
             <div class="text-sm text-gray-600">Average Score</div>
           </div>
@@ -112,7 +112,7 @@
                       class="px-3 py-1 rounded-full text-sm font-semibold text-white"
                       :style="{ backgroundColor: getTestSpecificScoreColor(item.name, item.score) }"
                     >
-                      {{ item.score }}%
+                      {{ item.score.toFixed(2) }}%
                     </span>
                     <span class="text-xs text-gray-500 font-medium">
                       {{ getTestSpecificScoreLabel(item.name, item.score) }}
@@ -143,7 +143,7 @@
               <h4 class="font-medium text-green-800 mb-3">🏆 Best Performing Tests</h4>
               <div class="space-y-2">
                 <div v-for="test in getBestTests()" :key="test.name" class="text-sm text-green-700">
-                  <span class="font-bold">{{ test.name }}</span> - {{ test.score }}%
+                  <span class="font-bold">{{ test.name }}</span> - {{ test.score.toFixed(2) }}%
                   <span class="text-green-600 font-medium ml-1">({{ getTestSpecificScoreLabel(test.name, test.score) }})</span>
                 </div>
                 <div v-if="getBestTests().length === 0" class="text-sm text-green-600 italic">
@@ -157,7 +157,7 @@
               <h4 class="font-medium text-orange-800 mb-3">⚠️ Needs Attention</h4>
               <div class="space-y-2">
                 <div v-for="test in getWorstTests()" :key="test.name" class="text-sm text-orange-700">
-                  <span class="font-bold">{{ test.name }}</span> - {{ test.score }}%
+                  <span class="font-bold">{{ test.name }}</span> - {{ test.score.toFixed(2) }}%
                   <span class="text-orange-600 font-medium ml-1">({{ getTestSpecificScoreLabel(test.name, test.score) }})</span>
                 </div>
                 <div v-if="getWorstTests().length === 0" class="text-sm text-orange-600 italic">
@@ -232,7 +232,7 @@
               class="absolute top-2 right-2 px-2 py-1 rounded-full text-xs font-medium text-white"
               :style="{ backgroundColor: getScoreColor(item.score) }"
             >
-              {{ item.score }}%
+              {{ item.score.toFixed(2) }}%
             </div>
           </div>
         </div>
@@ -269,7 +269,7 @@
                 class="px-4 py-2 rounded-full font-medium text-white text-sm"
                 :style="{ backgroundColor: getScoreColor(selectedTest.score) }"
               >
-                Score: {{ selectedTest.score }}%
+                Score: {{ selectedTest.score.toFixed(2) }}%
               </span>
 
               <span
@@ -979,12 +979,16 @@
                     <div
                       v-for="metric in translationMetrics"
                       :key="metric.label"
-                      class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm"
+                      class="bg-white border rounded-lg p-4 shadow-sm"
+                      :class="metric.primary ? 'border-blue-500 bg-blue-50' : 'border-gray-200'"
                     >
-                      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">{{ metric.label }}</p>
-                      <p class="mt-1 text-2xl font-bold text-gray-900">
+                      <p class="text-xs font-semibold uppercase tracking-wide"
+                         :class="metric.primary ? 'text-blue-700' : 'text-gray-500'">{{ metric.label }}</p>
+                      <p class="mt-1 font-bold"
+                         :class="metric.primary ? 'text-3xl text-blue-900' : 'text-2xl text-gray-900'">
                         {{ typeof metric.value === 'number' ? metric.value.toFixed(4) : metric.value }}
                       </p>
+                      <p v-if="metric.primary" class="text-xs text-blue-600 mt-1 font-medium">Primary Metric</p>
                     </div>
                   </div>
 
@@ -1001,8 +1005,8 @@
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reference</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Candidate (AI)</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">BERTScore</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">COMET</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">BERTScore</th>
                           </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200 bg-white">
@@ -1020,11 +1024,11 @@
                               <p v-else class="text-gray-400 italic">No output</p>
                             </td>
                             <td class="px-4 py-3 align-top">
-                              <span v-if="row.bert_score !== null" class="text-gray-900 font-mono text-xs">{{ row.bert_score.toFixed(4) }}</span>
+                              <span v-if="row.comet_score !== null" class="text-blue-900 font-mono text-sm font-semibold">{{ row.comet_score.toFixed(4) }}</span>
                               <span v-else class="text-gray-400 text-xs">-</span>
                             </td>
                             <td class="px-4 py-3 align-top">
-                              <span v-if="row.comet_score !== null" class="text-gray-900 font-mono text-xs">{{ row.comet_score.toFixed(4) }}</span>
+                              <span v-if="row.bert_score !== null" class="text-gray-700 font-mono text-xs">{{ row.bert_score.toFixed(4) }}</span>
                               <span v-else class="text-gray-400 text-xs">-</span>
                             </td>
                           </tr>
@@ -1157,8 +1161,8 @@ const translationMetrics = computed(() => {
   if (!isTranslationSelected.value) return []
   const metrics = selectedTest.value?.details?.metrics || {}
   return [
+    { label: 'COMET', value: metrics.comet, primary: true },
     { label: 'BERTScore', value: metrics.bert_score },
-    { label: 'COMET', value: metrics.comet },
     { label: 'BLEURT', value: metrics.bleurt },
     { label: 'ESIM', value: metrics.esim },
   ].filter(m => m.value !== undefined && m.value !== null && m.value !== -1)
