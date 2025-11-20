@@ -1001,6 +1001,8 @@
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reference</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Candidate (AI)</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">BERTScore</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">COMET</th>
                           </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200 bg-white">
@@ -1016,6 +1018,14 @@
                               <p v-if="row.candidate" class="text-gray-900 whitespace-pre-wrap">{{ row.candidate }}</p>
                               <p v-else-if="row.error" class="text-red-600 text-xs italic">Error: {{ row.error }}</p>
                               <p v-else class="text-gray-400 italic">No output</p>
+                            </td>
+                            <td class="px-4 py-3 align-top">
+                              <span v-if="row.bert_score !== null" class="text-gray-900 font-mono text-xs">{{ row.bert_score.toFixed(4) }}</span>
+                              <span v-else class="text-gray-400 text-xs">-</span>
+                            </td>
+                            <td class="px-4 py-3 align-top">
+                              <span v-if="row.comet_score !== null" class="text-gray-900 font-mono text-xs">{{ row.comet_score.toFixed(4) }}</span>
+                              <span v-else class="text-gray-400 text-xs">-</span>
                             </td>
                           </tr>
                         </tbody>
@@ -1164,7 +1174,9 @@ const translationRows = computed(() => {
     source: item.source || '',
     reference: item.reference || '',
     candidate: item.candidate || '',
-    error: item.error || null
+    error: item.error || null,
+    bert_score: typeof item.bert_score === 'number' ? item.bert_score : null,
+    comet_score: typeof item.comet_score === 'number' ? item.comet_score : null
   }))
 })
 

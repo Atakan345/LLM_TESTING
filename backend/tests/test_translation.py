@@ -151,11 +151,23 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
     # 3. Calculate Metrics
     metrics = {}
     
+    # Initialize per-item scores in results
+    for res in results:
+        res["bert_score"] = None
+        res["comet_score"] = None
+
     # BERTScore
+    bert_score_avg = -1.0
     if bert_score and references:
         try:
             P, R, F1 = bert_score(candidates, references, lang="en", verbose=False)
-            metrics["bert_score"] = F1.mean().item()
+            bert_score_avg = F1.mean().item()
+            metrics["bert_score"] = bert_score_avg
+            
+            # Assign per-item scores
+            for i, f1_val in enumerate(F1):
+                if i < len(results):
+                    results[i]["bert_score"] = f1_val.item()
         except Exception as e:
             logger.error(f"BERTScore calculation failed: {e}")
             metrics["bert_score"] = 0.0
@@ -171,35 +183,42 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
             data = [{"src": s, "mt": c, "ref": r} for s, c, r in zip(sources, candidates, references)]
             model_output = model_comet.predict(data, batch_size=8, gpus=0)
             comet_val = model_output.system_score
+            metrics["comet"] = comet_val
+            
+            # Assign per-item scores
+            if hasattr(model_output, 'scores'):
+                for i, score in enumerate(model_output.scores):
+                    if i < len(results):
+                        results[i]["comet_score"] = score
         except Exception as e:
             logger.error(f"COMET calculation failed: {e}")
-    metrics["comet"] = comet_val
+            metrics["comet"] = -1.0
+    else:
+        metrics["comet"] = -1.0
 
     # BLEURT
-    # Skipping strict implementation for now as it requires a large checkpoint download.
     metrics["bleurt"] = -1.0 
     
     # ESIM
-    # Not implemented (requires custom model)
     metrics["esim"] = -1.0
 
-    # 4. Final Score (Average of available metrics or just BERTScore for now)
-    # Normalizing scores to 0-100 range for display if possible, or keeping raw.
-    # BERTScore F1 is 0-1. COMET is usually around 0-1 (can be unbounded but usually correlates).
-    
+    # 4. Final Score
+    # Use COMET as the main score if available, otherwise fallback to BERTScore
     final_score = 0.0
-    valid_metrics = 0
     
-    if metrics["bert_score"] != -1.0:
-        final_score += metrics["bert_score"]
-        valid_metrics += 1
-        
-    # COMET is often raw, maybe we don't average it directly into a 0-100 percentage without normalization.
-    # We'll just display it.
+    if metrics["comet"] != -1.0:
+        # COMET scores are typically raw, but for the UI "score" we might want a 0-100 representation if possible.
+        # However, COMET is unbounded (though usually -1 to 1). 
+        # Let's just use the raw value * 100 for visibility, or keep it raw if it's standard.
+        # Standard COMET is often reported as is. But the UI expects 0-100 usually.
+        # Let's map it: 0.8 -> 80, etc.
+        final_score = metrics["comet"] * 100
+    elif metrics["bert_score"] != -1.0:
+        final_score = metrics["bert_score"] * 100
     
-    display_score = (final_score / valid_metrics * 100) if valid_metrics > 0 else 0.0
+    display_score = final_score
 
-    message = f"Translated {success_count} items. BERTScore: {metrics['bert_score']:.4f}, COMET: {metrics['comet']:.4f}"
+    message = f"Translated {success_count} items. BERTScore: {metrics.get('bert_score', -1):.4f}, COMET: {metrics.get('comet', -1):.4f}"
 
     return wrap_result(
         test_name="translation",
