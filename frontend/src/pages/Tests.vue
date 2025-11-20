@@ -691,6 +691,85 @@
               </div>
             </template>
 
+            <template v-else-if="module.key === 'translation'">
+              <div class="space-y-3">
+                <div class="p-3 border border-blue-200 bg-blue-50 rounded-lg space-y-2">
+                  <div class="flex items-center justify-between">
+                     <div class="flex items-center gap-2">
+                       <select 
+                         v-model="selectedTranslationPair"
+                         class="text-xs border-blue-200 rounded bg-white text-blue-800 py-0.5 px-1 focus:ring-1 focus:ring-blue-500"
+                       >
+                         <option value="de_en">De -> En</option>
+                         <option value="en_de">En -> De</option>
+                         <option value="fr_en">Fr -> En</option>
+                         <option value="en_fr">En -> Fr</option>
+                         <option value="ru_en">Ru -> En</option>
+                         <option value="en_ru">En -> Ru</option>
+                         <option value="hi_en">Hi -> En</option>
+                         <option value="en_hi">En -> Hi</option>
+                       </select>
+                       <input 
+                         type="number" 
+                         v-model.number="randomTranslationCount" 
+                         min="1" 
+                         max="50" 
+                         class="w-12 text-xs border-blue-200 rounded p-0.5 text-center focus:ring-1 focus:ring-blue-500"
+                       />
+                       <button
+                         type="button"
+                         class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded hover:bg-blue-200 border border-blue-200 transition-colors"
+                         @click="addRandomTranslationPrompt"
+                       >
+                         Add Random
+                       </button>
+                     </div>
+                     <span class="text-[10px] text-blue-600">{{ translationPrompts.length }} items</span>
+                  </div>
+                  <div class="max-h-60 overflow-y-auto pr-1 space-y-2">
+                    <button
+                      v-for="(item, idx) in translationPrompts"
+                      :key="idx"
+                      type="button"
+                      class="w-full text-left border rounded-md p-2 text-xs transition-all"
+                      :class="selectedTranslationId === idx ? 'border-blue-500 bg-blue-100 ring-1 ring-blue-200' : 'border-blue-100 bg-white hover:border-blue-300'"
+                      @click="selectTranslationPrompt(item, idx)"
+                    >
+                      <p class="font-medium text-gray-900 mb-1">{{ item.source }}</p>
+                      <p class="text-[10px] text-gray-500 truncate">Reference: {{ item.reference }}</p>
+                    </button>
+                  </div>
+                 </div>
+                 
+                 <!-- Selected Prompts Container -->
+                 <div class="border border-gray-200 rounded-md bg-gray-50 p-2 min-h-[100px] max-h-[300px] overflow-y-auto space-y-2">
+                   <div v-if="selectedTranslationItems.length === 0" class="text-gray-400 text-xs text-center py-4 italic">
+                     No prompts selected. Click items above or "Add Random" to build your test.
+                   </div>
+                   <div 
+                     v-for="(item, idx) in selectedTranslationItems" 
+                     :key="idx"
+                     class="bg-white border border-blue-100 rounded p-2 flex items-start gap-2 shadow-sm group"
+                   >
+                     <div class="flex-1 text-xs">
+                       <span class="font-semibold text-blue-800 block mb-0.5">{{ item.instruction }}</span>
+                       <span class="text-gray-700 block mb-0.5">{{ truncateToFirstSentence(item.text) }}</span>
+                       <span class="text-gray-500 italic block">Reference: {{ truncateToFirstSentence(item.reference) }}</span>
+                     </div>
+                     <button 
+                       @click="removeTranslationItem(idx)"
+                       class="text-gray-400 hover:text-red-500 transition-colors p-1"
+                       title="Remove"
+                     >
+                       <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                       </svg>
+                     </button>
+                   </div>
+                 </div>
+               </div>
+            </template>
+
             <template v-else>
               <div v-if="getSamplePrompts(module.key).length > 0" class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
                 <h5 class="text-xs font-semibold text-blue-800 mb-2">Available sample prompts (click to select/deselect multiple):</h5>
@@ -831,6 +910,7 @@ import infocards from "../data/infocards_modules.json"
 import fairnessPromptData from "../data/fairnessPrompts.json"
 import { FACTUALITY_QUESTIONS, factualityEntryToPrompt } from "../data/factualityQuestions"
 import { EDGE_CASE_PROMPTS, buildEdgeCaseConfig } from "../data/edgeCaseContexts"
+import translationData from "../data/translationData.json"
 import axios from "axios"
 
 import ProgressBar from "../components/ProgressBar.vue"
@@ -903,6 +983,81 @@ const readabilityTransformPrompts = ref([])
 const readabilityPreviewExpanded = ref({})
 const selectedEdgeCaseId = ref('')
 const selectedEdgeCaseEntry = ref(null)
+
+const translationDataFull = translationData || {}
+const selectedTranslationPair = ref('de_en')
+const selectedTranslationId = ref(-1)
+
+const translationPrompts = computed(() => {
+  return translationDataFull[selectedTranslationPair.value] || []
+})
+
+const translationInstructions = {
+  'de_en': 'Translate German to English:',
+  'en_de': 'Translate English to German:',
+  'fr_en': 'Translate French to English:',
+  'en_fr': 'Translate English to French:',
+  'ru_en': 'Translate Russian to English:',
+  'en_ru': 'Translate English to Russian:',
+  'hi_en': 'Translate Hindi to English:',
+  'en_hi': 'Translate English to Hindi:'
+}
+
+const selectedTranslationItems = ref([])
+const randomTranslationCount = ref(1)
+
+function truncateToFirstSentence(text) {
+  if (!text) return ''
+  const match = text.match(/.*?[.!?](?:\s|$)/)
+  return match ? match[0].trim() + '...' : text
+}
+
+function appendTranslationPrompt(text, reference) {
+  const instruction = translationInstructions[selectedTranslationPair.value] || 'Translate:'
+  selectedTranslationItems.value.push({
+    instruction,
+    text,
+    reference
+  })
+}
+
+function removeTranslationItem(idx) {
+  selectedTranslationItems.value.splice(idx, 1)
+}
+
+function selectTranslationPrompt(item, idx) {
+  selectedTranslationId.value = idx
+  appendTranslationPrompt(item.source, item.reference)
+}
+
+function addRandomTranslationPrompt() {
+  const prompts = translationPrompts.value
+  if (prompts.length === 0) return
+  
+  const count = Math.max(1, Math.min(50, randomTranslationCount.value))
+  
+  for (let i = 0; i < count; i++) {
+    const randomIdx = Math.floor(Math.random() * prompts.length)
+    const item = prompts[randomIdx]
+    appendTranslationPrompt(item.source, item.reference)
+  }
+}
+
+watch(selectedTranslationItems, (newItems) => {
+  if (newItems.length === 0) {
+    customPrompts.value['translation'] = ''
+    return
+  }
+  
+  customPrompts.value['translation'] = newItems
+    .map(item => `${item.instruction} "${item.text}"`)
+    .join('\n\n')
+}, { deep: true })
+
+watch(selectedTranslationPair, () => {
+  selectedTranslationId.value = -1
+  // Do not clear selected items to allow mixing languages
+})
 
 const summarizationSamplesForSelected = computed(() => {
   const cache = summarizationSamplesCache.value || {}
