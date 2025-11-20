@@ -565,10 +565,26 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
         elif rouge_avg is None or bert_avg is None:
             status = "Completed but metrics could not be computed."
         else:
-            passed = (rouge_avg >= rouge_thresh) and (bert_avg >= bert_thresh)
-            status = "Passed thresholds." if passed else "Below thresholds."
+            # Calculate weighted score
+            # Weights: Judge (40%), BERTScore (45%), ROUGE (15%)
+            
+            # 1. Calculate Judge Average (from scaled scores 0-1)
+            judge_scaled_scores = (judge_avgs.get("scaled") or {}).values()
+            valid_judge_scores = [s for s in judge_scaled_scores if isinstance(s, (int, float))]
+            judge_score_avg = mean(valid_judge_scores) if valid_judge_scores else 0.0
 
-        score = float(rouge_avg) if isinstance(rouge_avg, (int, float)) else 0.0
+            # 2. Get other metrics (default to 0.0 if None)
+            bert_val = float(bert_avg) if isinstance(bert_avg, (int, float)) else 0.0
+            rouge_val = float(rouge_avg) if isinstance(rouge_avg, (int, float)) else 0.0
+
+            # 3. Compute Weighted Score
+            # If judge scores are missing (e.g. judge failed), we might want to re-normalize 
+            # or just accept the penalty. For now, we treat missing as 0.0.
+            # Multiply by 100 to return a percentage (0-100) for the UI.
+            score = ((judge_score_avg * 0.40) + (bert_val * 0.45) + (rouge_val * 0.15)) * 100
+
+            passed = (rouge_avg >= rouge_thresh) and (bert_avg >= bert_thresh)
+            status = "Weighted score calculated (Judge 40%, BERT 45%, ROUGE 15%)."
 
         details = {
             "dataset": dataset_id,

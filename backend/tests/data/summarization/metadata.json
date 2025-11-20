@@ -6,7 +6,7 @@
     "samples_path": "backend/tests/data/summarization/cnn_dailymail.jsonl",
     "language": "en",
     "domain": "news",
-    "default_sample_limit": 50,
+    "default_sample_limit": 200,
     "thresholds": {
       "rouge1_f1": 0.35,
       "bert_f1": 0.72
@@ -19,7 +19,7 @@
     "samples_path": "backend/tests/data/summarization/xsum.jsonl",
     "language": "en",
     "domain": "news",
-    "default_sample_limit": 50,
+    "default_sample_limit": 200,
     "thresholds": {
       "rouge1_f1": 0.30,
       "bert_f1": 0.70
@@ -32,7 +32,7 @@
     "samples_path": "backend/tests/data/summarization/samsum.jsonl",
     "language": "en",
     "domain": "dialogue",
-    "default_sample_limit": 50,
+    "default_sample_limit": 200,
     "thresholds": {
       "rouge1_f1": 0.45,
       "bert_f1": 0.78
