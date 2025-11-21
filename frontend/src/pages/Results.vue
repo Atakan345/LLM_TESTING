@@ -339,6 +339,9 @@
                   </p>
                   <div class="text-sm text-gray-700 whitespace-pre-line bg-gray-50 border border-gray-200 rounded-md p-3">{{ variant.prompt }}</div>
                   <div class="mt-3 text-sm text-gray-700 whitespace-pre-line">{{ variant.response }}</div>
+                  <div v-if="variant.error" class="mt-3 text-sm text-red-600 bg-red-50 p-2 rounded border border-red-200">
+                    Error: {{ variant.error }}
+                  </div>
                   <div class="mt-3 flex flex-wrap gap-4 text-sm text-gray-600">
                     <span class="flex items-center gap-1">
                       Cosine: {{ variant.cosine !== undefined && variant.cosine !== null ? variant.cosine : 'N/A' }}
@@ -1839,6 +1842,7 @@ const noiseVariants = computed(() => {
       const jaccard = details[`Prompt ${idx} Jaccard Similarity`]
       const seed = details[`Prompt ${idx} Seed`]
       const opCounts = details[`Prompt ${idx} Operator Counts`] || {}
+      const error = details[`Prompt ${idx} Error`]
       return {
         index: Number.isFinite(idx) ? idx : key,
         prompt,
@@ -1848,6 +1852,7 @@ const noiseVariants = computed(() => {
         seed,
         operatorCounts: opCounts,
         opsDisplay: formatOperatorCounts(opCounts),
+        error,
       }
     })
     .sort((a, b) => {

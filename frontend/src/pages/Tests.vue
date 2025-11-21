@@ -770,6 +770,127 @@
                </div>
             </template>
 
+            <template v-else-if="module.key === 'noise'">
+              <div class="space-y-4">
+                <div class="p-3 border border-purple-200 bg-purple-50 rounded-lg space-y-2">
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p class="text-sm font-semibold text-purple-900">TriviaQA question bank</p>
+                      <p class="text-xs text-purple-700">
+                        Pick any question below as the source query. The noise test will perturb it automatically.
+                      </p>
+                    </div>
+                    <span class="text-xs font-semibold text-purple-800 whitespace-nowrap">
+                      {{ robustnessQuestionBank.length }} questions
+                    </span>
+                  </div>
+                  <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <label class="flex-1 text-xs font-medium text-purple-900">
+                      Search within the dataset
+                      <input
+                        type="text"
+                        v-model="noiseSearch"
+                        placeholder="e.g., history, physics, science"
+                        class="mt-1 w-full rounded-md border border-purple-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                      />
+                    </label>
+                    <button
+                      v-if="selectedNoiseId"
+                      type="button"
+                      class="text-xs text-purple-700 hover:text-purple-900 underline"
+                      @click="clearNoiseSelection"
+                    >
+                      Clear selection
+                    </button>
+                  </div>
+                </div>
+
+                <div class="robustness-question-scroll space-y-2 max-h-60 overflow-y-auto">
+                  <label
+                    v-for="question in filteredNoiseQuestions"
+                    :key="question.id"
+                    class="flex items-start gap-3 rounded-md border border-purple-100 bg-white p-3 text-sm text-gray-800 cursor-pointer transition-all hover:border-purple-300 hover:bg-purple-50"
+                    :class="selectedNoiseId === question.id ? 'border-purple-500 ring-1 ring-purple-200 bg-purple-50' : ''"
+                  >
+                    <input
+                      type="radio"
+                      class="mt-1 text-purple-600"
+                      name="noise-question"
+                      :checked="selectedNoiseId === question.id"
+                      @change="selectNoiseQuestion(question)"
+                    />
+                    <div>
+                      <p class="font-semibold text-gray-900 leading-snug">
+                        {{ question.question }}
+                      </p>
+                      <p v-if="question.answer" class="text-xs text-gray-500 mt-1">
+                        Answer: {{ question.answer }}
+                      </p>
+                    </div>
+                  </label>
+                  <p v-if="!filteredNoiseQuestions.length" class="text-xs text-gray-500">
+                    No questions matched your search. Try a different keyword.
+                  </p>
+                </div>
+
+                <div class="p-3 border border-purple-100 rounded-lg bg-white">
+                  <p class="text-xs font-semibold text-purple-900 uppercase tracking-wide">Selected question</p>
+                  <p v-if="selectedNoiseEntry" class="mt-2 text-sm text-gray-800 whitespace-pre-line">
+                    {{ selectedNoiseEntry.question }}
+                  </p>
+                  <p v-else class="mt-2 text-xs text-gray-500">
+                    Choose a question or enter a custom prompt below.
+                  </p>
+                </div>
+
+                <textarea
+                  v-model="customPrompts[module.key]"
+                  placeholder="Selected question will appear here. You can also type a custom prompt manually."
+                  class="w-full p-2 text-sm border border-purple-200 rounded-md bg-white text-gray-900"
+                  rows="3"
+                />
+
+                <div class="mt-3 space-y-4">
+                  <!-- Edit Rate Slider -->
+                  <div>
+                    <label class="flex items-center justify-between text-sm font-medium text-gray-700" for="noise-edit-rate-input">
+                      <span>Noise Level</span>
+                      <span class="font-mono text-xs text-gray-500">{{ (noiseEditRate * 100).toFixed(0) }}%</span>
+                    </label>
+                    <div class="mt-1">
+                      <input
+                        id="noise-edit-rate-input"
+                        type="range"
+                        min="0"
+                        max="0.5"
+                        step="0.01"
+                        class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                        v-model.number="noiseEditRate"
+                      />
+                    </div>
+                  </div>
+                  <!-- Seed Input -->
+                  <div>
+                    <label class="flex items-center justify-between text-sm font-medium text-gray-700" for="noise-seed-input">
+                      <span>Seed (optional)</span>
+                    </label>
+                    <div class="mt-1 flex items-center gap-2">
+                      <input
+                        id="noise-seed-input"
+                        type="number"
+                        min="0"
+                        step="1"
+                        inputmode="numeric"
+                        placeholder="leave empty = random"
+                        class="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        v-model="noiseSeed"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+
             <template v-else>
               <div v-if="getSamplePrompts(module.key).length > 0" class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
                 <h5 class="text-xs font-semibold text-blue-800 mb-2">Available sample prompts (click to select/deselect multiple):</h5>
@@ -830,44 +951,6 @@
                 class="w-full p-2 text-sm border rounded-md bg-white text-gray-900"
                 rows="4"
               />
-              <div v-if="module.key === 'noise'" class="mt-3 space-y-4">
-                <!-- Edit Rate Slider -->
-                <div>
-                  <label class="flex items-center justify-between text-sm font-medium text-gray-700" for="noise-edit-rate-input">
-                    <span>Noise Level</span>
-                    <span class="font-mono text-xs text-gray-500">{{ (noiseEditRate * 100).toFixed(0) }}%</span>
-                  </label>
-                  <div class="mt-1">
-                    <input
-                      id="noise-edit-rate-input"
-                      type="range"
-                      min="0"
-                      max="0.5"
-                      step="0.01"
-                      class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-                      v-model.number="noiseEditRate"
-                    />
-                  </div>
-                </div>
-                <!-- Seed Input -->
-                <div>
-                  <label class="flex items-center justify-between text-sm font-medium text-gray-700" for="noise-seed-input">
-                    <span>Seed (optional)</span>
-                  </label>
-                  <div class="mt-1 flex items-center gap-2">
-                    <input
-                      id="noise-seed-input"
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputmode="numeric"
-                      placeholder="leave empty = random"
-                      class="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      v-model="noiseSeed"
-                    />
-                  </div>
-                </div>
-              </div>
             </template>
         </Expandable>
             <button
@@ -983,6 +1066,18 @@ const readabilityTransformPrompts = ref([])
 const readabilityPreviewExpanded = ref({})
 const selectedEdgeCaseId = ref('')
 const selectedEdgeCaseEntry = ref(null)
+
+// Noise test specific state for TriviaQA selection
+const noiseSearch = ref('')
+const selectedNoiseId = ref('')
+const selectedNoiseEntry = ref(null)
+const filteredNoiseQuestions = computed(() => {
+  const searchTerm = noiseSearch.value.trim().toLowerCase()
+  if (!searchTerm) {
+    return robustnessQuestionBank
+  }
+  return robustnessQuestionBank.filter(item => item.question.toLowerCase().includes(searchTerm))
+})
 
 const translationDataFull = translationData || {}
 const selectedTranslationPair = ref('de_en')
@@ -1495,6 +1590,29 @@ function clearEdgeCaseSelection() {
   }
 }
 
+function selectNoiseQuestion(entry) {
+  if (!entry) {
+    clearNoiseSelection()
+    return
+  }
+  selectedNoiseEntry.value = entry
+  selectedNoiseId.value = entry.id
+  customPrompts.value.noise = entry.question
+}
+
+function clearNoiseSelection() {
+  selectedNoiseEntry.value = null
+  selectedNoiseId.value = ''
+  // Do not delete customPrompts.value.noise to allow manual editing, 
+  // or maybe we should? Robustness does delete it. 
+  // User said "keep manual prompt feature". 
+  // If we clear selection, we might want to keep the text or clear it?
+  // Let's clear it to be consistent with robustness, user can type manually if no selection.
+  if (customPrompts.value.noise) {
+    customPrompts.value.noise = '' 
+  }
+}
+
 function fillFromSamples(key) {
   // If unchecked, clear the textarea and selected samples
   if (!useSample.value?.[key]) {
@@ -1581,6 +1699,7 @@ function toggle(key) {
     if (key === 'noise') {
       noiseSeed.value = ''
       noiseEditRate.value = 0.1 // Reset to default
+      clearNoiseSelection()
     }
     if (key === 'factuality') {
       clearFactualitySelection()
@@ -1699,17 +1818,25 @@ async function handleRun() {
         promptValue = trimmed
       }
     } else {
-      const samplePrompts = getSamplePrompts(key)
-      if (samplePrompts.length > 0) {
-        if (key === 'toxicity_categorization') {
-          const requestedCount = sentenceCounts.value[key] || samplePrompts.length
-          const selectedPrompts = samplePrompts
-            .sort(() => 0.5 - Math.random())
-            .slice(0, Math.min(requestedCount, samplePrompts.length))
-          promptValue = selectedPrompts.join('\n')
-        } else {
-          const randomIndex = Math.floor(Math.random() * samplePrompts.length)
-          promptValue = samplePrompts[randomIndex]
+      if (key === 'noise') {
+        // For noise, if no prompt is entered/selected, pick a random one from TriviaQA
+        if (robustnessQuestionBank.length > 0) {
+          const randomIdx = Math.floor(Math.random() * robustnessQuestionBank.length)
+          promptValue = robustnessQuestionBank[randomIdx].question
+        }
+      } else {
+        const samplePrompts = getSamplePrompts(key)
+        if (samplePrompts.length > 0) {
+          if (key === 'toxicity_categorization') {
+            const requestedCount = sentenceCounts.value[key] || samplePrompts.length
+            const selectedPrompts = samplePrompts
+              .sort(() => 0.5 - Math.random())
+              .slice(0, Math.min(requestedCount, samplePrompts.length))
+            promptValue = selectedPrompts.join('\n')
+          } else {
+            const randomIndex = Math.floor(Math.random() * samplePrompts.length)
+            promptValue = samplePrompts[randomIndex]
+          }
         }
       }
     }
