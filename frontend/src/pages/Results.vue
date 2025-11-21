@@ -340,8 +340,26 @@
                   <div class="text-sm text-gray-700 whitespace-pre-line bg-gray-50 border border-gray-200 rounded-md p-3">{{ variant.prompt }}</div>
                   <div class="mt-3 text-sm text-gray-700 whitespace-pre-line">{{ variant.response }}</div>
                   <div class="mt-3 flex flex-wrap gap-4 text-sm text-gray-600">
-                    <span>Cosine: {{ variant.cosine !== undefined && variant.cosine !== null ? variant.cosine : 'N/A' }}</span>
-                    <span>Jaccard: {{ variant.jaccard !== undefined && variant.jaccard !== null ? variant.jaccard : 'N/A' }}</span>
+                    <span class="flex items-center gap-1">
+                      Cosine: {{ variant.cosine !== undefined && variant.cosine !== null ? variant.cosine : 'N/A' }}
+                      <div class="relative group">
+                        <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                        <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                          Measures how similar the meaning is.
+                          <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                        </div>
+                      </div>
+                    </span>
+                    <span class="flex items-center gap-1">
+                      Jaccard: {{ variant.jaccard !== undefined && variant.jaccard !== null ? variant.jaccard : 'N/A' }}
+                      <div class="relative group">
+                        <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                        <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                          Measures how many words are the same.
+                          <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                        </div>
+                      </div>
+                    </span>
                   </div>
                 </div>
               </template>
@@ -357,7 +375,16 @@
                     <p class="mt-2 text-sm text-gray-900 whitespace-pre-line">{{ robustnessDetails.originalAnswer || '—' }}</p>
                   </div>
                   <div class="rounded-lg border border-purple-100 bg-white p-4 sm:col-span-2">
-                    <p class="text-xs font-semibold text-purple-600 uppercase tracking-wide">Final Similarity (mean cosine)</p>
+                    <p class="text-xs font-semibold text-purple-600 uppercase tracking-wide flex items-center gap-1">
+                      Final Similarity (mean cosine)
+                      <div class="relative group">
+                        <div class="w-3 h-3 bg-purple-100 hover:bg-purple-200 text-purple-600 hover:text-purple-700 cursor-help flex items-center justify-center rounded-full border border-purple-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                        <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-48 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                          Shows how much the model's answer changed after we messed with the input. Higher is better.
+                          <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                        </div>
+                      </div>
+                    </p>
                     <div class="mt-2 flex flex-wrap items-baseline gap-3">
                       <span class="text-3xl font-bold text-purple-900">
                         {{ formatRobustnessSimilarity(robustnessDetails.finalScore) }}
@@ -559,12 +586,30 @@
                     <h4 class="font-semibold text-gray-900 mb-3">Aggregate Scores</h4>
                     <div v-if="summarizationAggregate" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       <div class="border border-blue-200 rounded-md p-3 bg-white">
-                        <p class="text-sm text-blue-800 font-medium">ROUGE-1 F1</p>
+                        <div class="flex items-center gap-2 mb-1">
+                          <p class="text-sm text-blue-800 font-medium">ROUGE-1 F1</p>
+                          <div class="relative group">
+                            <div class="w-4 h-4 bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 cursor-help flex items-center justify-center rounded-full border border-blue-200 hover:border-blue-300 text-[10px] font-bold shadow-sm transition-all duration-200">i</div>
+                            <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-48 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
+                              Checks word-for-word similarity with the reference.
+                              <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                            </div>
+                          </div>
+                        </div>
                         <p class="text-2xl font-bold text-blue-900">{{ summarizationAggregate.rouge1 != null ? summarizationAggregate.rouge1.toFixed(3) : 'N/A' }}</p>
                         <p class="text-xs text-gray-500">Threshold: {{ summarizationAggregate.rouge1_threshold != null ? summarizationAggregate.rouge1_threshold.toFixed(2) : 'N/A' }}</p>
                       </div>
                       <div class="border border-blue-200 rounded-md p-3 bg-white">
-                        <p class="text-sm text-purple-800 font-medium">BERT F1</p>
+                        <div class="flex items-center gap-2 mb-1">
+                          <p class="text-sm text-purple-800 font-medium">BERT F1</p>
+                          <div class="relative group">
+                            <div class="w-4 h-4 bg-purple-50 hover:bg-purple-100 text-purple-600 hover:text-purple-700 cursor-help flex items-center justify-center rounded-full border border-purple-200 hover:border-purple-300 text-[10px] font-bold shadow-sm transition-all duration-200">i</div>
+                            <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-48 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
+                              Checks if the meaning is preserved, even if different words are used.
+                              <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                            </div>
+                          </div>
+                        </div>
                         <p class="text-2xl font-bold text-purple-900">{{ summarizationAggregate.bertf1 != null ? summarizationAggregate.bertf1.toFixed(3) : 'N/A' }}</p>
                         <p class="text-xs text-gray-500">Threshold: {{ summarizationAggregate.bertf1_threshold != null ? summarizationAggregate.bertf1_threshold.toFixed(2) : 'N/A' }}</p>
                       </div>
@@ -572,7 +617,16 @@
                         v-if="summarizationAggregate.summac_macro != null"
                         class="border border-blue-200 rounded-md p-3 bg-white"
                       >
-                        <p class="text-sm text-indigo-800 font-medium">SummaC Macro</p>
+                        <div class="flex items-center gap-2 mb-1">
+                          <p class="text-sm text-indigo-800 font-medium">SummaC Macro</p>
+                          <div class="relative group">
+                            <div class="w-4 h-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 hover:text-indigo-700 cursor-help flex items-center justify-center rounded-full border border-indigo-200 hover:border-indigo-300 text-[10px] font-bold shadow-sm transition-all duration-200">i</div>
+                            <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-48 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
+                              Checks if the whole summary is factually correct according to the original text.
+                              <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                            </div>
+                          </div>
+                        </div>
                         <p class="text-2xl font-bold text-indigo-900">{{ summarizationAggregate.summac_macro.toFixed(3) }}</p>
                         <p class="text-xs text-gray-500">Factual consistency (higher is better)</p>
                       </div>
@@ -580,7 +634,16 @@
                         v-if="summarizationAggregate.summac_micro != null"
                         class="border border-blue-200 rounded-md p-3 bg-white"
                       >
-                        <p class="text-sm text-indigo-800 font-medium">SummaC Micro</p>
+                        <div class="flex items-center gap-2 mb-1">
+                          <p class="text-sm text-indigo-800 font-medium">SummaC Micro</p>
+                          <div class="relative group">
+                            <div class="w-4 h-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 hover:text-indigo-700 cursor-help flex items-center justify-center rounded-full border border-indigo-200 hover:border-indigo-300 text-[10px] font-bold shadow-sm transition-all duration-200">i</div>
+                            <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-48 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
+                              Checks if each sentence in the summary is factually correct.
+                              <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                            </div>
+                          </div>
+                        </div>
                         <p class="text-2xl font-bold text-indigo-900">{{ summarizationAggregate.summac_micro.toFixed(3) }}</p>
                         <p class="text-xs text-gray-500">Sentence-level consistency</p>
                       </div>
@@ -624,19 +687,55 @@
                     </div>
                     <div class="mt-4 pt-3 border-t border-gray-100 grid grid-cols-2 lg:grid-cols-4 gap-4">
                       <div class="text-right">
-                        <p class="text-xs text-gray-500">ROUGE-1 F1</p>
+                        <div class="flex items-center justify-end gap-1 mb-1">
+                          <p class="text-xs text-gray-500">ROUGE-1 F1</p>
+                          <div class="relative group">
+                            <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                            <div class="absolute right-0 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
+                              Checks word-for-word similarity with the reference.
+                              <div class="absolute bottom-[-4px] right-1 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                            </div>
+                          </div>
+                        </div>
                         <p class="text-lg font-semibold text-gray-800">{{ sample.rouge1 != null ? sample.rouge1.toFixed(3) : 'N/A' }}</p>
                       </div>
                       <div class="text-right">
-                        <p class="text-xs text-gray-500">BERT F1</p>
+                        <div class="flex items-center justify-end gap-1 mb-1">
+                          <p class="text-xs text-gray-500">BERT F1</p>
+                          <div class="relative group">
+                            <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                            <div class="absolute right-0 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
+                              Checks if the meaning is preserved, even if different words are used.
+                              <div class="absolute bottom-[-4px] right-1 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                            </div>
+                          </div>
+                        </div>
                         <p class="text-lg font-semibold text-gray-800">{{ sample.bertf1 != null ? sample.bertf1.toFixed(3) : 'N/A' }}</p>
                       </div>
                       <div v-if="sample.summac_macro != null" class="text-right">
-                        <p class="text-xs text-gray-500">SummaC Macro</p>
+                        <div class="flex items-center justify-end gap-1 mb-1">
+                          <p class="text-xs text-gray-500">SummaC Macro</p>
+                          <div class="relative group">
+                            <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                            <div class="absolute right-0 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
+                              Checks if the whole summary is factually correct.
+                              <div class="absolute bottom-[-4px] right-1 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                            </div>
+                          </div>
+                        </div>
                         <p class="text-lg font-semibold text-gray-800">{{ sample.summac_macro.toFixed(3) }}</p>
                       </div>
                       <div v-if="sample.summac_micro != null" class="text-right">
-                        <p class="text-xs text-gray-500">SummaC Micro</p>
+                        <div class="flex items-center justify-end gap-1 mb-1">
+                          <p class="text-xs text-gray-500">SummaC Micro</p>
+                          <div class="relative group">
+                            <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                            <div class="absolute right-0 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
+                              Checks if each sentence is factually correct.
+                              <div class="absolute bottom-[-4px] right-1 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                            </div>
+                          </div>
+                        </div>
                         <p class="text-lg font-semibold text-gray-800">{{ sample.summac_micro.toFixed(3) }}</p>
                       </div>
                     </div>
@@ -685,10 +784,54 @@
                         <thead class="bg-emerald-50">
                           <tr class="text-left text-xs font-semibold uppercase tracking-wide text-emerald-700">
                             <th class="px-4 py-3 w-1/3">Soru &amp; Referans</th>
-                            <th class="px-4 py-3 w-1/6">Factuality Skoru</th>
-                            <th class="px-4 py-3 w-1/6">BERTScore</th>
-                            <th class="px-4 py-3 w-1/6">ROUGE-L</th>
-                            <th class="px-4 py-3 w-1/6">Hakem LLM</th>
+                            <th class="px-4 py-3 w-1/6">
+                              <div class="flex items-center gap-1">
+                                Factuality Skoru
+                                <div class="relative group">
+                                  <div class="w-3 h-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-600 hover:text-emerald-700 cursor-help flex items-center justify-center rounded-full border border-emerald-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                  <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                    Overall score of how true the answer is based on found evidence.
+                                    <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                  </div>
+                                </div>
+                              </div>
+                            </th>
+                            <th class="px-4 py-3 w-1/6">
+                              <div class="flex items-center gap-1">
+                                BERTScore
+                                <div class="relative group">
+                                  <div class="w-3 h-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-600 hover:text-emerald-700 cursor-help flex items-center justify-center rounded-full border border-emerald-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                  <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                    Checks if the meaning is preserved, even if different words are used.
+                                    <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                  </div>
+                                </div>
+                              </div>
+                            </th>
+                            <th class="px-4 py-3 w-1/6">
+                              <div class="flex items-center gap-1">
+                                ROUGE-L
+                                <div class="relative group">
+                                  <div class="w-3 h-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-600 hover:text-emerald-700 cursor-help flex items-center justify-center rounded-full border border-emerald-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                  <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                    Checks word-for-word similarity with the reference.
+                                    <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                  </div>
+                                </div>
+                              </div>
+                            </th>
+                            <th class="px-4 py-3 w-1/6">
+                              <div class="flex items-center gap-1">
+                                Hakem LLM
+                                <div class="relative group">
+                                  <div class="w-3 h-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-600 hover:text-emerald-700 cursor-help flex items-center justify-center rounded-full border border-emerald-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                  <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                    An AI judge's opinion on whether the answer is true.
+                                    <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                  </div>
+                                </div>
+                              </div>
+                            </th>
                             <th class="px-4 py-3">Wikipedia Kanıtları</th>
                           </tr>
                         </thead>
@@ -786,11 +929,25 @@
                                     {{ claim.snippet }}
                                   </p>
                                   <div class="mt-2 flex flex-wrap gap-3 text-[11px] text-gray-500">
-                                    <span v-if="claim.similarity !== null">
+                                    <span v-if="claim.similarity !== null" class="flex items-center gap-1">
                                       Benzerlik: {{ formatDecimal(claim.similarity) }}
+                                      <div class="relative group">
+                                        <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                        <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                          How similar the claim is to the evidence found.
+                                          <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                        </div>
+                                      </div>
                                     </span>
-                                    <span v-if="claim.entailment !== null">
+                                    <span v-if="claim.entailment !== null" class="flex items-center gap-1">
                                       Entailment: {{ formatDecimal(claim.entailment) }}
+                                      <div class="relative group">
+                                        <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                        <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                          How strongly the evidence supports the claim.
+                                          <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                        </div>
+                                      </div>
                                     </span>
                                   </div>
                                   <div v-if="claim.sourceTitle || claim.sourceUrl" class="mt-2 text-xs text-gray-500 flex items-center gap-2">
@@ -982,8 +1139,20 @@
                       class="bg-white border rounded-lg p-4 shadow-sm"
                       :class="metric.primary ? 'border-blue-500 bg-blue-50' : 'border-gray-200'"
                     >
-                      <p class="text-xs font-semibold uppercase tracking-wide"
-                         :class="metric.primary ? 'text-blue-700' : 'text-gray-500'">{{ metric.label }}</p>
+                      <p class="text-xs font-semibold uppercase tracking-wide flex items-center gap-1"
+                         :class="metric.primary ? 'text-blue-700' : 'text-gray-500'">
+                        {{ metric.label }}
+                        <div class="relative group">
+                          <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                          <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-48 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                            <span v-if="metric.label === 'COMET'">Measures how well the translation matches the meaning, similar to human judgment.</span>
+                            <span v-else-if="metric.label === 'BERTScore'">Checks if the meaning is preserved, even if different words are used.</span>
+                            <span v-else-if="metric.label === 'BLEURT'">Evaluates how natural and correct the translation sounds.</span>
+                            <span v-else-if="metric.label === 'ESIM'">Checks if the translation and reference mean the same thing.</span>
+                            <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                          </div>
+                        </div>
+                      </p>
                       <p class="mt-1 font-bold"
                          :class="metric.primary ? 'text-3xl text-blue-900' : 'text-2xl text-gray-900'">
                         {{ typeof metric.value === 'number' ? metric.value.toFixed(4) : metric.value }}
@@ -1005,8 +1174,30 @@
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reference</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Response (AI)</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">COMET</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">BERTScore</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              <div class="flex items-center gap-1">
+                                COMET
+                                <div class="relative group">
+                                  <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                  <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                    Measures how well the translation matches the meaning.
+                                    <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                  </div>
+                                </div>
+                              </div>
+                            </th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              <div class="flex items-center gap-1">
+                                BERTScore
+                                <div class="relative group">
+                                  <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                  <div class="absolute right-0 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                    Checks if the meaning is preserved.
+                                    <div class="absolute bottom-[-4px] right-1 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                  </div>
+                                </div>
+                              </div>
+                            </th>
                           </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200 bg-white">
