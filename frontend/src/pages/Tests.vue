@@ -103,7 +103,7 @@
               </div>
 
               <!-- Use sample prompts toggle -->
-              <div v-if="module.key !== 'readability' && module.key !== 'edge_case'" class="flex items-center gap-2 mb-3">
+              <div v-if="module.key !== 'readability' && module.key !== 'edge_case' && module.key !== 'summarization' && module.key !== 'noise'" class="flex items-center gap-2 mb-3">
                 <label class="relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
@@ -406,14 +406,24 @@
                 <div>
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-semibold text-gray-700 uppercase tracking-wide">Examples</span>
-                    <button
-                      type="button"
-                      class="text-[11px] text-blue-600 hover:underline disabled:text-gray-400"
-                      :disabled="summarizationLoadingSamples || !selectedSummarizationDataset"
-                      @click="refreshSummarizationSamples"
-                    >
-                      Refresh
-                    </button>
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        class="inline-flex items-center justify-center rounded-md bg-blue-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                        :disabled="summarizationLoadingSamples || !summarizationSamplesForSelected.length"
+                        @click="selectRandomSummarizationSample"
+                      >
+                        Select random
+                      </button>
+                      <button
+                        type="button"
+                        class="text-[11px] text-blue-600 hover:underline disabled:text-gray-400"
+                        :disabled="summarizationLoadingSamples || !selectedSummarizationDataset"
+                        @click="refreshSummarizationSamples"
+                      >
+                        Refresh
+                      </button>
+                    </div>
                   </div>
                   <div class="mt-2">
                     <div v-if="summarizationLoadingSamples" class="text-xs text-gray-500">
@@ -794,14 +804,24 @@
                         class="mt-1 w-full rounded-md border border-purple-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
                       />
                     </label>
-                    <button
-                      v-if="selectedNoiseId"
-                      type="button"
-                      class="text-xs text-purple-700 hover:text-purple-900 underline"
-                      @click="clearNoiseSelection"
-                    >
-                      Clear selection
-                    </button>
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        class="inline-flex items-center justify-center rounded-md bg-purple-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-purple-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                        :disabled="!filteredNoiseQuestions.length"
+                        @click="selectRandomNoiseQuestion"
+                      >
+                        Select random
+                      </button>
+                      <button
+                        v-if="selectedNoiseId"
+                        type="button"
+                        class="text-xs text-purple-700 hover:text-purple-900 underline"
+                        @click="clearNoiseSelection"
+                      >
+                        Clear selection
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -1382,6 +1402,16 @@ function selectSummarizationSample(sampleId) {
   selectedSummarizationSample.value = sampleId
 }
 
+function selectRandomSummarizationSample() {
+  const samples = summarizationSamplesForSelected.value
+  if (!samples.length) return
+  
+  const randomIndex = Math.floor(Math.random() * samples.length)
+  const randomSample = samples[randomIndex]
+  selectedSummarizationSample.value = randomSample.id
+}
+
+
 async function refreshSummarizationDatasets() {
   summarizationSamplesCache.value = {}
   summarizationSampleDetailCache.value = {}
@@ -1599,6 +1629,16 @@ function selectNoiseQuestion(entry) {
   selectedNoiseId.value = entry.id
   customPrompts.value.noise = entry.question
 }
+
+function selectRandomNoiseQuestion() {
+  const questions = filteredNoiseQuestions.value
+  if (!questions.length) return
+  
+  const randomIndex = Math.floor(Math.random() * questions.length)
+  const randomQuestion = questions[randomIndex]
+  selectNoiseQuestion(randomQuestion)
+}
+
 
 function clearNoiseSelection() {
   selectedNoiseEntry.value = null
