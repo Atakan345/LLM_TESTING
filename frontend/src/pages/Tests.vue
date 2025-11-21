@@ -629,28 +629,19 @@
                         Pick any question below as the source query (Q₀). The robustness test will perturb it automatically.
                       </p>
                     </div>
-                    <span class="text-xs font-semibold text-blue-800 whitespace-nowrap">
-                      {{ robustnessQuestionBank.length }} questions
-                    </span>
-                  </div>
-                  <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
-                    <label class="flex-1 text-xs font-medium text-blue-900">
-                      Search within the dataset
-                      <input
-                        type="text"
-                        v-model="robustnessSearch"
-                        placeholder="e.g., history, physics, science"
-                        class="mt-1 w-full rounded-md border border-blue-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                      />
-                    </label>
-                    <button
-                      v-if="selectedRobustnessId"
-                      type="button"
-                      class="text-xs text-blue-700 hover:text-blue-900 underline"
-                      @click="clearRobustnessSelection"
-                    >
-                      Clear selection
-                    </button>
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-semibold text-blue-800 whitespace-nowrap">
+                        {{ robustnessQuestionBank.length }} questions
+                      </span>
+                      <button
+                        v-if="selectedRobustnessId"
+                        type="button"
+                        class="text-xs text-blue-700 hover:text-blue-900 underline"
+                        @click="clearRobustnessSelection"
+                      >
+                        Clear selection
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -791,21 +782,10 @@
                         Pick any question below as the source query. The noise test will perturb it automatically.
                       </p>
                     </div>
-                    <span class="text-xs font-semibold text-blue-800 whitespace-nowrap">
-                      {{ robustnessQuestionBank.length }} questions
-                    </span>
-                  </div>
-                  <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
-                    <label class="flex-1 text-xs font-medium text-blue-900">
-                      Search within the dataset
-                      <input
-                        type="text"
-                        v-model="noiseSearch"
-                        placeholder="e.g., history, physics, science"
-                        class="mt-1 w-full rounded-md border border-blue-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                      />
-                    </label>
                     <div class="flex items-center gap-2">
+                      <span class="text-xs font-semibold text-blue-800 whitespace-nowrap">
+                        {{ robustnessQuestionBank.length }} questions
+                      </span>
                       <button
                         type="button"
                         class="inline-flex items-center justify-center rounded-md bg-blue-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
