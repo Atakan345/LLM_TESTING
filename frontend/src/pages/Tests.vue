@@ -634,6 +634,14 @@
                         {{ robustnessQuestionBank.length }} questions
                       </span>
                       <button
+                        type="button"
+                        class="inline-flex items-center justify-center rounded-md bg-blue-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                        :disabled="!filteredRobustnessQuestions.length"
+                        @click="selectRandomRobustnessQuestion"
+                      >
+                        Select random
+                      </button>
+                      <button
                         v-if="selectedRobustnessId"
                         type="button"
                         class="text-xs text-blue-700 hover:text-blue-900 underline"
@@ -1261,6 +1269,15 @@ function selectRobustnessQuestion(entry) {
   selectedRobustnessId.value = entry.id
   customPrompts.value.robustness = entry.question
   expanded.value.robustness = true
+}
+
+function selectRandomRobustnessQuestion() {
+  const questions = filteredRobustnessQuestions.value
+  if (!questions.length) return
+  
+  const randomIndex = Math.floor(Math.random() * questions.length)
+  const randomQuestion = questions[randomIndex]
+  selectRobustnessQuestion(randomQuestion)
 }
 
 function clearRobustnessSelection() {
