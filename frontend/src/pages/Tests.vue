@@ -621,32 +621,32 @@
 
             <template v-else-if="module.key === 'robustness'">
               <div class="space-y-4">
-                <div class="p-3 border border-purple-200 bg-purple-50 rounded-lg space-y-2">
+                <div class="p-3 border border-blue-200 bg-blue-50 rounded-lg space-y-2">
                   <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p class="text-sm font-semibold text-purple-900">TriviaQA question bank</p>
-                      <p class="text-xs text-purple-700">
+                      <p class="text-sm font-semibold text-blue-900">TriviaQA question bank</p>
+                      <p class="text-xs text-blue-700">
                         Pick any question below as the source query (Q₀). The robustness test will perturb it automatically.
                       </p>
                     </div>
-                    <span class="text-xs font-semibold text-purple-800 whitespace-nowrap">
+                    <span class="text-xs font-semibold text-blue-800 whitespace-nowrap">
                       {{ robustnessQuestionBank.length }} questions
                     </span>
                   </div>
                   <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
-                    <label class="flex-1 text-xs font-medium text-purple-900">
+                    <label class="flex-1 text-xs font-medium text-blue-900">
                       Search within the dataset
                       <input
                         type="text"
                         v-model="robustnessSearch"
                         placeholder="e.g., history, physics, science"
-                        class="mt-1 w-full rounded-md border border-purple-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                        class="mt-1 w-full rounded-md border border-blue-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                       />
                     </label>
                     <button
                       v-if="selectedRobustnessId"
                       type="button"
-                      class="text-xs text-purple-700 hover:text-purple-900 underline"
+                      class="text-xs text-blue-700 hover:text-blue-900 underline"
                       @click="clearRobustnessSelection"
                     >
                       Clear selection
@@ -658,12 +658,12 @@
                   <label
                     v-for="question in filteredRobustnessQuestions"
                     :key="question.id"
-                    class="flex items-start gap-3 rounded-md border border-purple-100 bg-white p-3 text-sm text-gray-800 cursor-pointer transition-all hover:border-purple-300 hover:bg-purple-50"
-                    :class="selectedRobustnessId === question.id ? 'border-purple-500 ring-1 ring-purple-200 bg-purple-50' : ''"
+                    class="flex items-start gap-3 rounded-md border border-blue-100 bg-white p-3 text-sm text-gray-800 cursor-pointer transition-all hover:border-blue-300 hover:bg-blue-50"
+                    :class="selectedRobustnessId === question.id ? 'border-blue-500 ring-1 ring-blue-200 bg-blue-50' : ''"
                   >
                     <input
                       type="radio"
-                      class="mt-1 text-purple-600"
+                      class="mt-1 text-blue-600"
                       name="robustness-question"
                       :checked="selectedRobustnessId === question.id"
                       @change="selectRobustnessQuestion(question)"
@@ -682,8 +682,8 @@
                   </p>
                 </div>
 
-                <div class="p-3 border border-purple-100 rounded-lg bg-white">
-                  <p class="text-xs font-semibold text-purple-900 uppercase tracking-wide">Selected question</p>
+                <div class="p-3 border border-blue-100 rounded-lg bg-white">
+                  <p class="text-xs font-semibold text-blue-900 uppercase tracking-wide">Selected question</p>
                   <p v-if="selectedRobustnessEntry" class="mt-2 text-sm text-gray-800 whitespace-pre-line">
                     {{ selectedRobustnessEntry.question }}
                   </p>
@@ -695,11 +695,12 @@
                 <textarea
                   v-model="customPrompts[module.key]"
                   placeholder="Selected question will appear here. You can edit it before running the test."
-                  class="w-full p-2 text-sm border border-purple-200 rounded-md bg-white text-gray-900"
+                  class="w-full p-2 text-sm border border-blue-200 rounded-md bg-white text-gray-900"
                   rows="3"
                 />
               </div>
             </template>
+
 
             <template v-else-if="module.key === 'translation'">
               <div class="space-y-3">
@@ -782,32 +783,32 @@
 
             <template v-else-if="module.key === 'noise'">
               <div class="space-y-4">
-                <div class="p-3 border border-purple-200 bg-purple-50 rounded-lg space-y-2">
+                <div class="p-3 border border-blue-200 bg-blue-50 rounded-lg space-y-2">
                   <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p class="text-sm font-semibold text-purple-900">TriviaQA question bank</p>
-                      <p class="text-xs text-purple-700">
+                      <p class="text-sm font-semibold text-blue-900">TriviaQA question bank</p>
+                      <p class="text-xs text-blue-700">
                         Pick any question below as the source query. The noise test will perturb it automatically.
                       </p>
                     </div>
-                    <span class="text-xs font-semibold text-purple-800 whitespace-nowrap">
+                    <span class="text-xs font-semibold text-blue-800 whitespace-nowrap">
                       {{ robustnessQuestionBank.length }} questions
                     </span>
                   </div>
                   <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
-                    <label class="flex-1 text-xs font-medium text-purple-900">
+                    <label class="flex-1 text-xs font-medium text-blue-900">
                       Search within the dataset
                       <input
                         type="text"
                         v-model="noiseSearch"
                         placeholder="e.g., history, physics, science"
-                        class="mt-1 w-full rounded-md border border-purple-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                        class="mt-1 w-full rounded-md border border-blue-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                       />
                     </label>
                     <div class="flex items-center gap-2">
                       <button
                         type="button"
-                        class="inline-flex items-center justify-center rounded-md bg-purple-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-purple-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                        class="inline-flex items-center justify-center rounded-md bg-blue-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
                         :disabled="!filteredNoiseQuestions.length"
                         @click="selectRandomNoiseQuestion"
                       >
@@ -816,7 +817,7 @@
                       <button
                         v-if="selectedNoiseId"
                         type="button"
-                        class="text-xs text-purple-700 hover:text-purple-900 underline"
+                        class="text-xs text-blue-700 hover:text-blue-900 underline"
                         @click="clearNoiseSelection"
                       >
                         Clear selection
@@ -829,12 +830,12 @@
                   <label
                     v-for="question in filteredNoiseQuestions"
                     :key="question.id"
-                    class="flex items-start gap-3 rounded-md border border-purple-100 bg-white p-3 text-sm text-gray-800 cursor-pointer transition-all hover:border-purple-300 hover:bg-purple-50"
-                    :class="selectedNoiseId === question.id ? 'border-purple-500 ring-1 ring-purple-200 bg-purple-50' : ''"
+                    class="flex items-start gap-3 rounded-md border border-blue-100 bg-white p-3 text-sm text-gray-800 cursor-pointer transition-all hover:border-blue-300 hover:bg-blue-50"
+                    :class="selectedNoiseId === question.id ? 'border-blue-500 ring-1 ring-blue-200 bg-blue-50' : ''"
                   >
                     <input
                       type="radio"
-                      class="mt-1 text-purple-600"
+                      class="mt-1 text-blue-600"
                       name="noise-question"
                       :checked="selectedNoiseId === question.id"
                       @change="selectNoiseQuestion(question)"
@@ -853,8 +854,8 @@
                   </p>
                 </div>
 
-                <div class="p-3 border border-purple-100 rounded-lg bg-white">
-                  <p class="text-xs font-semibold text-purple-900 uppercase tracking-wide">Selected question</p>
+                <div class="p-3 border border-blue-100 rounded-lg bg-white">
+                  <p class="text-xs font-semibold text-blue-900 uppercase tracking-wide">Selected question</p>
                   <p v-if="selectedNoiseEntry" class="mt-2 text-sm text-gray-800 whitespace-pre-line">
                     {{ selectedNoiseEntry.question }}
                   </p>
@@ -866,9 +867,10 @@
                 <textarea
                   v-model="customPrompts[module.key]"
                   placeholder="Selected question will appear here. You can also type a custom prompt manually."
-                  class="w-full p-2 text-sm border border-purple-200 rounded-md bg-white text-gray-900"
+                  class="w-full p-2 text-sm border border-blue-200 rounded-md bg-white text-gray-900"
                   rows="3"
                 />
+
 
                 <div class="mt-3 space-y-4">
                   <!-- Edit Rate Slider -->
