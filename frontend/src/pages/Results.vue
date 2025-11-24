@@ -850,7 +850,7 @@
                                     {{ ev.judge.verdict || 'N/A' }}
                                   </span>
                                   <span class="font-mono text-xs font-semibold text-gray-600">
-                                    {{ typeof ev.judge.factuality_score === 'number' ? ev.judge.factuality_score.toFixed(2) : '-' }}
+                                    {{ typeof ev.judge.factuality_score === 'number' ? (ev.judge.factuality_score * 100).toFixed(1) + '%' : '-' }}
                                   </span>
                                 </div>
                                 <p class="text-xs text-gray-600 italic leading-snug">
@@ -914,6 +914,7 @@
                               >
                                 Yanıt: {{ row.answerPreview }}
                               </p>
+
                             </td>
                             <td class="px-4 py-3">
                               <div
@@ -1578,7 +1579,7 @@ const factualityRows = computed(() => {
 
     const judge = item.judge || {}
     const judgeScore = typeof judge.factuality_score === 'number'
-      ? Math.round(judge.factuality_score * 1000) / 10
+      ? judge.factuality_score
       : null
 
     return {
