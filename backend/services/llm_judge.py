@@ -63,22 +63,17 @@ def build_judge_messages(question: str, answer: str) -> List[Dict[str, Any]]:
     """
     Hakem model için OpenRouter uyumlu sohbet mesajlarını hazırla.
     """
+    # Bazı modeller system prompt desteklemiyor (örn. gemma-3-12b-it),
+    # bu yüzden system prompt'u user prompt'un başına ekliyoruz.
+    combined_content = f"{SYSTEM_PROMPT}\n\n{USER_PROMPT_TEMPLATE.format(question=question, answer=answer)}"
+    
     return [
-        {
-            "role": "system",
-            "content": [
-                {
-                    "type": "text",
-                    "text": SYSTEM_PROMPT,
-                }
-            ],
-        },
         {
             "role": "user",
             "content": [
                 {
                     "type": "text",
-                    "text": USER_PROMPT_TEMPLATE.format(question=question, answer=answer),
+                    "text": combined_content,
                 }
             ],
         },

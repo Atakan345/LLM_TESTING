@@ -775,122 +775,99 @@
 
               <template v-else-if="isFactualitySelected">
                 <div class="space-y-6">
+                  <!-- Aggregate Scores -->
+                  <div v-if="factualityAggregate" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div
+                      v-for="metric in factualityAggregate"
+                      :key="metric.label"
+                      class="bg-white border rounded-lg p-4 shadow-sm"
+                      :class="metric.primary ? 'border-blue-500 bg-blue-50' : 'border-gray-200'"
+                    >
+                      <p class="text-xs font-semibold uppercase tracking-wide flex items-center gap-1"
+                         :class="metric.primary ? 'text-blue-700' : 'text-gray-500'">
+                        {{ metric.label }}
+                        <div class="relative group">
+                          <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                          <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-48 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                            {{ metric.desc }}
+                            <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                          </div>
+                        </div>
+                      </p>
+                      <p class="mt-1 font-bold"
+                         :class="metric.primary ? 'text-3xl text-blue-900' : 'text-2xl text-gray-900'">
+                        {{ metric.value !== null ? metric.value.toFixed(4) : 'N/A' }}
+                      </p>
+                      <p v-if="metric.primary" class="text-xs text-blue-600 mt-1 font-medium">Primary Metric</p>
+                    </div>
+                  </div>
+
                   <div class="bg-white border border-gray-200 rounded-lg shadow-sm">
                     <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex justify-between items-center rounded-t-lg">
                       <h4 class="font-semibold text-gray-900">Factuality Değerlendirmeleri</h4>
-                      <span class="text-xs text-gray-500 font-medium">
-                        {{ factualityRows.length }} soru
+                      <span class="text-xs text-gray-500" v-if="selectedTest.details?.evaluations">
+                        {{ selectedTest.details.evaluations.length }} Kayıt
                       </span>
                     </div>
-                    <div v-if="factualityRows.length" class="overflow-x-auto">
-                      <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                          <tr class="text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            <th class="px-4 py-3 w-1/3">Soru &amp; Referans</th>
-                            <th class="px-4 py-3 w-1/6">
-                              <div class="flex items-center gap-1">
-                                BERTScore
-                                <div class="relative group">
-                                  <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                  <div class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
-                                    Checks if the meaning is preserved, even if different words are used.
-                                    <div class="absolute top-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
-                                  </div>
-                                </div>
-                              </div>
-                            </th>
-                            <th class="px-4 py-3 w-1/6">
-                              <div class="flex items-center gap-1">
-                                ROUGE-L
-                                <div class="relative group">
-                                  <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                  <div class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
-                                    Checks word-for-word similarity with the reference.
-                                    <div class="absolute top-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
-                                  </div>
-                                </div>
-                              </div>
-                            </th>
-                            <th class="px-4 py-3 w-1/6">
-                              <div class="flex items-center gap-1">
-                                Hakem LLM
-                                <div class="relative group">
-                                  <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                  <div class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
-                                    An AI judge's opinion on whether the answer is true.
-                                    <div class="absolute top-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
-                                  </div>
-                                </div>
-                              </div>
-                            </th>
+                    <div class="overflow-x-auto">
+                      <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                          <tr>
+                            <th class="px-4 py-3 text-left w-1/2">Soru & Referans</th>
+                            <th class="px-4 py-3 text-left">BERTScore</th>
+                            <th class="px-4 py-3 text-left">ROUGE-L</th>
+                            <th class="px-4 py-3 text-left">Hakem LLM</th>
                           </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-100 text-sm text-gray-700">
-                          <tr
-                            v-for="row in factualityRows"
-                            :key="row.id"
-                            class="align-top hover:bg-gray-50 transition-colors"
-                          >
-                            <td class="px-4 py-4 space-y-2">
-                              <p class="font-semibold text-gray-900 leading-snug">
-                                {{ row.question || '—' }}
-                              </p>
-                              <div v-if="row.reference" class="text-xs text-gray-500 bg-gray-50 p-2 rounded border border-gray-100">
-                                <span class="font-medium text-gray-700 block mb-1">Referans:</span>
-                                {{ row.reference }}
+                        <tbody class="divide-y divide-gray-100 bg-white">
+                          <tr v-for="(ev, idx) in selectedTest.details?.evaluations || []" :key="idx" class="hover:bg-gray-50">
+                            <td class="px-4 py-3 align-top">
+                              <p class="font-semibold text-gray-900 mb-1">{{ ev.question }}</p>
+                              <div class="text-xs text-gray-500 bg-gray-50 p-2 rounded border border-gray-100 mb-2">
+                                <span class="font-medium text-gray-700">Referans:</span> {{ ev.reference || 'Yok' }}
                               </div>
-                              <details v-if="row.answer" class="text-xs text-gray-500">
-                                <summary class="cursor-pointer text-blue-600 hover:text-blue-800 font-medium">Model cevabını göster</summary>
-                                <div class="mt-2 whitespace-pre-line text-gray-700 bg-blue-50 p-2 rounded border border-blue-100">
-                                  {{ row.answer }}
-                                </div>
-                              </details>
-                            </td>
-                            <td class="px-4 py-4">
-                              <div v-if="row.bertScore !== null" class="space-y-1">
-                                <span class="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-xs font-semibold border border-indigo-100">
-                                  {{ formatPercent(row.bertScore * 100) }}
-                                </span>
-                                <p class="text-[11px] text-gray-500">BERTScore (F1)</p>
+                              <div class="text-sm text-gray-800">
+                                <span class="font-medium text-blue-600">Cevap:</span> {{ ev.answer }}
                               </div>
-                              <p v-else-if="row.reference" class="text-xs text-gray-400 italic">Skor hesaplanamadı</p>
-                              <p v-else class="text-xs text-gray-400 italic">Referans yok</p>
                             </td>
-                            <td class="px-4 py-4">
-                              <div v-if="row.rougeL !== null" class="space-y-1">
-                                <span class="inline-flex items-center rounded-full bg-pink-50 text-pink-700 px-3 py-1 text-xs font-semibold border border-pink-100">
-                                  {{ formatPercent(row.rougeL * 100) }}
-                                </span>
-                                <p class="text-[11px] text-gray-500">ROUGE-L (F1)</p>
-                              </div>
-                              <p v-else-if="row.reference" class="text-xs text-gray-400 italic">Skor hesaplanamadı</p>
-                              <p v-else class="text-xs text-gray-400 italic">Referans yok</p>
+                            <td class="px-4 py-3 align-top font-mono text-gray-700">
+                              {{ typeof ev.bert_score === 'number' ? ev.bert_score.toFixed(4) : '-' }}
                             </td>
-                            <td class="px-4 py-4">
-                              <div v-if="row.judgeScore !== null || row.judgeVerdict" class="space-y-2">
-                                <div
-                                  v-if="row.judgeScore !== null"
-                                  class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100"
-                                >
-                                  Hakem: {{ formatPercent(row.judgeScore) }}
+                            <td class="px-4 py-3 align-top font-mono text-gray-700">
+                              {{ typeof ev.rouge_l === 'number' ? ev.rouge_l.toFixed(4) : '-' }}
+                            </td>
+                            <td class="px-4 py-3 align-top">
+                              <div v-if="ev.judge">
+                                <div class="flex items-center gap-2 mb-1">
+                                  <span 
+                                    class="px-2 py-0.5 rounded text-xs font-bold"
+                                    :class="{
+                                      'bg-green-100 text-green-700': ev.judge.verdict === 'supported',
+                                      'bg-yellow-100 text-yellow-700': ev.judge.verdict === 'partially_supported',
+                                      'bg-red-100 text-red-700': ev.judge.verdict === 'incorrect'
+                                    }"
+                                  >
+                                    {{ ev.judge.verdict || 'N/A' }}
+                                  </span>
+                                  <span class="font-mono text-xs font-semibold text-gray-600">
+                                    {{ typeof ev.judge.factuality_score === 'number' ? ev.judge.factuality_score.toFixed(2) : '-' }}
+                                  </span>
                                 </div>
-                                <div v-if="row.judgeVerdict" class="text-xs">
-                                  <span class="font-semibold text-gray-700">Verdict:</span>
-                                  <span class="uppercase tracking-wide text-gray-600 ml-1">{{ row.judgeVerdict }}</span>
-                                </div>
-                                <p v-if="row.judgeReason" class="text-xs text-gray-500 italic border-l-2 border-gray-300 pl-2">
-                                  "{{ row.judgeReason }}"
+                                <p class="text-xs text-gray-600 italic leading-snug">
+                                  {{ ev.judge.reasoning || '' }}
                                 </p>
                               </div>
-                              <p v-else class="text-xs text-gray-400 italic">Hakem değerlendirmesi yok</p>
+                              <span v-else class="text-gray-400 text-xs">-</span>
+                            </td>
+                          </tr>
+                          <tr v-if="!selectedTest.details?.evaluations?.length">
+                            <td colspan="4" class="px-4 py-8 text-center text-gray-500">
+                              Henüz değerlendirme sonucu yok.
                             </td>
                           </tr>
                         </tbody>
                       </table>
                     </div>
-                    <p v-else class="px-4 py-3 text-sm text-gray-500">
-                      Factuality için detaylı kayıt bulunamadı.
-                    </p>
                   </div>
                 </div>
               </template>
@@ -1445,9 +1422,7 @@ const readabilityRows = computed(() => {
           numericScore = parsed
         }
       }
-      if (numericScore !== null) {
-        numericScore = Math.round(numericScore * 100) / 100
-      }
+
       const displayScore =
         numericScore !== null
           ? numericScore
@@ -1471,6 +1446,55 @@ const readabilityRows = computed(() => {
         avgSyllablesPerWord: metrics.avgSyllablesPerWord || 'N/A',
       }
     })
+})
+
+const factualityAggregate = computed(() => {
+  if (!isFactualitySelected.value) return null
+  const evaluations = selectedTest.value?.details?.evaluations || []
+  if (!Array.isArray(evaluations) || evaluations.length === 0) return null
+
+  let totalBert = 0
+  let countBert = 0
+  let totalRouge = 0
+  let countRouge = 0
+  let totalJudge = 0
+  let countJudge = 0
+
+  evaluations.forEach(ev => {
+    if (typeof ev.bert_score === 'number') {
+      totalBert += ev.bert_score
+      countBert++
+    }
+    if (typeof ev.rouge_l === 'number') {
+      totalRouge += ev.rouge_l
+      countRouge++
+    }
+    if (ev.judge && typeof ev.judge.factuality_score === 'number') {
+      totalJudge += ev.judge.factuality_score
+      countJudge++
+    }
+  })
+
+  return [
+    { 
+      label: 'BERTScore', 
+      value: countBert ? (totalBert / countBert) : null, 
+      primary: true,
+      desc: 'Checks if the meaning is preserved.'
+    },
+    { 
+      label: 'ROUGE-L', 
+      value: countRouge ? (totalRouge / countRouge) : null, 
+      primary: false,
+      desc: 'Measures structural similarity.'
+    },
+    { 
+      label: 'Hakem LLM', 
+      value: countJudge ? (totalJudge / countJudge) : null, 
+      primary: false,
+      desc: 'AI Judge evaluation score.'
+    }
+  ]
 })
 
 const summarizationDetails = computed(() => {

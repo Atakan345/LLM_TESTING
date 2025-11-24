@@ -509,6 +509,7 @@ def evaluate_factuality(
 
     judge_result: Optional[JudgeResult] = None
     if judge_api_key and judge_url:
+        print(f"DEBUG: Attempting judge evaluation with model {judge_model} on {judge_url}")
         judge_result = run_judge_evaluation(
             question,
             answer,
@@ -519,6 +520,9 @@ def evaluate_factuality(
             max_tokens=judge_max_tokens,
             max_retries=judge_max_retries,
         )
+        print(f"DEBUG: Judge result: {judge_result}")
+    else:
+        print("DEBUG: Skipping judge evaluation (missing api_key or url)")
 
     if not claims:
         logger.info("No claims extracted from answer; returning empty evaluation.")
@@ -727,7 +731,7 @@ def compute_rouge_l(reference: str, candidate: str) -> Optional[float]:
 
 DEFAULT_MAX_TOKENS = 256
 PASS_THRESHOLD = 0.60
-JUDGE_MODEL = "meta-llama/llama-4-scout:free"
+JUDGE_MODEL = "google/gemma-3-12b-it:free"
 MODEL_ANSWER_PROMPT = (
     "You are a factual QA assistant. Provide only the answer without any additional text. "
     "Do not add extra commentary.\n"
