@@ -303,66 +303,106 @@
             <!-- Detail cards -->
             <div v-if="selectedTest.details" class="space-y-4">
               <template v-if="isNoiseSelected">
-                <div v-if="noiseMetrics.length" class="grid gap-3 sm:grid-cols-2">
+                <div v-if="noiseMetrics.length" class="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div
                     v-for="metric in noiseMetrics"
                     :key="metric.label"
-                    class="rounded-lg border border-purple-100 bg-purple-50 p-4"
+                    class="bg-white border rounded-lg p-4 shadow-sm"
+                    :class="metric.primary ? 'border-blue-500 bg-blue-50' : 'border-gray-200'"
                   >
-                    <p class="text-xs font-semibold uppercase tracking-wide text-purple-500">{{ metric.label }}</p>
-                    <p class="mt-1 text-lg font-semibold text-purple-900">{{ metric.value }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide flex items-center gap-1"
+                       :class="metric.primary ? 'text-blue-700' : 'text-gray-500'">
+                      {{ metric.label }}
+                    </p>
+                    <p class="mt-1 font-bold"
+                       :class="metric.primary ? 'text-3xl text-blue-900' : 'text-2xl text-gray-900'">
+                      {{ metric.value }}
+                    </p>
                   </div>
                 </div>
 
-                <div
-                  v-for="section in noiseTextSections"
-                  :key="section.label"
-                  class="border border-gray-100 rounded-lg p-4 bg-gray-50"
-                >
-                  <p class="font-semibold text-gray-900 mb-1">{{ section.label }}</p>
-                  <div class="text-gray-700 whitespace-pre-line text-sm">{{ section.value }}</div>
+                <!-- Noise Overview (Original Prompt & Answer) -->
+                <div v-if="noiseTextSections.length" class="bg-white border border-gray-200 rounded-lg shadow-sm p-4">
+                  <h4 class="font-semibold text-gray-900 mb-3">Test Overview</h4>
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <div
+                      v-for="section in noiseTextSections"
+                      :key="section.label"
+                      class="rounded-lg border border-gray-100 bg-gray-50 p-3"
+                    >
+                      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">{{ section.label }}</p>
+                      <div class="text-sm text-gray-800 whitespace-pre-line">{{ section.value }}</div>
+                    </div>
+                  </div>
                 </div>
 
-                <div
-                  v-for="variant in noiseVariants"
-                  :key="variant.index"
-                  class="border border-gray-200 rounded-lg p-4 bg-white shadow-sm"
-                >
-                  <div class="flex items-center justify-between mb-2">
-                    <p class="font-semibold text-gray-900">Noisy Prompt {{ variant.index }}</p>
+                <!-- Noise Variants Table -->
+                <div class="bg-white border border-gray-200 rounded-lg shadow-sm">
+                  <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex justify-between items-center rounded-t-lg">
+                    <h4 class="font-semibold text-gray-900">Noise Test Details</h4>
+                    <span class="text-xs text-gray-500">{{ noiseVariants.length }} Variants</span>
                   </div>
-                  <p v-if="variant.seed !== undefined && variant.seed !== null || variant.opsDisplay" class="text-xs text-gray-500 mb-2">
-                    <span v-if="variant.seed !== undefined && variant.seed !== null">Seed: {{ variant.seed }}</span>
-                    <span v-if="variant.seed === undefined || variant.seed === null">Seed: —</span>
-                    <span v-if="variant.opsDisplay"> • Ops: {{ variant.opsDisplay }}
-                    </span>
-                  </p>
-                  <div class="text-sm text-gray-700 whitespace-pre-line bg-gray-50 border border-gray-200 rounded-md p-3">{{ variant.prompt }}</div>
-                  <div class="mt-3 text-sm text-gray-700 whitespace-pre-line">{{ variant.response }}</div>
-                  <div v-if="variant.error" class="mt-3 text-sm text-red-600 bg-red-50 p-2 rounded border border-red-200">
-                    Error: {{ variant.error }}
-                  </div>
-                  <div class="mt-3 flex flex-wrap gap-4 text-sm text-gray-600">
-                    <span class="flex items-center gap-1">
-                      Cosine: {{ variant.cosine !== undefined && variant.cosine !== null ? variant.cosine : 'N/A' }}
-                      <div class="relative group">
-                        <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                        <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
-                          Measures how similar the meaning is.
-                          <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
-                        </div>
-                      </div>
-                    </span>
-                    <span class="flex items-center gap-1">
-                      Jaccard: {{ variant.jaccard !== undefined && variant.jaccard !== null ? variant.jaccard : 'N/A' }}
-                      <div class="relative group">
-                        <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                        <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
-                          Measures how many words are the same.
-                          <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
-                        </div>
-                      </div>
-                    </span>
+                  <div class="overflow-x-auto rounded-b-lg">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                      <thead class="bg-gray-50">
+                        <tr>
+                          <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-24">Variant</th>
+                          <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Noisy Prompt</th>
+                          <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Response (AI)</th>
+                          <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <div class="flex items-center gap-1">
+                              Cosine
+                              <div class="relative group">
+                                <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                <div class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-50 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                  Measures how similar the meaning is.
+                                  <div class="absolute top-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
+                                </div>
+                              </div>
+                            </div>
+                          </th>
+                          <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <div class="flex items-center gap-1">
+                              Jaccard
+                              <div class="relative group">
+                                <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                <div class="absolute right-0 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-50 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                  Measures word overlap.
+                                  <div class="absolute top-[-4px] right-2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
+                                </div>
+                              </div>
+                            </div>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-gray-200 bg-white">
+                        <tr v-for="variant in noiseVariants" :key="variant.index" class="hover:bg-gray-50">
+                          <td class="px-4 py-3 align-top">
+                            <div class="font-medium text-gray-900">#{{ variant.index }}</div>
+                            <div v-if="variant.seed !== undefined && variant.seed !== null" class="text-xs text-gray-500 mt-1">
+                              Seed: {{ variant.seed }}
+                            </div>
+                            <div v-if="variant.opsDisplay" class="text-xs text-purple-600 mt-1 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-100 inline-block">
+                              {{ variant.opsDisplay }}
+                            </div>
+                          </td>
+                          <td class="px-4 py-3 align-top">
+                            <p class="text-gray-900 whitespace-pre-wrap text-sm">{{ variant.prompt }}</p>
+                          </td>
+                          <td class="px-4 py-3 align-top">
+                            <p v-if="variant.response" class="text-gray-900 whitespace-pre-wrap text-sm">{{ variant.response }}</p>
+                            <p v-else-if="variant.error" class="text-red-600 text-xs italic bg-red-50 p-1 rounded border border-red-100">Error: {{ variant.error }}</p>
+                            <p v-else class="text-gray-400 italic text-xs">No output</p>
+                          </td>
+                          <td class="px-4 py-3 align-top font-mono text-sm text-gray-700">
+                            {{ variant.cosine !== undefined && variant.cosine !== null ? variant.cosine : '-' }}
+                          </td>
+                          <td class="px-4 py-3 align-top font-mono text-sm text-gray-700">
+                            {{ variant.jaccard !== undefined && variant.jaccard !== null ? variant.jaccard : '-' }}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               </template>

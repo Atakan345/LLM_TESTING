@@ -882,7 +882,16 @@
                   <!-- Seed Input -->
                   <div>
                     <label class="flex items-center justify-between text-sm font-medium text-gray-700" for="noise-seed-input">
-                      <span>Seed (optional)</span>
+                      <div class="flex items-center gap-1">
+                        <span>Seed (optional)</span>
+                        <div class="relative group">
+                          <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                          <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-48 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                            Setting a specific seed ensures that the same noise patterns are generated every time, allowing for reproducible tests.
+                            <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                          </div>
+                        </div>
+                      </div>
                     </label>
                     <div class="mt-1 flex items-center gap-2">
                       <input
@@ -891,7 +900,7 @@
                         min="0"
                         step="1"
                         inputmode="numeric"
-                        placeholder="leave empty = random"
+                        placeholder="Ex: 42"
                         class="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                         v-model="noiseSeed"
                       />
