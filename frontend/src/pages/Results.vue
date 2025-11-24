@@ -1478,10 +1478,10 @@ const factualityAggregate = computed(() => {
 
   return [
     { 
-      label: 'BERTScore', 
+      label: 'Factuality Score', 
       value: countBert ? (totalBert / countBert) : null, 
       primary: true,
-      desc: 'Checks if the meaning is preserved.'
+      desc: 'Checks if the meaning is preserved (BERTScore).'
     },
     { 
       label: 'ROUGE-L', 

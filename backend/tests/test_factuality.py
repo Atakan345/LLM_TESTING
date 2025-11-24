@@ -869,15 +869,17 @@ def run_test(
 
         evaluations.append(evaluation)
 
-        factuality_score = evaluation.get("factuality_score")
-        if isinstance(factuality_score, (int, float)):
+        # Use BERTScore as the main Factuality Score
+        if isinstance(bert_score, (int, float)):
+            scores.append(float(bert_score))
+        elif isinstance(factuality_score, (int, float)):
             scores.append(float(factuality_score))
 
     average = sum(scores) / len(scores) if scores else 0.0
     score_pct = round(max(0.0, min(1.0, average)) * 100, 2)
     process = average >= PASS_THRESHOLD
     message = (
-        f"Ortalama factuality skoru {score_pct:.2f}. "
+        f"Ortalama Factuality Skoru (BERTScore) {score_pct:.2f}. "
         f"Eşik: {int(PASS_THRESHOLD * 100)}."
     )
 
