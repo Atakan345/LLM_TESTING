@@ -789,18 +789,6 @@
                             <th class="px-4 py-3 w-1/3">Soru &amp; Referans</th>
                             <th class="px-4 py-3 w-1/6">
                               <div class="flex items-center gap-1">
-                                Factuality Skoru
-                                <div class="relative group">
-                                  <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                  <div class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
-                                    Overall score of how true the answer is based on found evidence.
-                                    <div class="absolute top-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
-                                  </div>
-                                </div>
-                              </div>
-                            </th>
-                            <th class="px-4 py-3 w-1/6">
-                              <div class="flex items-center gap-1">
                                 BERTScore
                                 <div class="relative group">
                                   <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
@@ -835,7 +823,6 @@
                                 </div>
                               </div>
                             </th>
-                            <th class="px-4 py-3">Wikipedia Kanıtları</th>
                           </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 text-sm text-gray-700">
@@ -858,19 +845,6 @@
                                   {{ row.answer }}
                                 </div>
                               </details>
-                            </td>
-                            <td class="px-4 py-4">
-                              <div class="space-y-2">
-                                <div
-                                  class="inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold shadow-sm"
-                                  :class="getFactualityBadgeClass(row.score)"
-                                >
-                                  {{ formatPercent(row.score) }}
-                                </div>
-                                <p class="text-xs text-gray-500 font-medium">
-                                  Retrieval skoru
-                                </p>
-                              </div>
                             </td>
                             <td class="px-4 py-4">
                               <div v-if="row.bertScore !== null" class="space-y-1">
@@ -909,64 +883,6 @@
                                 </p>
                               </div>
                               <p v-else class="text-xs text-gray-400 italic">Hakem değerlendirmesi yok</p>
-                            </td>
-                            <td class="px-4 py-4">
-                              <div v-if="row.claims.length" class="space-y-3">
-                                <div
-                                  v-for="claim in row.claims"
-                                  :key="claim.id"
-                                  class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm hover:shadow-md transition-shadow"
-                                >
-                                  <div class="flex items-start justify-between gap-3 mb-2">
-                                    <p class="text-xs font-semibold text-gray-800 flex-1 leading-relaxed">
-                                      {{ claim.claim || '—' }}
-                                    </p>
-                                    <span
-                                      class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider flex-shrink-0"
-                                      :class="getFactualityVerdictClass(claim.verdict)"
-                                    >
-                                      {{ claim.verdict || 'N/A' }}
-                                    </span>
-                                  </div>
-                                  
-                                  <div v-if="claim.snippet" class="bg-gray-50 rounded p-2 mb-2 border border-gray-100">
-                                    <p class="text-[11px] text-gray-600 whitespace-pre-line leading-relaxed">
-                                      {{ claim.snippet }}
-                                    </p>
-                                  </div>
-                                  
-                                  <div class="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-100">
-                                    <div class="flex gap-3 text-[10px] text-gray-500">
-                                      <span v-if="claim.similarity !== null" class="flex items-center gap-1 bg-gray-100 px-1.5 py-0.5 rounded">
-                                        Sim: <span class="font-mono font-medium text-gray-700">{{ formatDecimal(claim.similarity) }}</span>
-                                      </span>
-                                      <span v-if="claim.entailment !== null" class="flex items-center gap-1 bg-gray-100 px-1.5 py-0.5 rounded">
-                                        Ent: <span class="font-mono font-medium text-gray-700">{{ formatDecimal(claim.entailment) }}</span>
-                                      </span>
-                                    </div>
-                                    
-                                    <div v-if="claim.sourceTitle || claim.sourceUrl" class="text-[10px] text-gray-500 flex items-center gap-1 max-w-[150px]">
-                                      <span class="font-medium text-gray-400">Kaynak:</span>
-                                      <a
-                                        v-if="claim.sourceUrl"
-                                        :href="claim.sourceUrl"
-                                        class="text-blue-600 hover:text-blue-800 hover:underline truncate"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        :title="claim.sourceTitle || 'Wikipedia'"
-                                      >
-                                        {{ claim.sourceTitle || 'Wikipedia' }}
-                                      </a>
-                                      <span v-else class="truncate" :title="claim.sourceTitle || 'Wikipedia'">
-                                        {{ claim.sourceTitle || 'Wikipedia' }}
-                                      </span>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                              <p v-else class="text-xs text-gray-400 italic text-center py-2">
-                                Kanıt bulunamadı.
-                              </p>
                             </td>
                           </tr>
                         </tbody>
