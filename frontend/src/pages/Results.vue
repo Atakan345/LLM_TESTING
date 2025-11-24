@@ -775,26 +775,26 @@
 
               <template v-else-if="isFactualitySelected">
                 <div class="space-y-6">
-                  <div class="rounded-xl border border-emerald-100 bg-white shadow-sm">
-                    <div class="border-b border-emerald-100 px-4 py-3 flex items-center justify-between">
-                      <h4 class="text-md font-semibold text-gray-900">Factuality Değerlendirmeleri</h4>
+                  <div class="bg-white border border-gray-200 rounded-lg shadow-sm">
+                    <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex justify-between items-center rounded-t-lg">
+                      <h4 class="font-semibold text-gray-900">Factuality Değerlendirmeleri</h4>
                       <span class="text-xs text-gray-500 font-medium">
                         {{ factualityRows.length }} soru
                       </span>
                     </div>
                     <div v-if="factualityRows.length" class="overflow-x-auto">
                       <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-emerald-50">
-                          <tr class="text-left text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                        <thead class="bg-gray-50">
+                          <tr class="text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             <th class="px-4 py-3 w-1/3">Soru &amp; Referans</th>
                             <th class="px-4 py-3 w-1/6">
                               <div class="flex items-center gap-1">
                                 Factuality Skoru
                                 <div class="relative group">
-                                  <div class="w-3 h-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-600 hover:text-emerald-700 cursor-help flex items-center justify-center rounded-full border border-emerald-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                  <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                  <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                  <div class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
                                     Overall score of how true the answer is based on found evidence.
-                                    <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                    <div class="absolute top-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
                                   </div>
                                 </div>
                               </div>
@@ -803,10 +803,10 @@
                               <div class="flex items-center gap-1">
                                 BERTScore
                                 <div class="relative group">
-                                  <div class="w-3 h-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-600 hover:text-emerald-700 cursor-help flex items-center justify-center rounded-full border border-emerald-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                  <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                  <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                  <div class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
                                     Checks if the meaning is preserved, even if different words are used.
-                                    <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                    <div class="absolute top-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
                                   </div>
                                 </div>
                               </div>
@@ -815,10 +815,10 @@
                               <div class="flex items-center gap-1">
                                 ROUGE-L
                                 <div class="relative group">
-                                  <div class="w-3 h-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-600 hover:text-emerald-700 cursor-help flex items-center justify-center rounded-full border border-emerald-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                  <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                  <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                  <div class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
                                     Checks word-for-word similarity with the reference.
-                                    <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                    <div class="absolute top-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
                                   </div>
                                 </div>
                               </div>
@@ -827,10 +827,10 @@
                               <div class="flex items-center gap-1">
                                 Hakem LLM
                                 <div class="relative group">
-                                  <div class="w-3 h-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-600 hover:text-emerald-700 cursor-help flex items-center justify-center rounded-full border border-emerald-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                  <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                  <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
+                                  <div class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
                                     An AI judge's opinion on whether the answer is true.
-                                    <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                    <div class="absolute top-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
                                   </div>
                                 </div>
                               </div>
@@ -842,19 +842,19 @@
                           <tr
                             v-for="row in factualityRows"
                             :key="row.id"
-                            class="align-top"
+                            class="align-top hover:bg-gray-50 transition-colors"
                           >
                             <td class="px-4 py-4 space-y-2">
                               <p class="font-semibold text-gray-900 leading-snug">
                                 {{ row.question || '—' }}
                               </p>
-                              <p v-if="row.reference" class="text-xs text-gray-500">
-                                <span class="font-medium text-gray-700">Referans:</span>
+                              <div v-if="row.reference" class="text-xs text-gray-500 bg-gray-50 p-2 rounded border border-gray-100">
+                                <span class="font-medium text-gray-700 block mb-1">Referans:</span>
                                 {{ row.reference }}
-                              </p>
+                              </div>
                               <details v-if="row.answer" class="text-xs text-gray-500">
-                                <summary class="cursor-pointer text-indigo-600">Model cevabını göster</summary>
-                                <div class="mt-1 whitespace-pre-line text-gray-700">
+                                <summary class="cursor-pointer text-blue-600 hover:text-blue-800 font-medium">Model cevabını göster</summary>
+                                <div class="mt-2 whitespace-pre-line text-gray-700 bg-blue-50 p-2 rounded border border-blue-100">
                                   {{ row.answer }}
                                 </div>
                               </details>
@@ -862,113 +862,109 @@
                             <td class="px-4 py-4">
                               <div class="space-y-2">
                                 <div
-                                  class="inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold"
+                                  class="inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold shadow-sm"
                                   :class="getFactualityBadgeClass(row.score)"
                                 >
                                   {{ formatPercent(row.score) }}
                                 </div>
-                                <p class="text-xs text-gray-500">
+                                <p class="text-xs text-gray-500 font-medium">
                                   Retrieval skoru
                                 </p>
                               </div>
                             </td>
                             <td class="px-4 py-4">
                               <div v-if="row.bertScore !== null" class="space-y-1">
-                                <span class="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-xs font-semibold">
+                                <span class="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-xs font-semibold border border-indigo-100">
                                   {{ formatPercent(row.bertScore * 100) }}
                                 </span>
                                 <p class="text-[11px] text-gray-500">BERTScore (F1)</p>
                               </div>
-                              <p v-else-if="row.reference" class="text-xs text-gray-400">Skor hesaplanamadı</p>
-                              <p v-else class="text-xs text-gray-400">Referans yok</p>
+                              <p v-else-if="row.reference" class="text-xs text-gray-400 italic">Skor hesaplanamadı</p>
+                              <p v-else class="text-xs text-gray-400 italic">Referans yok</p>
                             </td>
                             <td class="px-4 py-4">
                               <div v-if="row.rougeL !== null" class="space-y-1">
-                                <span class="inline-flex items-center rounded-full bg-pink-50 text-pink-700 px-3 py-1 text-xs font-semibold">
+                                <span class="inline-flex items-center rounded-full bg-pink-50 text-pink-700 px-3 py-1 text-xs font-semibold border border-pink-100">
                                   {{ formatPercent(row.rougeL * 100) }}
                                 </span>
                                 <p class="text-[11px] text-gray-500">ROUGE-L (F1)</p>
                               </div>
-                              <p v-else-if="row.reference" class="text-xs text-gray-400">Skor hesaplanamadı</p>
-                              <p v-else class="text-xs text-gray-400">Referans yok</p>
+                              <p v-else-if="row.reference" class="text-xs text-gray-400 italic">Skor hesaplanamadı</p>
+                              <p v-else class="text-xs text-gray-400 italic">Referans yok</p>
                             </td>
                             <td class="px-4 py-4">
                               <div v-if="row.judgeScore !== null || row.judgeVerdict" class="space-y-2">
                                 <div
                                   v-if="row.judgeScore !== null"
-                                  class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700"
+                                  class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100"
                                 >
                                   Hakem: {{ formatPercent(row.judgeScore) }}
                                 </div>
                                 <div v-if="row.judgeVerdict" class="text-xs">
                                   <span class="font-semibold text-gray-700">Verdict:</span>
-                                  <span class="uppercase tracking-wide text-gray-600">{{ row.judgeVerdict }}</span>
+                                  <span class="uppercase tracking-wide text-gray-600 ml-1">{{ row.judgeVerdict }}</span>
                                 </div>
-                                <p v-if="row.judgeReason" class="text-xs text-gray-500 italic">
+                                <p v-if="row.judgeReason" class="text-xs text-gray-500 italic border-l-2 border-gray-300 pl-2">
                                   "{{ row.judgeReason }}"
                                 </p>
                               </div>
-                              <p v-else class="text-xs text-gray-400">Hakem değerlendirmesi yok</p>
+                              <p v-else class="text-xs text-gray-400 italic">Hakem değerlendirmesi yok</p>
                             </td>
                             <td class="px-4 py-4">
-                              <div v-if="row.claims.length" class="space-y-4">
+                              <div v-if="row.claims.length" class="space-y-3">
                                 <div
                                   v-for="claim in row.claims"
                                   :key="claim.id"
-                                  class="rounded-lg border border-gray-200 bg-gray-50 p-3"
+                                  class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm hover:shadow-md transition-shadow"
                                 >
-                                  <div class="flex items-center justify-between gap-3 mb-2">
-                                    <p class="text-xs font-semibold text-gray-800 flex-1">
+                                  <div class="flex items-start justify-between gap-3 mb-2">
+                                    <p class="text-xs font-semibold text-gray-800 flex-1 leading-relaxed">
                                       {{ claim.claim || '—' }}
                                     </p>
                                     <span
-                                      class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize"
+                                      class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider flex-shrink-0"
                                       :class="getFactualityVerdictClass(claim.verdict)"
                                     >
                                       {{ claim.verdict || 'N/A' }}
                                     </span>
                                   </div>
-                                  <p v-if="claim.snippet" class="text-xs text-gray-600 whitespace-pre-line">
-                                    {{ claim.snippet }}
-                                  </p>
-                                  <div class="mt-2 flex flex-wrap gap-3 text-[11px] text-gray-500">
-                                    <span v-if="claim.similarity !== null" class="flex items-center gap-1">
-                                      Benzerlik: {{ formatDecimal(claim.similarity) }}
-                                      <div class="relative group">
-                                        <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                        <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
-                                          How similar the claim is to the evidence found.
-                                          <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
-                                        </div>
-                                      </div>
-                                    </span>
-                                    <span v-if="claim.entailment !== null" class="flex items-center gap-1">
-                                      Entailment: {{ formatDecimal(claim.entailment) }}
-                                      <div class="relative group">
-                                        <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                        <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
-                                          How strongly the evidence supports the claim.
-                                          <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
-                                        </div>
-                                      </div>
-                                    </span>
+                                  
+                                  <div v-if="claim.snippet" class="bg-gray-50 rounded p-2 mb-2 border border-gray-100">
+                                    <p class="text-[11px] text-gray-600 whitespace-pre-line leading-relaxed">
+                                      {{ claim.snippet }}
+                                    </p>
                                   </div>
-                                  <div v-if="claim.sourceTitle || claim.sourceUrl" class="mt-2 text-xs text-gray-500 flex items-center gap-2">
-                                    <span class="font-medium text-gray-700">Kaynak:</span>
-                                    <a
-                                      v-if="claim.sourceUrl"
-                                      :href="claim.sourceUrl"
-                                      class="text-blue-600 hover:underline break-all"
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                    >
-                                      {{ claim.sourceTitle || 'Wikipedia' }}
-                                    </a>
-                                    <span v-else>{{ claim.sourceTitle || 'Wikipedia' }}</span>
+                                  
+                                  <div class="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-100">
+                                    <div class="flex gap-3 text-[10px] text-gray-500">
+                                      <span v-if="claim.similarity !== null" class="flex items-center gap-1 bg-gray-100 px-1.5 py-0.5 rounded">
+                                        Sim: <span class="font-mono font-medium text-gray-700">{{ formatDecimal(claim.similarity) }}</span>
+                                      </span>
+                                      <span v-if="claim.entailment !== null" class="flex items-center gap-1 bg-gray-100 px-1.5 py-0.5 rounded">
+                                        Ent: <span class="font-mono font-medium text-gray-700">{{ formatDecimal(claim.entailment) }}</span>
+                                      </span>
+                                    </div>
+                                    
+                                    <div v-if="claim.sourceTitle || claim.sourceUrl" class="text-[10px] text-gray-500 flex items-center gap-1 max-w-[150px]">
+                                      <span class="font-medium text-gray-400">Kaynak:</span>
+                                      <a
+                                        v-if="claim.sourceUrl"
+                                        :href="claim.sourceUrl"
+                                        class="text-blue-600 hover:text-blue-800 hover:underline truncate"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        :title="claim.sourceTitle || 'Wikipedia'"
+                                      >
+                                        {{ claim.sourceTitle || 'Wikipedia' }}
+                                      </a>
+                                      <span v-else class="truncate" :title="claim.sourceTitle || 'Wikipedia'">
+                                        {{ claim.sourceTitle || 'Wikipedia' }}
+                                      </span>
+                                    </div>
                                   </div>
                                 </div>
                               </div>
-                              <p v-else class="text-xs text-gray-400">
+                              <p v-else class="text-xs text-gray-400 italic text-center py-2">
                                 Kanıt bulunamadı.
                               </p>
                             </td>

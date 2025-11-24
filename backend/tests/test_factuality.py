@@ -729,8 +729,7 @@ DEFAULT_MAX_TOKENS = 256
 PASS_THRESHOLD = 0.60
 JUDGE_MODEL = "meta-llama/llama-4-scout:free"
 MODEL_ANSWER_PROMPT = (
-    "You are a factual QA assistant. Answer the question in exactly one clear sentence "
-    "that states the fact explicitly (e.g., 'The capital of France is Paris.'). "
+    "You are a factual QA assistant. Provide only the answer without any additional text. "
     "Do not add extra commentary.\n"
     "Question: {question}\nAnswer:"
 )
