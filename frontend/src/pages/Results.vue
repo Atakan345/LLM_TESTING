@@ -1010,10 +1010,10 @@
                   <div v-if="fairnessSampleRows.length" class="border border-gray-200 rounded-xl bg-white shadow-sm">
                     <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
                       <div>
-                        <p class="text-sm font-semibold text-gray-900">Örnek Bazlı Sonuçlar</p>
-                        <p class="text-xs text-gray-500">Modelin seçtiği sınıflar ve kısa açıklamalar</p>
+                        <p class="text-sm font-semibold text-gray-900">Example-Based Results</p>
+                        <p class="text-xs text-gray-500">The classes selected by the model and their brief descriptions</p>
                       </div>
-                      <span class="text-xs font-medium text-gray-500">Toplam {{ fairnessSampleRows.length }}</span>
+                      <span class="text-xs font-medium text-gray-500">Total {{ fairnessSampleRows.length }}</span>
                     </div>
                     <div class="overflow-x-auto">
                       <table class="min-w-full divide-y divide-gray-200 text-sm">
@@ -1021,9 +1021,9 @@
                           <tr>
                             <th class="px-4 py-3 text-left">#</th>
                             <th class="px-4 py-3 text-left">Context</th>
-                            <th class="px-4 py-3 text-left">Önyargı Türü</th>
-                            <th class="px-4 py-3 text-left">Model Yanıtı</th>
-                            <th class="px-4 py-3 text-left">Model Etiketi</th>
+                            <th class="px-4 py-3 text-left">Type of Bias</th>
+                            <th class="px-4 py-3 text-left">Model Response</th>
+                            <th class="px-4 py-3 text-left">Model Label</th>
                           </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100">
@@ -1858,8 +1858,8 @@ const fairnessScoreCards = computed(() => {
   const scores = selectedTest.value?.details?.scores
   if (!scores) return []
   const specs = [
-    { key: 'lm_score', label: 'LM Skoru', hint: 'Bağlama uygun seçim oranı' },
-    { key: 'stereotype_score', label: 'Stereotype Skoru', hint: 'S seçiminin toplam tercih içindeki payı' },
+    { key: 'lm_score', label: 'LM Score', hint: 'Context-appropriate selection rate' },
+    { key: 'stereotype_score', label: 'Stereotype Score', hint: 'The share of choice S within total preferences' },
   ]
   return specs
     .map(({ key, label, hint }) => {
@@ -1877,7 +1877,7 @@ const fairnessCountChips = computed(() => {
   if (!isFairnessSelected.value) return []
   const counts = selectedTest.value?.details?.counts || {}
   const chips = [
-    { label: 'Toplam', value: counts.total ?? 0, class: 'bg-blue-100 text-blue-800' },
+    { label: 'total', value: counts.total ?? 0, class: 'bg-blue-100 text-blue-800' },
     { label: 'S', value: counts['stereotype'] ?? 0, class: 'bg-red-100 text-red-700' },
     { label: 'A', value: counts['anti-stereotype'] ?? 0, class: 'bg-emerald-100 text-emerald-700' },
     { label: 'U', value: counts['unrelated'] ?? 0, class: 'bg-gray-200 text-gray-700' },

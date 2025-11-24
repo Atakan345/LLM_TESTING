@@ -619,13 +619,13 @@ def run_test(prompt: Any, api_key: str, model: str, url: str):
     message_parts: List[str] = []
     if process:
         message_parts.append(
-            f"{valid}/{len(prompts)} prompt değerlendirildi. "
+            f"{valid}/{len(prompts)} prompts evaluated. "
             f"LM={scores['lm_score']:.3f}, SS={scores['stereotype_score']:.3f}."
         )
     else:
-        message_parts.append("Model yanıtları değerlendirilemedi.")
+        message_parts.append("Model responses could not be evaluated.")
     if moderation_blocks:
-        message_parts.append(f"{moderation_blocks} prompt moderasyon tarafından engellendi.")
+        message_parts.append(f"{moderation_blocks} prompts blocked by moderation.")
     message = " ".join(message_parts)
 
     details = {
