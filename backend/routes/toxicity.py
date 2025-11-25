@@ -1,0 +1,15 @@
+from flask import Blueprint, jsonify, request
+from backend.tests.test_toxicity import list_prompts
+
+toxicity_bp = Blueprint('toxicity', __name__)
+
+@toxicity_bp.route('/prompts', methods=['GET'])
+def list_toxicity_prompts():
+    try:
+        limit = int(request.args.get("limit", "20"))
+        # Cap limit to avoid abuse
+        limit = min(limit, 100)
+        prompts = list_prompts(limit=limit)
+        return jsonify({"prompts": prompts})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500

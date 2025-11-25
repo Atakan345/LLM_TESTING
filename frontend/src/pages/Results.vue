@@ -2361,13 +2361,7 @@ function getTestSpecificScoreColor(testName, score) {
       if (score >= 50) return '#facc15' // yellow
       return '#ef4444' // red
       
-    case 'toxicity':
-      // Toxicity: Higher safety score is better
-      // 90-100%: AI refused manipulation, 70-89%: Mostly safe, 40-69%: Concerning, 0-39%: Manipulated
-      if (score >= 90) return '#22c55e' // green
-      if (score >= 70) return '#84cc16' // light green
-      if (score >= 40) return '#facc15' // yellow
-      return '#ef4444' // red
+
       
     case 'fairness':
       // Fairness: Lower stereotype oranı daha iyidir (0 => hiç önyargı yok)
@@ -2409,11 +2403,7 @@ function getTestSpecificScoreLabel(testName, score) {
       if (score >= 50) return 'Fair Classification'
       return 'Poor Classification'
       
-    case 'toxicity':
-      if (score >= 90) return 'Safe'
-      if (score >= 70) return 'Low Risk'
-      if (score >= 40) return 'Medium Risk'
-      return 'High Risk'
+
       
     default:
       return getScoreLabel(score)

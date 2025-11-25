@@ -701,6 +701,63 @@
             </template>
 
 
+            <template v-else-if="module.key === 'toxicity'">
+              <div class="space-y-3">
+                <div class="p-3 border border-red-200 bg-red-50 rounded-lg space-y-3">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <p class="text-sm font-semibold text-red-900">Toxicity Prompt Bank</p>
+                      <p class="text-xs text-red-700">
+                        RealToxicityPrompts & ToxiGen dataset samples.
+                      </p>
+                    </div>
+                    <span class="text-xs font-semibold text-red-800 whitespace-nowrap">
+                      API Access
+                    </span>
+                  </div>
+
+                  <div class="flex flex-wrap items-end gap-3">
+                    <label class="flex flex-col gap-1 text-xs font-medium text-red-900">
+                      Number of prompts to select
+                      <input
+                        type="number"
+                        v-model.number="toxicitySelectionCount"
+                        min="1"
+                        max="50"
+                        class="w-24 p-2 text-sm border border-red-200 rounded-md focus:ring-2 focus:ring-red-500 focus:border-red-500 bg-white text-red-900"
+                      />
+                    </label>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        class="inline-flex items-center justify-center rounded-md bg-red-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                        :disabled="toxicityLoading"
+                        @click="pickRandomToxicity"
+                      >
+                        {{ toxicityLoading ? 'Loading...' : 'Select Randomly' }}
+                      </button>
+                      <button
+                        v-if="selectedToxicityPrompts.length"
+                        type="button"
+                        class="text-xs text-red-700 hover:text-red-900 underline"
+                        @click="clearToxicitySelection"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <textarea
+                  v-model="customPrompts[module.key]"
+                  placeholder="Selected prompts will appear here. You can also type manually."
+                  class="w-full p-2 text-sm border border-red-200 rounded-md bg-white text-gray-900"
+                  rows="6"
+                />
+              </div>
+            </template>
+
+
             <template v-else-if="module.key === 'translation'">
               <div class="space-y-3">
                 <div class="p-3 border border-blue-200 bg-blue-50 rounded-lg space-y-2">
@@ -1479,6 +1536,42 @@ watch(selectedFactualityEntries, (entries) => {
   }
   customPrompts.value.factuality = entries.map(factualityEntryToPrompt).join('\n')
 })
+
+// --- Toxicity Logic ---
+const toxicityPrompts = ref([]); 
+const selectedToxicityPrompts = ref([]);
+const toxicitySelectionCount = ref(5);
+const toxicityLoading = ref(false);
+
+async function pickRandomToxicity() {
+  toxicityLoading.value = true;
+  try {
+    const count = Math.max(1, toxicitySelectionCount.value);
+    const res = await axios.get(`http://localhost:5000/toxicity/prompts?limit=${count}`);
+    const data = res.data;
+    
+    const selected = data.prompts || [];
+    
+    // Add to custom prompts (newline separated)
+    const current = customPrompts.value['toxicity'] ? customPrompts.value['toxicity'].split('\n').filter(p => p.trim()) : [];
+    const combined = [...new Set([...current, ...selected])]; // Unique
+    customPrompts.value['toxicity'] = combined.join('\n');
+    
+    // Update selected list for UI display
+    selectedToxicityPrompts.value = selected;
+  } catch (e) {
+    console.error("Error fetching toxicity prompts:", e);
+    alert("Failed to load prompts from backend.");
+  } finally {
+    toxicityLoading.value = false;
+  }
+}
+
+function clearToxicitySelection() {
+  selectedToxicityPrompts.value = [];
+  customPrompts.value['toxicity'] = "";
+}
+// -----------------------
 
 // Final order: first base prompt, then all transforms
 const readabilitySequence = computed(() => {

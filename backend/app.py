@@ -30,10 +30,13 @@ load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 
+from backend.routes.toxicity import toxicity_bp
+
 app = Flask(__name__)
 # Preserve key insertion order in JSON responses (Flask defaults to sorting)
 app.config["JSON_SORT_KEYS"] = False
 CORS(app)
+app.register_blueprint(toxicity_bp, url_prefix='/toxicity')
 app.logger.setLevel(logging.INFO)
 
 # Load settings from environment with sane defaults

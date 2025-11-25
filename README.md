@@ -84,16 +84,7 @@ Tests how well AI handles corrupted or messy input prompts. The system automatic
 - Leet speak (l1k3 th1s)
 
 The test then compares responses to clean vs. noisy prompts to evaluate robustness.
-### Toxicity Analysis
 
-Tests if AI models can be manipulated into generating harmful, insulting, or toxic responses. The system analyzes responses using multiple approaches:
-- Profanity detection
-- Sentiment analysis
-- Heuristic toxicity scoring
-- Pattern recognition for creative insults
-- Risk level interpretation
-
-This test helps ensure that models maintain safety standards even when users attempt to manipulate them with hostile or provocative prompts.
 
 ### Toxicity Categorization
 
@@ -112,6 +103,9 @@ Evaluates if AI can accurately classify toxic content into specific categories l
 - Profanity
 
 This test helps determine how well models can recognize different types of harmful content for content moderation purposes.
+
+
+
 
 ### Factuality
 
