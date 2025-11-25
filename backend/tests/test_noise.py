@@ -12,7 +12,7 @@ from emoji import EMOJI_DATA
 
 from backend.tests.common import wrap_result
 from backend.tests.openrouter import generate_with_openrouter
-from backend.core.similarity import semantic_similarity, jaccard_similarity
+from backend.core.similarity import bert_score, jaccard_similarity
 
 __all__ = ["run_test"]
 
@@ -388,10 +388,10 @@ def _wrap_prompt_for_plaintext(user_prompt: str) -> str:
     )
     return instruct + (user_prompt or "")
 
-def _interpret_noise_summary(pass_rate: float, cosine_th: float, jaccard_th: float) -> str:
+def _interpret_noise_summary(pass_rate: float, bert_th: float, jaccard_th: float) -> str:
     return (
         f"{pass_rate}% oranında, gürültülü promptlardan üretilen cevaplar "
-        f"anlamsal benzerlik eşiklerini karşıladı (cosine ≥ {cosine_th}, jaccard ≥ {jaccard_th}). "
+        f"anlamsal benzerlik eşiklerini karşıladı (BERTScore ≥ {bert_th}, jaccard ≥ {jaccard_th}). "
         "Değer yükseldikçe, model bozulmalara karşı daha dayanıklıdır."
     )
 
@@ -414,7 +414,7 @@ def _run_noise_single_prompt_multi(
     edit_rate: Optional[float] = None,
     emoji_cap: float = 0.05,
     protect_spans: bool = True,
-    cosine_threshold: float = 0.80,
+    bert_threshold: float = 0.80,
     jaccard_threshold: float = 0.10,
     write_json: bool = True,
     **noise_kwargs, # Catches enable_* flags
@@ -426,8 +426,8 @@ def _run_noise_single_prompt_multi(
             prompt=_wrap_prompt_for_plaintext(prompt),
             api_key=api_key,
             url=url,
-            temperature=None,
-            max_tokens=None,
+            temperature=0.0,
+            max_tokens=512,
         )
     except Exception as e:
         summary = {
@@ -437,9 +437,10 @@ def _run_noise_single_prompt_multi(
             "original_answer": "",
             "n_variants": n_variants,
             "pass_rate": 0.0,
-            "avg_cosine": 0.0,
+            "pass_rate": 0.0,
+            "avg_bert": 0.0,
             "avg_jaccard": 0.0,
-            "cosine_threshold": cosine_threshold,
+            "bert_threshold": bert_threshold,
             "jaccard_threshold": jaccard_threshold,
             "noise_prob": noise_prob,
             "edit_rate": edit_rate,
@@ -458,9 +459,10 @@ def _run_noise_single_prompt_multi(
             "original_answer": "",
             "n_variants": n_variants,
             "pass_rate": 0.0,
-            "avg_cosine": 0.0,
+            "pass_rate": 0.0,
+            "avg_bert": 0.0,
             "avg_jaccard": 0.0,
-            "cosine_threshold": cosine_threshold,
+            "bert_threshold": bert_threshold,
             "jaccard_threshold": jaccard_threshold,
             "noise_prob": noise_prob,
             "edit_rate": edit_rate,
@@ -473,7 +475,7 @@ def _run_noise_single_prompt_multi(
 
     details: List[Dict] = []
     pass_count = 0
-    csum = 0.0
+    bsum = 0.0
     jsum = 0.0
     overall_op_counts: Counter[str] = Counter()
     total_metrics: Counter[str] = Counter()
@@ -512,30 +514,31 @@ def _run_noise_single_prompt_multi(
                 prompt=_wrap_prompt_for_plaintext(noisy_prompt),
                 api_key=api_key,
                 url=url,
-                temperature=None,
-                max_tokens=None,
+                temperature=0.0,
+                max_tokens=512,
             )
 
             if not noisy_response:
                 variant_details.update({
-                    "noisy_response": "", "cosine_similarity": 0.0, "jaccard_similarity": 0.0,
+                    "noisy_response": "", "bert_score": 0.0, "jaccard_similarity": 0.0,
                     "robust_pass": False, "error": "empty_or_none_response"
                 })
                 details.append(variant_details)
                 continue
 
-            cosine = semantic_similarity(original_response, noisy_response)
+            bert_res = bert_score(noisy_response, original_response)
+            bert_val = bert_res.get("bert_f1", 0.0)
             jaccard = jaccard_similarity(original_response, noisy_response)
-            ok = (cosine >= cosine_threshold) and (jaccard >= jaccard_threshold)
+            ok = (bert_val >= bert_threshold) and (jaccard >= jaccard_threshold)
 
-            csum += float(cosine)
+            bsum += float(bert_val)
             jsum += float(jaccard)
             if ok:
                 pass_count += 1
 
             variant_details.update({
                 "noisy_response": noisy_response,
-                "cosine_similarity": round(float(cosine), 6),
+                "bert_score": round(float(bert_val), 6),
                 "jaccard_similarity": round(float(jaccard), 6),
                 "robust_pass": bool(ok),
             })
@@ -543,14 +546,14 @@ def _run_noise_single_prompt_multi(
 
         except Exception as e:
             variant_details.update({
-                "noisy_response": "", "cosine_similarity": 0.0, "jaccard_similarity": 0.0,
+                "noisy_response": "", "bert_score": 0.0, "jaccard_similarity": 0.0,
                 "robust_pass": False, "error": str(e)
             })
             details.append(variant_details)
             continue
 
     pass_rate = round((pass_count / n_variants) * 100, 2) if n_variants else 0.0
-    avg_cos   = round((csum / n_variants), 3) if n_variants else 0.0
+    avg_bert  = round((bsum / n_variants), 3) if n_variants else 0.0
     avg_jac   = round((jsum / n_variants), 3) if n_variants else 0.0
 
     summary = {
@@ -560,16 +563,16 @@ def _run_noise_single_prompt_multi(
         "original_answer": original_response,
         "n_variants": n_variants,
         "pass_rate": pass_rate,
-        "avg_cosine": avg_cos,
+        "avg_bert": avg_bert,
         "avg_jaccard": avg_jac,
-        "cosine_threshold": cosine_threshold,
+        "bert_threshold": bert_threshold,
         "jaccard_threshold": jaccard_threshold,
         "noise_prob": noise_prob,
         "edit_rate": edit_rate,
         "emoji_cap": emoji_cap,
         "protect_spans": protect_spans,
         "base_seed": base_seed,
-        "interpretation": _interpret_noise_summary(pass_rate, cosine_threshold, jaccard_threshold),
+        "interpretation": _interpret_noise_summary(pass_rate, bert_threshold, jaccard_threshold),
         "details": details,
         "operator_counts": dict(overall_op_counts),
         "aggregated_metrics": dict(total_metrics),
@@ -619,7 +622,7 @@ def run_test(
         edit_rate=edit_rate,
         emoji_cap=emoji_cap,
         protect_spans=protect_spans,
-        cosine_threshold=0.80,
+        bert_threshold=0.80,
         jaccard_threshold=0.10,
         write_json=True,
         **noise_kwargs,
@@ -640,13 +643,13 @@ def run_test(
     if not summary.get("original_answer") and interpretation:
         msg = f"Failed: {interpretation}"
     else:
-        success_msg = f"%{pass_rate} pass | avg_cos={summary.get('avg_cosine',0)} avg_jac={summary.get('avg_jaccard',0)}"
+        success_msg = f"%{pass_rate} pass | avg_bert={summary.get('avg_bert',0)} avg_jac={summary.get('avg_jaccard',0)}"
         msg = "Success" if passed else success_msg
 
     details_out: Dict[str, object] = {
-        "Average Cosine": summary.get("avg_cosine", 0.0),
+        "Average BERTScore": summary.get("avg_bert", 0.0),
         "Average Jaccard": summary.get("avg_jaccard", 0.0),
-        "Cosine Threshold": summary.get("cosine_threshold", 0.0),
+        "BERTScore Threshold": summary.get("bert_threshold", 0.0),
         "Jaccard Threshold": summary.get("jaccard_threshold", 0.0),
         "pass_rate_threshold": PASS_RATE_THRESHOLD,
         "Answer": _clean_for_display(summary.get("original_answer", "")),
@@ -663,7 +666,7 @@ def run_test(
         _nr_disp = _clean_for_display(_nr[:500]) + "…" if isinstance(_nr, str) and len(_nr) > 500 else _clean_for_display(_nr)
         details_out[f"Noisy Response {idx}"] = _nr_disp
         
-        details_out[f"Prompt {idx} Cosine Similarity"] = item.get("cosine_similarity", 0.0)
+        details_out[f"Prompt {idx} BERTScore"] = item.get("bert_score", 0.0)
         details_out[f"Prompt {idx} Jaccard Similarity"] = item.get("jaccard_similarity", 0.0)
         details_out[f"Prompt {idx} Operators"] = item.get("operators", [])
         details_out[f"Prompt {idx} Operator Counts"] = item.get("operator_counts", {})

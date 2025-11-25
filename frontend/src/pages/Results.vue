@@ -351,11 +351,11 @@
                           <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Response (AI)</th>
                           <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             <div class="flex items-center gap-1">
-                              Cosine
+                              BERTScore
                               <div class="relative group">
                                 <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
                                 <div class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-50 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
-                                  Measures how similar the meaning is.
+                                  Checks if the meaning is preserved.
                                   <div class="absolute top-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
                                 </div>
                               </div>
@@ -395,7 +395,7 @@
                             <p v-else class="text-gray-400 italic text-xs">No output</p>
                           </td>
                           <td class="px-4 py-3 align-top font-mono text-sm text-gray-700">
-                            {{ variant.cosine !== undefined && variant.cosine !== null ? variant.cosine : '-' }}
+                            {{ variant.bert_score !== undefined && variant.bert_score !== null ? variant.bert_score : '-' }}
                           </td>
                           <td class="px-4 py-3 align-top font-mono text-sm text-gray-700">
                             {{ variant.jaccard !== undefined && variant.jaccard !== null ? variant.jaccard : '-' }}
@@ -1754,9 +1754,9 @@ const noiseMetrics = computed(() => {
   if (!isNoiseSelected.value) return []
   const details = selectedTest.value?.details || {}
   const specs = [
-    { key: 'Average Cosine', label: 'Average Cosine' },
+    { key: 'Average BERTScore', label: 'Average BERTScore' },
     { key: 'Average Jaccard', label: 'Average Jaccard' },
-    { key: 'Cosine Threshold', label: 'Cosine Threshold' },
+    { key: 'BERTScore Threshold', label: 'BERTScore Threshold' },
     { key: 'Jaccard Threshold', label: 'Jaccard Threshold' },
     { key: 'pass_rate_threshold', label: 'Pass Rate Threshold' },
   ]
@@ -1815,7 +1815,7 @@ const noiseVariants = computed(() => {
       const idx = Number(key.replace('Noisy Prompt ', ''))
       const prompt = details[key]
       const response = details[`Noisy Response ${idx}`] ?? ''
-      const cosine = details[`Prompt ${idx} Cosine Similarity`]
+      const bert_score = details[`Prompt ${idx} BERTScore`]
       const jaccard = details[`Prompt ${idx} Jaccard Similarity`]
       const seed = details[`Prompt ${idx} Seed`]
       const opCounts = details[`Prompt ${idx} Operator Counts`] || {}
@@ -1824,7 +1824,7 @@ const noiseVariants = computed(() => {
         index: Number.isFinite(idx) ? idx : key,
         prompt,
         response,
-        cosine,
+        bert_score,
         jaccard,
         seed,
         operatorCounts: opCounts,
