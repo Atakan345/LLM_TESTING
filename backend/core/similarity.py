@@ -11,7 +11,7 @@ from typing import Dict, Optional, Sequence, Union
 import nltk
 import numpy as np
 import torch
-from sentence_transformers import SentenceTransformer
+
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +31,7 @@ def _get_sbert() -> SentenceTransformer:
     """Initializes and returns the SBERT model singleton."""
     global _SbertModel
     if _SbertModel is None:
+        from sentence_transformers import SentenceTransformer
         _SbertModel = SentenceTransformer(_SIM_MODEL_NAME, device=_DEVICE)
     return _SbertModel
 

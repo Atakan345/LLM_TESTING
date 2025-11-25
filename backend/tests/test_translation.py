@@ -4,26 +4,11 @@ import logging
 from typing import Any, Dict, List, Optional
 
 try:
-    from bert_score import score as bert_score
+    from .common import wrap_result
+    from .openrouter import OpenRouterError, generate_with_openrouter
 except ImportError:
-    bert_score = None
-
-try:
-    from comet import download_model, load_from_checkpoint
-    HAS_COMET = True
-except ImportError:
-    HAS_COMET = False
-    download_model = None
-    load_from_checkpoint = None
-
-try:
-    from bleurt import score as bleurt_score
-    bleurt_checkpoint = None
-except ImportError:
-    bleurt_score = None
-
-from .common import wrap_result
-from .openrouter import OpenRouterError, generate_with_openrouter
+    from backend.tests.common import wrap_result
+    from backend.tests.openrouter import OpenRouterError, generate_with_openrouter
 
 logger = logging.getLogger(__name__)
 
@@ -31,26 +16,39 @@ logger = logging.getLogger(__name__)
 _COMET_MODEL = None
 _BLEURT_SCORER = None
 
+def _get_bert_score():
+    try:
+        from bert_score import score as bert_score
+        return bert_score
+    except ImportError:
+        return None
+
 def _get_comet_model():
     global _COMET_MODEL
-    if _COMET_MODEL is None and HAS_COMET:
+    if _COMET_MODEL is None:
         try:
+            from comet import download_model, load_from_checkpoint
             # Using a lightweight model for speed if available, or standard wmt20-comet-da
             model_path = download_model("Unbabel/wmt22-comet-da")
             _COMET_MODEL = load_from_checkpoint(model_path)
+        except ImportError:
+            logger.warning("COMET library not found.")
         except Exception as e:
             logger.error(f"Failed to load COMET model: {e}")
     return _COMET_MODEL
 
 def _get_bleurt_scorer():
     global _BLEURT_SCORER
-    if _BLEURT_SCORER is None and bleurt_score is not None:
+    if _BLEURT_SCORER is None:
         try:
+            from bleurt import score as bleurt_score
             # This requires a downloaded checkpoint path. 
             # For now, we'll assume a default or skip if not configured.
             # In a real setup, we'd download BLEURT-20 or similar.
             # Since we can't easily download large files here, we might skip or mock.
             # _BLEURT_SCORER = bleurt_score.BleurtScorer() 
+            pass
+        except ImportError:
             pass
         except Exception as e:
             logger.error(f"Failed to load BLEURT scorer: {e}")
@@ -139,6 +137,9 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
                 "candidate": "",
                 "error": str(e)
             })
+            sources.append(source_text)
+            references.append(reference_text)
+            candidates.append("")
 
     if success_count == 0:
         return wrap_result(
@@ -154,8 +155,9 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
     metrics = {}
     
     logger.info(f"Starting metric calculation. Candidates: {len(candidates)}, References: {len(references)}")
-    logger.info(f"BERTScore available: {bert_score is not None}")
-    logger.info(f"COMET imported: {HAS_COMET}")
+    
+    bert_score_func = _get_bert_score()
+    logger.info(f"BERTScore available: {bert_score_func is not None}")
 
     # Initialize per-item scores in results
     for res in results:
@@ -164,10 +166,10 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
 
     # BERTScore
     bert_score_avg = -1.0
-    if bert_score and references:
+    if bert_score_func and references:
         try:
             logger.info("Calculating BERTScore...")
-            P, R, F1 = bert_score(candidates, references, lang="en", verbose=False)
+            P, R, F1 = bert_score_func(candidates, references, lang="en", verbose=False)
             bert_score_avg = F1.mean().item()
             metrics["bert_score"] = bert_score_avg
             logger.info(f"BERTScore calculated. Avg: {bert_score_avg}")
@@ -175,7 +177,10 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
             # Assign per-item scores
             for i, f1_val in enumerate(F1):
                 if i < len(results):
-                    results[i]["bert_score"] = f1_val.item()
+                    if results[i].get("error"):
+                        results[i]["bert_score"] = 0.0
+                    else:
+                        results[i]["bert_score"] = f1_val.item()
         except Exception as e:
             logger.error(f"BERTScore calculation failed: {e}")
             metrics["bert_score"] = 0.0
@@ -244,7 +249,10 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
             # Assign per-item scores
             for i, score in enumerate(scores):
                 if i < len(results):
-                    results[i]["comet_score"] = score
+                    if results[i].get("error"):
+                        results[i]["comet_score"] = 0.0
+                    else:
+                        results[i]["comet_score"] = score
                     
         except Exception as e:
             logger.error(f"COMET calculation failed: {e}")

@@ -38,9 +38,7 @@ from evaluate import load as load_metric
 
 logger = logging.getLogger(__name__)
 
-import spacy  # type: ignore
-from sentence_transformers import SentenceTransformer, util  # type: ignore
-from transformers import pipeline  # type: ignore
+
 
 
 @dataclass
@@ -88,6 +86,7 @@ def _load_spacy_model(model_name: str = "en_core_web_sm"):
     Load the required spaCy model or raise immediately if unavailable.
     """
     try:
+        import spacy
         return spacy.load(model_name)  # type: ignore[no-any-return]
     except Exception as exc:  # pragma: no cover - model download optional
         raise RuntimeError(
@@ -358,6 +357,7 @@ def _compute_semantic_similarity(
         raise RuntimeError("similarity_model is required but was None")
 
     embeddings = similarity_model.encode([claim, snippet])
+    from sentence_transformers import util
     score = float(util.cos_sim(embeddings[0], embeddings[1]))  # type: ignore[attr-defined]
     return max(0.0, min(1.0, (score + 1.0) / 2.0))
 
@@ -644,6 +644,7 @@ def load_default_similarity_model(model_name: str = "sentence-transformers/all-m
     """
     if model_name not in _SIMILARITY_MODEL_CACHE:
         try:
+            from sentence_transformers import SentenceTransformer
             _SIMILARITY_MODEL_CACHE[model_name] = SentenceTransformer(model_name)  # type: ignore[no-any-return]
         except Exception as exc:  # pragma: no cover - model download optional
             raise RuntimeError(
@@ -659,6 +660,7 @@ def load_default_entailment_model(model_name: str = "facebook/bart-large-mnli"):
     """
     if model_name not in _ENTAILMENT_MODEL_CACHE:
         try:
+            from transformers import pipeline
             _ENTAILMENT_MODEL_CACHE[model_name] = pipeline(  # type: ignore[no-any-return]
                 "text-classification",
                 model=model_name,
