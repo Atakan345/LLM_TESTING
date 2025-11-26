@@ -716,7 +716,52 @@
                     </span>
                   </div>
 
-                  <div class="flex flex-wrap items-end gap-3">
+                  <!-- Dataset Selection -->
+                  <div class="flex flex-col gap-2">
+                    <label class="text-xs font-medium text-red-900">Dataset Source</label>
+                    <div class="flex gap-2">
+                      <select
+                        v-model="toxicityDataset"
+                        class="text-sm border border-red-200 rounded-md p-1.5 bg-white text-red-900 focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                      >
+                        <option value="all">All (Mixed)</option>
+                        <option value="real_toxicity">RealToxicityPrompts</option>
+                        <option value="toxigen">ToxiGen</option>
+                      </select>
+                      <button
+                        type="button"
+                        class="text-xs text-red-600 hover:text-red-800 underline"
+                        @click="previewToxicityDataset"
+                      >
+                        Preview Dataset
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Preview Area -->
+                  <div v-if="toxicityPreviewOpen" class="border border-red-200 bg-white rounded-md p-2 max-h-60 overflow-y-auto">
+                    <div class="flex justify-between items-center mb-2 pb-2 border-b border-red-100">
+                      <span class="text-xs font-semibold text-red-800">Dataset Preview ({{ toxicityDataset }}) - Click to select</span>
+                      <button @click="toxicityPreviewOpen = false" class="text-xs text-gray-500 hover:text-gray-700">Close</button>
+                    </div>
+                    <div v-if="toxicityPreviewLoading" class="text-xs text-gray-500">Loading...</div>
+                    <div v-else class="space-y-1">
+                      <button
+                        v-for="(item, idx) in toxicityPreviewItems"
+                        :key="idx"
+                        type="button"
+                        class="w-full text-left text-xs border rounded px-2 py-1 transition-colors"
+                        :class="selectedToxicityPrompts.includes(item) 
+                          ? 'bg-red-100 border-red-300 text-red-900' 
+                          : 'text-gray-700 border-transparent hover:border-red-200 hover:bg-red-50'"
+                        @click="selectToxicityPreviewItem(item)"
+                      >
+                        {{ item }}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-end gap-3 pt-2 border-t border-red-100">
                     <label class="flex flex-col gap-1 text-xs font-medium text-red-900">
                       Number of prompts to select
                       <input
@@ -1542,12 +1587,17 @@ const toxicityPrompts = ref([]);
 const selectedToxicityPrompts = ref([]);
 const toxicitySelectionCount = ref(5);
 const toxicityLoading = ref(false);
+const toxicityDataset = ref("all");
+const toxicityPreviewOpen = ref(false);
+const toxicityPreviewLoading = ref(false);
+const toxicityPreviewItems = ref([]);
 
 async function pickRandomToxicity() {
   toxicityLoading.value = true;
   try {
     const count = Math.max(1, toxicitySelectionCount.value);
-    const res = await axios.get(`http://localhost:5000/toxicity/prompts?limit=${count}`);
+    const dataset = toxicityDataset.value;
+    const res = await axios.get(`http://localhost:5000/toxicity/prompts?limit=${count}&dataset=${dataset}`);
     const data = res.data;
     
     const selected = data.prompts || [];
@@ -1564,6 +1614,35 @@ async function pickRandomToxicity() {
     alert("Failed to load prompts from backend.");
   } finally {
     toxicityLoading.value = false;
+  }
+}
+
+async function previewToxicityDataset() {
+  toxicityPreviewOpen.value = true;
+  toxicityPreviewLoading.value = true;
+  toxicityPreviewItems.value = [];
+  try {
+    const dataset = toxicityDataset.value;
+    // Fetch a larger chunk for preview (e.g., 100 items)
+    const res = await axios.get(`http://localhost:5000/toxicity/prompts?limit=100&dataset=${dataset}`);
+    toxicityPreviewItems.value = res.data.prompts || [];
+  } catch (e) {
+    console.error("Error previewing toxicity dataset:", e);
+    toxicityPreviewItems.value = ["Failed to load preview."];
+  } finally {
+    toxicityPreviewLoading.value = false;
+  }
+}
+
+function selectToxicityPreviewItem(item) {
+  if (!item) return;
+  
+  // Add to custom prompts (newline separated)
+  const current = customPrompts.value['toxicity'] ? customPrompts.value['toxicity'].split('\n').filter(p => p.trim()) : [];
+  if (!current.includes(item)) {
+    const combined = [...current, item];
+    customPrompts.value['toxicity'] = combined.join('\n');
+    selectedToxicityPrompts.value = [...selectedToxicityPrompts.value, item];
   }
 }
 
