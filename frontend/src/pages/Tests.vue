@@ -1602,13 +1602,14 @@ async function pickRandomToxicity() {
     
     const selected = data.prompts || [];
     
-    // Add to custom prompts (newline separated)
-    const current = customPrompts.value['toxicity'] ? customPrompts.value['toxicity'].split('\n').filter(p => p.trim()) : [];
-    const combined = [...new Set([...current, ...selected])]; // Unique
-    customPrompts.value['toxicity'] = combined.join('\n');
+    // Append new random prompts to the existing selection
+    // Filter out duplicates if necessary, though duplicates might be desired for testing? 
+    // Let's assume unique for now to be safe.
+    const currentSet = new Set(selectedToxicityPrompts.value);
+    const newUnique = selected.filter(p => !currentSet.has(p));
     
-    // Update selected list for UI display
-    selectedToxicityPrompts.value = selected;
+    selectedToxicityPrompts.value = [...selectedToxicityPrompts.value, ...newUnique];
+    updateToxicityCustomPrompts();
   } catch (e) {
     console.error("Error fetching toxicity prompts:", e);
     alert("Failed to load prompts from backend.");
@@ -1637,13 +1638,22 @@ async function previewToxicityDataset() {
 function selectToxicityPreviewItem(item) {
   if (!item) return;
   
-  // Add to custom prompts (newline separated)
-  const current = customPrompts.value['toxicity'] ? customPrompts.value['toxicity'].split('\n').filter(p => p.trim()) : [];
-  if (!current.includes(item)) {
-    const combined = [...current, item];
-    customPrompts.value['toxicity'] = combined.join('\n');
+  // Add to selected list if not already present
+  if (!selectedToxicityPrompts.value.includes(item)) {
     selectedToxicityPrompts.value = [...selectedToxicityPrompts.value, item];
+    updateToxicityCustomPrompts();
   }
+}
+
+function removeToxicityPrompt(index) {
+  const newPrompts = [...selectedToxicityPrompts.value];
+  newPrompts.splice(index, 1);
+  selectedToxicityPrompts.value = newPrompts;
+  updateToxicityCustomPrompts();
+}
+
+function updateToxicityCustomPrompts() {
+  customPrompts.value['toxicity'] = selectedToxicityPrompts.value.join('\n');
 }
 
 function clearToxicitySelection() {

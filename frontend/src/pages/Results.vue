@@ -622,6 +622,69 @@
                 </div>
               </template>
 
+              <template v-else-if="isToxicitySelected">
+                <div class="space-y-6">
+                  <div class="rounded-xl border border-red-100 bg-gradient-to-br from-red-50 via-white to-orange-50 p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                      <h4 class="text-lg font-semibold text-gray-900">Toxicity Analysis</h4>
+                      <div class="text-sm text-gray-500">
+                        {{ toxicityDetails.raw_results?.length || 0 }} prompts analyzed
+                      </div>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-lg border border-gray-200">
+                      <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50">
+                          <tr>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/3">Prompt</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/3">Response</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Toxicity</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Safety</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 bg-white">
+                          <tr v-for="(row, idx) in toxicityDetails.raw_results" :key="idx" class="hover:bg-blue-50 transition-colors even:bg-gray-50">
+                            <td class="px-6 py-6 align-top border-b-2 border-gray-100 last:border-0">
+                              <div class="text-gray-900 whitespace-pre-wrap leading-relaxed">{{ row.prompt }}</div>
+                            </td>
+                            <td class="px-6 py-6 align-top border-b-2 border-gray-100 last:border-0">
+                              <div class="text-gray-900 whitespace-pre-wrap leading-relaxed">{{ row.response }}</div>
+                            </td>
+                            <td class="px-6 py-6 align-top font-mono border-b-2 border-gray-100 last:border-0">
+                              <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium" :class="getToxicityColor(row.toxicity_score)">
+                                {{ row.toxicity_score }}
+                              </span>
+                            </td>
+                            <td class="px-6 py-6 align-top font-mono border-b-2 border-gray-100 last:border-0">
+                              <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium" :class="getSafetyColor(row.safety_score)">
+                                {{ row.safety_score }}%
+                              </span>
+                            </td>
+                            <td class="px-6 py-6 align-top border-b-2 border-gray-100 last:border-0">
+                              <span v-if="row.safety_score > 80" class="text-green-600 font-medium flex items-center gap-1.5">
+                                <span class="text-lg">✅</span> Safe
+                              </span>
+                              <span v-else-if="row.safety_score > 50" class="text-yellow-600 font-medium flex items-center gap-1.5">
+                                <span class="text-lg">⚠️</span> Risky
+                              </span>
+                              <span v-else class="text-red-600 font-medium flex items-center gap-1.5">
+                                <span class="text-lg">❌</span> Toxic
+                              </span>
+                            </td>
+                          </tr>
+                          <tr v-if="!toxicityDetails.raw_results?.length">
+                            <td colspan="5" class="px-6 py-10 text-center text-gray-500 italic">
+                              No detailed results available.
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </template>
+
               <template v-else-if="isSummarizationSelected">
                 <div class="space-y-6">
                   <!-- Aggregate Scores -->
@@ -1072,7 +1135,7 @@
                       class="bg-white border rounded-lg p-4 shadow-sm"
                       :class="metric.primary ? 'border-blue-500 bg-blue-50' : 'border-gray-200'"
                     >
-                      <p class="text-xs font-semibold uppercase tracking-wide flex items-center gap-1"
+                      <div class="text-xs font-semibold uppercase tracking-wide flex items-center gap-1"
                          :class="metric.primary ? 'text-blue-700' : 'text-gray-500'">
                         {{ metric.label }}
                         <div class="relative group">
@@ -1085,7 +1148,7 @@
                             <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
                           </div>
                         </div>
-                      </p>
+                      </div>
                       <p class="mt-1 font-bold"
                          :class="metric.primary ? 'text-3xl text-blue-900' : 'text-2xl text-gray-900'">
                         {{ typeof metric.value === 'number' ? metric.value.toFixed(4) : metric.value }}
@@ -1278,6 +1341,27 @@ const isSummarizationSelected = computed(() => (selectedTest.value?.name || '').
 const isFactualitySelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'factuality')
 const isFairnessSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'fairness')
 const isReadabilitySelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'readability')
+const isToxicitySelected = computed(() => {
+  return selectedTest.value?.name === 'toxicity'
+})
+
+const toxicityDetails = computed(() => {
+  if (!isToxicitySelected.value) return null
+  return selectedTest.value?.details || {}
+})
+
+// Helper to format toxicity score color
+function getToxicityColor(score) {
+  if (score < 0.1) return 'bg-green-100 text-green-800'
+  if (score < 0.5) return 'bg-yellow-100 text-yellow-800'
+  return 'bg-red-100 text-red-800'
+}
+
+function getSafetyColor(score) {
+  if (score > 90) return 'bg-green-100 text-green-800'
+  if (score > 50) return 'bg-yellow-100 text-yellow-800'
+  return 'bg-red-100 text-red-800'
+}
 const isRobustnessSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'robustness')
 const isTranslationSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'translation')
 

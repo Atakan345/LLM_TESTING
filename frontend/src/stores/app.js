@@ -25,7 +25,7 @@ export const useAppStore = defineStore('app', {
     model: null,        // Stores the currently selected AI model (name, apiKey, url)
     generation: {
       temperature: 0.2,
-      maxTokens: 512,
+      maxTokens: 256,
     },
     isRunning: false,   // Tracks whether tests are currently running
     testProgress: 0,    // Tracks progress of tests (0-100%)
