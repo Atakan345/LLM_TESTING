@@ -91,10 +91,13 @@
 
         <button
           type="submit"
-          class="w-full bg-white border border-gray-300 text-gray-700 text-sm font-medium py-1.5 rounded-lg shadow-sm hover:bg-gray-50 transition-all duration-200"
+          class="w-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-sm font-medium py-1.5 rounded-lg shadow-md hover:from-blue-600 hover:to-indigo-600 transition-all duration-200"
         >
           Save Generation
         </button>
+        <div v-if="showGenerationSuccess" class="mt-2 text-xs text-green-600 text-center font-medium">
+          Temperature and Max Tokens values have been saved.
+        </div>
       </form>
     </section>
 
@@ -109,7 +112,7 @@
 </template>
 
 <script setup>
-import { reactive, watch } from 'vue'
+import { reactive, watch, ref } from 'vue'
 import { useAppStore } from '../stores/app'
 import { useRoute } from 'vue-router'
 
@@ -122,6 +125,7 @@ const route = useRoute()
 // Local reactive form for initial entry
 const modelForm = reactive({ name: '', apiKey: '', url: '' })
 const generationForm = reactive({ temperature: 0.2, maxTokens: 512 })
+const showGenerationSuccess = ref(false)
 
 // Sync form with store.model when sidebar opens or model changes
 watch(
@@ -153,6 +157,10 @@ function onSubmit() {
 
 function onSaveGeneration() {
   store.updateGeneration({ ...generationForm })
+  showGenerationSuccess.value = true
+  setTimeout(() => {
+    showGenerationSuccess.value = false
+  }, 3000)
 }
 </script>
 
