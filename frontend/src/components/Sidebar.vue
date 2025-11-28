@@ -74,7 +74,10 @@
             type="number"
             step="0.01"
             min="0"
+            max="2"
             v-model.number="generationForm.temperature"
+            @invalid="e => e.target.setCustomValidity('Value must be less than or equal to 2')"
+            @input="e => e.target.setCustomValidity('')"
             class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:ring-1 focus:ring-primary focus:border-primary"
           />
         </label>
