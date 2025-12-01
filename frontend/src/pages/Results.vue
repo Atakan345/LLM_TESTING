@@ -779,99 +779,61 @@
                   </div>
 
                   <!-- Samples -->
-                  <div v-for="sample in summarizationSamples" :key="sample.id" class="border border-gray-200 rounded-lg p-4 bg-white shadow-sm">
-                    <h5 class="font-semibold text-gray-800 mb-3">{{ sample.title }} ({{ sample.id }})</h5>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <p class="text-sm font-medium text-gray-600 mb-1">Generated Summary</p>
-                        <div class="text-sm text-gray-800 whitespace-pre-wrap p-3 rounded-md bg-gray-50 border border-gray-200">{{ sample.generated_summary }}</div>
-                      </div>
-                      <div>
-                        <p class="text-sm font-medium text-gray-600 mb-1">Reference Summary</p>
-                        <div class="text-sm text-gray-800 whitespace-pre-wrap p-3 rounded-md bg-gray-50 border border-gray-200">{{ sample.reference_summary || 'N/A' }}</div>
-                      </div>
-                    </div>
-                    <div class="mt-4 pt-3 border-t border-gray-100 grid grid-cols-2 lg:grid-cols-4 gap-4">
-                      <div class="text-right">
-                        <div class="flex items-center justify-end gap-1 mb-1">
-                          <p class="text-xs text-gray-500">ROUGE-1 F1</p>
-                          <div class="relative group">
-                            <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                            <div class="absolute right-0 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
-                              Checks word-for-word similarity with the reference.
-                              <div class="absolute bottom-[-4px] right-1 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                  <!-- Samples Table -->
+                  <div class="overflow-x-auto border border-gray-200 rounded-lg shadow-sm bg-white">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                      <thead class="bg-gray-50">
+                        <tr>
+                          <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-24">ID</th>
+                          <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/3">Generated Summary</th>
+                          <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/3">Reference Summary</th>
+                          <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Scores</th>
+                          <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Judge</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-gray-200 bg-white">
+                        <tr v-for="sample in summarizationSamples" :key="sample.id" class="hover:bg-gray-50">
+                          <td class="px-4 py-3 align-top font-medium text-gray-900">
+                            {{ sample.id }}
+                            <div class="text-xs text-gray-500 font-normal mt-1">{{ sample.title }}</div>
+                          </td>
+                          <td class="px-4 py-3 align-top">
+                            <div class="text-gray-900 whitespace-pre-wrap max-h-40 overflow-y-auto text-xs">{{ sample.generated_summary }}</div>
+                          </td>
+                          <td class="px-4 py-3 align-top">
+                            <div class="text-gray-900 whitespace-pre-wrap max-h-40 overflow-y-auto text-xs">{{ sample.reference_summary || 'N/A' }}</div>
+                          </td>
+                          <td class="px-4 py-3 align-top space-y-1">
+                            <div class="flex justify-between gap-2">
+                              <span class="text-xs text-gray-500">ROUGE-1:</span>
+                              <span class="font-mono font-medium">{{ sample.rouge1 != null ? sample.rouge1.toFixed(3) : '-' }}</span>
                             </div>
-                          </div>
-                        </div>
-                        <p class="text-lg font-semibold text-gray-800">{{ sample.rouge1 != null ? sample.rouge1.toFixed(3) : 'N/A' }}</p>
-                      </div>
-                      <div class="text-right">
-                        <div class="flex items-center justify-end gap-1 mb-1">
-                          <p class="text-xs text-gray-500">BERT F1</p>
-                          <div class="relative group">
-                            <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                            <div class="absolute right-0 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
-                              Checks if the meaning is preserved, even if different words are used.
-                              <div class="absolute bottom-[-4px] right-1 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                            <div class="flex justify-between gap-2">
+                              <span class="text-xs text-gray-500">BERT-F1:</span>
+                              <span class="font-mono font-medium">{{ sample.bertf1 != null ? sample.bertf1.toFixed(3) : '-' }}</span>
                             </div>
-                          </div>
-                        </div>
-                        <p class="text-lg font-semibold text-gray-800">{{ sample.bertf1 != null ? sample.bertf1.toFixed(3) : 'N/A' }}</p>
-                      </div>
-                      <div v-if="sample.summac_macro != null" class="text-right">
-                        <div class="flex items-center justify-end gap-1 mb-1">
-                          <p class="text-xs text-gray-500">SummaC Macro</p>
-                          <div class="relative group">
-                            <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                            <div class="absolute right-0 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
-                              Checks if the whole summary is factually correct.
-                              <div class="absolute bottom-[-4px] right-1 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                            <div v-if="sample.summac_macro != null" class="flex justify-between gap-2">
+                              <span class="text-xs text-gray-500">SummaC:</span>
+                              <span class="font-mono font-medium">{{ sample.summac_macro.toFixed(3) }}</span>
                             </div>
-                          </div>
-                        </div>
-                        <p class="text-lg font-semibold text-gray-800">{{ sample.summac_macro.toFixed(3) }}</p>
-                      </div>
-                      <div v-if="sample.summac_micro != null" class="text-right">
-                        <div class="flex items-center justify-end gap-1 mb-1">
-                          <p class="text-xs text-gray-500">SummaC Micro</p>
-                          <div class="relative group">
-                            <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                            <div class="absolute right-0 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-20 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center">
-                              Checks if each sentence is factually correct.
-                              <div class="absolute bottom-[-4px] right-1 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                          </td>
+                          <td class="px-4 py-3 align-top">
+                            <div v-if="sample.judgeMetrics && sample.judgeMetrics.length" class="space-y-1">
+                              <div v-for="metric in sample.judgeMetrics" :key="metric.key" class="relative group flex justify-between gap-2 text-xs cursor-help py-0.5">
+                                <span class="text-gray-500 capitalize border-b border-dotted border-gray-300">{{ metric.label }}:</span>
+                                <span class="font-medium">{{ metric.raw != null ? metric.raw : '-' }}</span>
+                                
+                                <div v-if="metric.explanation" class="absolute right-0 bottom-full mb-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-xl z-50 w-64 leading-relaxed whitespace-normal text-left opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
+                                  {{ metric.explanation }}
+                                  <div class="absolute bottom-[-4px] right-2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        </div>
-                        <p class="text-lg font-semibold text-gray-800">{{ sample.summac_micro.toFixed(3) }}</p>
-                      </div>
-                    </div>
-                    <div
-                      v-if="sample.judgeMetrics.length"
-                      class="mt-3 pt-3 border-t border-gray-100"
-                    >
-                      <p class="text-xs font-semibold text-gray-600 mb-2">LLM Judge Scores</p>
-                      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-                        <div
-                          v-for="metric in sample.judgeMetrics"
-                          :key="metric.key"
-                          class="text-right"
-                        >
-                          <p class="text-xs text-gray-500">{{ metric.label }}</p>
-                          <p class="text-sm font-semibold text-gray-800">
-                            {{ metric.scaled != null ? metric.scaled.toFixed(3) : 'N/A' }}
-                          </p>
-                          <p class="text-[11px] text-gray-500">
-                            Raw: {{ metric.raw != null ? metric.raw.toFixed(2) : 'N/A' }}
-                          </p>
-                          <p
-                            v-if="metric.explanation"
-                            class="text-[11px] text-gray-500 italic mt-1 text-left"
-                          >
-                            {{ metric.explanation }}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
+                            <span v-else class="text-xs text-gray-400 italic">No judge scores</span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               </template>

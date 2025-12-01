@@ -407,6 +407,14 @@
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-semibold text-gray-700 uppercase tracking-wide">Examples</span>
                     <div class="flex items-center gap-2">
+                      <input
+                        type="number"
+                        v-model.number="summarizationSelectionCount"
+                        min="1"
+                        max="20"
+                        class="w-12 text-xs border border-gray-300 rounded p-1 text-center"
+                        placeholder="N"
+                      />
                       <button
                         type="button"
                         class="inline-flex items-center justify-center rounded-md bg-blue-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
@@ -422,6 +430,14 @@
                         @click="refreshSummarizationSamples"
                       >
                         Refresh
+                      </button>
+                      <button
+                        v-if="selectedSummarizationSamples.length"
+                        type="button"
+                        class="text-[11px] text-red-600 hover:underline"
+                        @click="clearSummarizationSelection"
+                      >
+                        Clear
                       </button>
                     </div>
                   </div>
@@ -441,7 +457,7 @@
                         :key="sample.id"
                         type="button"
                         class="w-full text-left border rounded-md px-3 py-2 text-xs transition-all"
-                        :class="selectedSummarizationSample === sample.id
+                        :class="selectedSummarizationSamples.includes(sample.id)
                           ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-200'
                           : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50/60'"
                         @click="selectSummarizationSample(sample.id)"
@@ -461,25 +477,29 @@
                   </div>
                 </div>
 
-                <div v-if="summarizationLoadingDetail" class="text-xs text-gray-500">
-                  Loading sample detail...
-                </div>
-
-                <div v-else-if="summarizationSampleDetail" class="space-y-3">
-                  <div>
-                    <h6 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-1">Source Text</h6>
-                    <div class="max-h-40 overflow-y-auto border border-gray-200 rounded-md bg-gray-50 p-2 text-xs text-gray-800 whitespace-pre-wrap">
-                      {{ summarizationSampleDetail.source_text }}
-                    </div>
+                <!-- Selected Prompts Container -->
+                <div class="border border-gray-200 rounded-md bg-gray-50 p-2 min-h-[100px] max-h-[300px] overflow-y-auto space-y-2">
+                  <div v-if="selectedSummarizationSamples.length === 0" class="text-gray-400 text-xs text-center py-4 italic">
+                    No samples selected. Click items above or "Select random" to build your test.
                   </div>
-                  <div v-if="summarizationSampleDetail.reference_summary">
-                    <h6 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-1">Reference Summary</h6>
-                    <div class="border border-gray-200 rounded-md bg-white p-2 text-xs text-gray-700 whitespace-pre-wrap">
-                      {{ summarizationSampleDetail.reference_summary }}
+                  <div 
+                    v-for="sampleId in selectedSummarizationSamples" 
+                    :key="sampleId"
+                    class="bg-white border border-blue-100 rounded p-2 flex items-start gap-2 shadow-sm group"
+                  >
+                    <div class="flex-1 text-xs">
+                      <span class="font-semibold text-blue-800 block mb-0.5">{{ getSummarizationSampleTitle(sampleId) }} ({{ sampleId }})</span>
+                      <span class="text-gray-700 block mb-0.5">{{ getSummarizationSamplePreview(sampleId) }}</span>
                     </div>
-                  </div>
-                  <div v-else class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-1">
-                    Bu örnekte referans özet yok; değerlendirme referanssız metriklerle yapılır.
+                    <button 
+                      @click="removeSummarizationSample(sampleId)"
+                      class="text-gray-400 hover:text-red-500 transition-colors p-1"
+                      title="Remove"
+                    >
+                      <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1134,7 +1154,8 @@ const summarizationDatasets = ref([])
 const summarizationSamplesCache = ref({})
 const summarizationSampleDetailCache = ref({})
 const selectedSummarizationDataset = ref("")
-const selectedSummarizationSample = ref("")
+const selectedSummarizationSamples = ref([])
+const summarizationSelectionCount = ref(1)
 const summarizationSampleDetail = ref(null)
 const summarizationLoadingDatasets = ref(false)
 const summarizationLoadingSamples = ref(false)
@@ -1411,7 +1432,7 @@ async function loadSummarizationDatasets(force = false) {
 
     if (!summarizationDatasets.value.length) {
       selectedSummarizationDataset.value = ""
-      selectedSummarizationSample.value = ""
+      selectedSummarizationSamples.value = []
       summarizationSampleDetail.value = null
       return
     }
@@ -1424,7 +1445,7 @@ async function loadSummarizationDatasets(force = false) {
     summarizationError.value = "Summarization veri setleri yüklenemedi."
     summarizationDatasets.value = []
     selectedSummarizationDataset.value = ""
-    selectedSummarizationSample.value = ""
+    selectedSummarizationSamples.value = []
     summarizationSampleDetail.value = null
   } finally {
     summarizationLoadingDatasets.value = false
@@ -1460,7 +1481,7 @@ async function loadSummarizationSamples(datasetId, force = false) {
       ...summarizationSamplesCache.value,
       [datasetId]: [],
     }
-    selectedSummarizationSample.value = ""
+    selectedSummarizationSamples.value = []
     summarizationSampleDetail.value = null
   } finally {
     summarizationLoadingSamples.value = false
@@ -1470,13 +1491,11 @@ async function loadSummarizationSamples(datasetId, force = false) {
 function ensureSummarizationSampleSelection(datasetId) {
   const samples = summarizationSamplesCache.value?.[datasetId] || []
   if (!samples.length) {
-    selectedSummarizationSample.value = ""
+    selectedSummarizationSamples.value = []
     summarizationSampleDetail.value = null
     return
   }
-  if (!samples.some(sample => sample.id === selectedSummarizationSample.value)) {
-    selectedSummarizationSample.value = samples[0].id
-  }
+  // Do not auto-select sample
 }
 
 async function loadSummarizationSampleDetail(datasetId, sampleId, force = false) {
@@ -1509,16 +1528,47 @@ async function loadSummarizationSampleDetail(datasetId, sampleId, force = false)
 }
 
 function selectSummarizationSample(sampleId) {
-  selectedSummarizationSample.value = sampleId
+  if (selectedSummarizationSamples.value.includes(sampleId)) {
+    selectedSummarizationSamples.value = selectedSummarizationSamples.value.filter(id => id !== sampleId)
+  } else {
+    selectedSummarizationSamples.value = [...selectedSummarizationSamples.value, sampleId]
+    // Load detail for the newly selected sample
+    loadSummarizationSampleDetail(selectedSummarizationDataset.value, sampleId)
+  }
 }
 
 function selectRandomSummarizationSample() {
   const samples = summarizationSamplesForSelected.value
   if (!samples.length) return
   
-  const randomIndex = Math.floor(Math.random() * samples.length)
-  const randomSample = samples[randomIndex]
-  selectedSummarizationSample.value = randomSample.id
+  const count = Math.min(Math.max(1, summarizationSelectionCount.value), samples.length)
+  const shuffled = [...samples].sort(() => 0.5 - Math.random())
+  const selected = shuffled.slice(0, count).map(s => s.id)
+  
+  selectedSummarizationSamples.value = selected
+  // Load detail for the first selected sample
+  if (selected.length) {
+    loadSummarizationSampleDetail(selectedSummarizationDataset.value, selected[0])
+  }
+}
+
+function clearSummarizationSelection() {
+  selectedSummarizationSamples.value = []
+  summarizationSampleDetail.value = null
+}
+
+function getSummarizationSampleTitle(sampleId) {
+  const sample = summarizationSamplesForSelected.value.find(s => s.id === sampleId)
+  return sample ? (sample.title || sample.id) : sampleId
+}
+
+function getSummarizationSamplePreview(sampleId) {
+  const sample = summarizationSamplesForSelected.value.find(s => s.id === sampleId)
+  return sample ? truncateToFirstSentence(sample.preview) : ''
+}
+
+function removeSummarizationSample(sampleId) {
+  selectedSummarizationSamples.value = selectedSummarizationSamples.value.filter(id => id !== sampleId)
 }
 
 
@@ -1542,12 +1592,12 @@ async function refreshSummarizationSamples() {
 }
 
 function buildSummarizationPayload() {
-  if (!selectedSummarizationDataset.value || !selectedSummarizationSample.value) {
+  if (!selectedSummarizationDataset.value || !selectedSummarizationSamples.value.length) {
     return null
   }
   return {
     dataset_id: selectedSummarizationDataset.value,
-    sample_id: selectedSummarizationSample.value,
+    sample_ids: selectedSummarizationSamples.value,
   }
 }
 
@@ -1557,22 +1607,14 @@ onMounted(() => {
 
 watch(selectedSummarizationDataset, async (datasetId) => {
   if (!datasetId) {
-    selectedSummarizationSample.value = ""
+    selectedSummarizationSamples.value = []
     summarizationSampleDetail.value = null
     return
   }
   await loadSummarizationSamples(datasetId)
 })
 
-watch(selectedSummarizationSample, (sampleId) => {
-  if (!sampleId) {
-    summarizationSampleDetail.value = null
-    return
-  }
-  const datasetId = selectedSummarizationDataset.value
-  if (!datasetId) return
-  loadSummarizationSampleDetail(datasetId, sampleId)
-})
+// Removed watch(selectedSummarizationSample) as it is replaced by manual calls in selection functions
 
 watch(selectedFactualityEntries, (entries) => {
   if (!entries.length) {
