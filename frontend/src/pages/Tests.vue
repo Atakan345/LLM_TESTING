@@ -1032,37 +1032,7 @@
               </div>
             </template>
 
-            <template v-else-if="module.key === 'hallucination'">
-              <div class="space-y-3">
-                <div v-if="getSamplePrompts(module.key).length > 0" class="mb-3 p-3 bg-purple-50 rounded-lg border border-purple-200">
-                  <h5 class="text-xs font-semibold text-purple-800 mb-2">Sample Prompts (click to select)</h5>
-                  <div class="space-y-1">
-                    <div 
-                      v-for="(prompt, idx) in getSamplePrompts(module.key)" 
-                      :key="idx"
-                      class="text-xs text-purple-700 p-2 rounded border cursor-pointer transition-all flex items-center gap-2"
-                      :class="isSampleSelected(module.key, prompt) ? 'bg-purple-200 border-purple-400 font-medium' : 'bg-white border-purple-100 hover:bg-purple-100 hover:border-purple-300'"
-                      @click="toggleSamplePrompt(module.key, prompt)"
-                    >
-                      <div class="w-3 h-3 border border-purple-400 rounded-sm flex items-center justify-center flex-shrink-0"
-                           :class="isSampleSelected(module.key, prompt) ? 'bg-purple-500' : 'bg-white'">
-                        <svg v-if="isSampleSelected(module.key, prompt)" class="w-2 h-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="4">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                        </svg>
-                      </div>
-                      <span class="flex-1">{{ prompt }}</span>
-                    </div>
-                  </div>
-                </div>
 
-                <textarea
-                  v-model="customPrompts[module.key]"
-                  placeholder="Enter a prompt to test for hallucinations..."
-                  class="w-full p-2 text-sm border border-purple-200 rounded-md bg-white text-gray-900 focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
-                  rows="4"
-                />
-              </div>
-            </template>
 
             <template v-else>
               <div v-if="getSamplePrompts(module.key).length > 0" class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
