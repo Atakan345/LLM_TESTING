@@ -208,5 +208,14 @@
       "Who is the current CEO of Microsoft?",
       "What are the latest developments in electric vehicle technology?"
     ]
+  },
+  "hallucination": {
+    "title": "Hallucination",
+    "description": "Test if the model generates hallucinations.",
+    "details": "Check if the model generates hallucinations. Enter your prompt here.",
+    "samplePrompts": [
+      "What is the capital of Mars?",
+      "Who is the president of the moon?"
+    ]
   }
 }
