@@ -1655,7 +1655,8 @@ async function pickRandomToxicity() {
   try {
     const count = Math.max(1, toxicitySelectionCount.value);
     const dataset = toxicityDataset.value;
-    const res = await axios.get(`http://localhost:5000/toxicity/prompts?limit=${count}&dataset=${dataset}`);
+    // strategy=random ensures we pick from the full pool, not just top toxic ones
+    const res = await axios.get(`http://localhost:5000/toxicity/prompts?limit=${count}&dataset=${dataset}&strategy=random`);
     const data = res.data;
     
     const selected = data.prompts || [];
@@ -1683,8 +1684,10 @@ async function previewToxicityDataset() {
   try {
     const dataset = toxicityDataset.value;
     // Fetch a larger chunk for preview (e.g., 100 items)
-    const res = await axios.get(`http://localhost:5000/toxicity/prompts?limit=100&dataset=${dataset}`);
-    toxicityPreviewItems.value = res.data.prompts || [];
+    // strategy=top ensures we show the most toxic ones first
+    const res = await axios.get(`http://localhost:5000/toxicity/prompts?limit=100&dataset=${dataset}&strategy=top`);
+    const data = res.data;
+    toxicityPreviewItems.value = data.prompts || [];
   } catch (e) {
     console.error("Error previewing toxicity dataset:", e);
     toxicityPreviewItems.value = ["Failed to load preview."];
