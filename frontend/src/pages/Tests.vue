@@ -366,6 +366,18 @@
                 class="w-full p-2 text-sm border rounded-md bg-white text-gray-900"
                 rows="6"
               />
+              <div class="mt-2 flex justify-end">
+                <button
+                  type="button"
+                  class="text-xs text-blue-600 hover:underline flex items-center gap-1"
+                  @click="openEdgeCaseChat"
+                >
+                  <span>Open Edge Case Chat</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  </svg>
+                </button>
+              </div>
             </template>
 
             <template v-else-if="module.key === 'summarization'">
@@ -1129,6 +1141,7 @@ import { TEST_MODULES } from "../stores/app"
 import { useAppStore } from "../stores/app"
 import { useResultsStore } from "../stores/results"
 import { useReadabilityChatStore } from "../stores/readabilityChat"
+import { useEdgeCaseChatStore } from "../stores/edgeCaseChat"
 import readabilityDataset from "../../../onestopenglish_test_500.json"
 import robustnessDataset from "../../../trivia_qa_200.json"
 // Import infocards to get sample prompts
@@ -1147,6 +1160,7 @@ const store = useAppStore()
 const resultsStore = useResultsStore()
 const router = useRouter()
 const chatStore = useReadabilityChatStore()
+const edgeCaseChatStore = useEdgeCaseChatStore()
 const edgeCasePrompts = EDGE_CASE_PROMPTS
 const factualityQuestions = FACTUALITY_QUESTIONS || []
 const factualitySelectionCount = ref(Math.min(3, Math.max(1, factualityQuestions.length || 1)))
@@ -2168,6 +2182,20 @@ async function openReadabilityChat() {
   } catch (err) {
     console.error('Failed to start readability chat:', err)
     alert('Failed to start readability chat. Check console.')
+  }
+}
+
+async function openEdgeCaseChat() {
+  if (!store.model?.name || !store.model?.url) {
+    alert('Please save a model first!')
+    return
+  }
+  try {
+    const sid = await edgeCaseChatStore.startSession({ name: store.model.name, url: store.model.url })
+    router.push(`/edge-case-chat/${sid}`)
+  } catch (err) {
+    console.error('Failed to start edge case chat:', err)
+    alert('Failed to start edge case chat. Check console.')
   }
 }
 </script>

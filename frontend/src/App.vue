@@ -58,5 +58,5 @@ const isSidebarOpen = ref(true) // default open for web
 const route = useRoute()
 
 // Sidebar'ın görünmemesi gereken sayfalar
-const noSidebarPages = ['Info', 'Results', 'InfoDetail', 'ReadabilityChat']
+const noSidebarPages = ['Info', 'Results', 'InfoDetail', 'ReadabilityChat', 'EdgeCaseChat']
 </script>

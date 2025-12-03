@@ -9,6 +9,7 @@ const Results = () => import('../pages/Results.vue')
 const Tests = () => import('../pages/Tests.vue')
 const InfoDetail = () => import('../pages/InfoDetail.vue')
 const ReadabilityChat = () => import('../pages/ReadabilityChat.vue')
+const EdgeCaseChat = () => import('../pages/EdgeCaseChat.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -19,6 +20,7 @@ const router = createRouter({
     { path: '/results', name: 'Results', component: Results, meta: { title: 'Results' } },
     { path: '/tests', name: 'Tests', component: Tests, meta: { title: 'Tests' } },
     { path: '/readability-chat/:id', name: 'ReadabilityChat', component: ReadabilityChat, meta: { title: 'Readability Chat' } },
+    { path: '/edge-case-chat/:id', name: 'EdgeCaseChat', component: EdgeCaseChat, meta: { title: 'Edge Case Chat' } },
     { path: '/:pathMatch(.*)*', redirect: '/info' }, // Fallback for unknown paths
   ],
   scrollBehavior() {
