@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, List
 
-from backend.tests.openrouter import chat_with_openrouter
+from backend.services.edge_case_chat_logic import get_ai_response
 
 # In-memory session & message stores to avoid database dependency
 _SESSIONS: Dict[str, Dict[str, Any]] = {}
@@ -44,7 +44,9 @@ def _load_dataset():
             if 'knowledge' in item:
                 prompts.append({
                     "id": str(idx),
-                    "text": item['knowledge']
+                    "text": item['knowledge'],
+                    "question": item.get('question', ''),
+                    "right_answer": item.get('right_answer', '')
                 })
         
         _DATASET_CACHE = prompts
@@ -98,7 +100,7 @@ def _history_messages(session_id: str) -> List[Dict[str, str]]:
     except Exception:
         max_hist = 12
 
-    items = _MESSAGES.get(session_id, [])[-max_hist:]
+    items = _MESSAGES.get(session_id, [])
     msgs: List[Dict[str, str]] = []
     for it in items:
         role = it.get("role")
@@ -129,6 +131,12 @@ def post_user_message(session_id: str, content: str) -> Dict[str, Any]:
     return _copy_message(doc)
 
 
+from backend.core.similarity import bert_score
+
+# ... (rest of imports)
+
+# ... (rest of file)
+
 def generate_assistant_message(
     session_id: str,
     *,
@@ -137,22 +145,32 @@ def generate_assistant_message(
     api_key: str,
     temperature: float | None = None,
     max_tokens: int | None = 4_096,
+    reference_text: str | None = None,
 ) -> Dict[str, Any]:
     """Call OpenRouter and persist the assistant reply."""
     history = _history_messages(session_id)
 
-    text = chat_with_openrouter(
-        model=model_name,
-        messages=history,
-        api_key=api_key,
+    text = get_ai_response(
+        model_name=model_name,
         url=url,
+        api_key=api_key,
+        history=history,
         temperature=temperature,
         max_tokens=max_tokens,
     )
 
-    # For Edge Case Chat, we might want to add specific analysis later,
-    # but for now we just return the text response.
-    
+    analysis = {}
+    if reference_text:
+        try:
+            # Calculate BERTScore
+            scores = bert_score(text, reference_text)
+            analysis = {
+                "bert_score": scores,
+                "reference_text": reference_text
+            }
+        except Exception as e:
+            print(f"Error calculating BERTScore: {e}")
+
     created_at = datetime.utcnow()
     msg_id = uuid.uuid4().hex
     assistant_doc = {
@@ -161,6 +179,30 @@ def generate_assistant_message(
         "role": "assistant",
         "content": text,
         "createdAt": created_at,
+        "analysis": analysis
     }
     _MESSAGES.setdefault(session_id, []).append(assistant_doc)
     return _copy_message(assistant_doc)
+
+
+def analyze_last_message(session_id: str, reference_text: str) -> Dict[str, Any]:
+    """Analyze the last assistant message with BERTScore against reference text."""
+    messages = _MESSAGES.get(session_id, [])
+    if not messages:
+        return {"error": "No messages found"}
+    
+    last_msg = messages[-1]
+    if last_msg.get("role") != "assistant":
+        return {"error": "Last message is not from assistant"}
+
+    try:
+        scores = bert_score(last_msg["content"], reference_text)
+        analysis = {
+            "bert_score": scores,
+            "reference_text": reference_text
+        }
+        # Update the message with analysis
+        last_msg["analysis"] = analysis
+        return analysis
+    except Exception as e:
+        return {"error": str(e)}

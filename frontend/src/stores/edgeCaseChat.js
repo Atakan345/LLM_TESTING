@@ -44,7 +44,7 @@ export const useEdgeCaseChatStore = defineStore('edgeCaseChat', {
                 console.error('Failed to load prompts', e)
             }
         },
-        async sendMessage({ content, model, apiKey, temperature, maxTokens }) {
+        async sendMessage({ content, model, apiKey, temperature, maxTokens, referenceText }) {
             if (!this.sessionId) throw new Error('No active session')
             if (this.ended) throw new Error('Session already ended')
             this.isSending = true
@@ -68,27 +68,43 @@ export const useEdgeCaseChatStore = defineStore('edgeCaseChat', {
                     model,
                     temperature,
                     max_tokens: maxTokens,
+                    reference_text: referenceText,
                 })
                 const { user, assistant } = resp.data
                 const tempIndex = this.messages.findIndex(m => m._id === tempId)
                 if (tempIndex !== -1) {
-                    this.messages.splice(tempIndex, 1, user)
+                    this.messages.splice(tempIndex, 1, user, assistant)
                 } else {
-                    this.messages.push(user)
+                    this.messages.push(user, assistant)
                 }
-                this.messages.push(assistant)
-                return assistant
             } catch (e) {
-                const msg = e?.response?.data?.error || e?.message || 'Failed to send message'
-                this.error = msg
+                console.error('Failed to send message', e)
+                this.error = e.message
+                // Remove temp message on error
                 const tempIndex = this.messages.findIndex(m => m._id === tempId)
                 if (tempIndex !== -1) {
                     this.messages.splice(tempIndex, 1)
                 }
-                throw e
             } finally {
                 this.isSending = false
                 this.assistantTyping = false
+            }
+        },
+        async analyzeLastMessage({ referenceText }) {
+            if (!this.sessionId) throw new Error('No active session')
+            try {
+                const resp = await axios.post(`http://localhost:5000/edge-case-chat/sessions/${this.sessionId}/analyze`, {
+                    reference_text: referenceText
+                })
+                // Update the last message with the analysis result
+                const lastMsg = this.messages[this.messages.length - 1]
+                if (lastMsg && lastMsg.role === 'assistant') {
+                    lastMsg.analysis = resp.data
+                }
+                return resp.data
+            } catch (e) {
+                console.error('Failed to analyze message', e)
+                throw e
             }
         },
         async endSession() {

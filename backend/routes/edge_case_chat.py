@@ -6,6 +6,7 @@ from backend.services.edge_case_chat_service import (
     list_messages,
     post_user_message,
     list_prompts,
+    analyze_last_message,
 )
 from backend.tests.openrouter import OpenRouterError
 
@@ -55,6 +56,8 @@ def post_message(sid):
         return jsonify({"error": "api_key, model.name and model.url are required"}), 400
 
     user_doc = post_user_message(sid, content)
+    reference_text = data.get("reference_text")
+
     try:
         assistant_doc = generate_assistant_message(
             sid,
@@ -63,11 +66,28 @@ def post_message(sid):
             api_key=api_key,
             temperature=temperature,
             max_tokens=max_tokens,
+            reference_text=reference_text,
         )
     except OpenRouterError as err:
         return jsonify({"error": str(err)}), 502
 
     return jsonify({"user": user_doc, "assistant": assistant_doc})
+
+
+@edge_case_bp.route("/sessions/<sid>/analyze", methods=["POST"])
+def analyze_message(sid):
+    """Analyze the last message in the session."""
+    data = request.json or {}
+    reference_text = data.get("reference_text")
+    
+    if not reference_text:
+        return jsonify({"error": "reference_text is required"}), 400
+
+    result = analyze_last_message(sid, reference_text)
+    if "error" in result:
+        return jsonify(result), 400
+        
+    return jsonify(result)
 
 @edge_case_bp.route("/sessions/<sid>/messages", methods=["GET"])
 def get_messages(sid):

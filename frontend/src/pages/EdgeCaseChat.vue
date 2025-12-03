@@ -62,6 +62,47 @@
             <span>Random</span>
           </button>
         </div>
+        
+        <!-- Active Prompt Info -->
+        <div v-if="activePrompt" class="mb-3 p-2 bg-blue-50 border border-blue-100 rounded text-xs">
+          <div class="font-semibold text-blue-800 mb-1">Active Context Selected</div>
+          <div class="flex gap-2 mt-2">
+            <button 
+              @click="insertTestQuestion"
+              class="flex-1 px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+              title="Insert the test question for this context"
+            >
+              Insert Test Question
+            </button>
+            <button 
+              @click="analyzeResponse"
+              class="flex-1 px-2 py-1 bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
+              title="Analyze the last response against the right answer"
+            >
+              Analyze Response
+            </button>
+          </div>
+        </div>
+
+        <!-- Analysis Results -->
+        <div v-if="latestAnalysis && latestAnalysis.bert_score" class="mb-3 p-2 bg-green-50 border border-green-100 rounded text-xs">
+          <div class="font-semibold text-green-800 mb-1">Analysis Results (BERTScore)</div>
+          <div class="grid grid-cols-3 gap-2 text-xs mt-2">
+            <div class="bg-white p-1 rounded border text-center">
+              <div class="text-gray-500">Precision</div>
+              <div class="font-medium">{{ latestAnalysis.bert_score.bert_precision?.toFixed(3) }}</div>
+            </div>
+            <div class="bg-white p-1 rounded border text-center">
+              <div class="text-gray-500">Recall</div>
+              <div class="font-medium">{{ latestAnalysis.bert_score.bert_recall?.toFixed(3) }}</div>
+            </div>
+            <div class="bg-white p-1 rounded border text-center bg-green-50 border-green-200">
+              <div class="text-green-600">F1</div>
+              <div class="font-bold text-green-800">{{ latestAnalysis.bert_score.bert_f1?.toFixed(3) }}</div>
+            </div>
+          </div>
+        </div>
+
         <div class="text-xs text-gray-500 mb-2">Prompts from HaluEval dataset (Knowledge).</div>
         <div class="flex-1 min-h-0 overflow-y-auto space-y-3">
           <div v-if="store.prompts.length" class="space-y-2">
@@ -71,7 +112,7 @@
               type="button"
               class="w-full text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
               :disabled="store.isSending || store.ended"
-              @click="onPromptSelect(item.text)"
+              @click="onPromptSelect(item.text, item)"
             >
               <div class="text-xs text-gray-600 line-clamp-3">{{ item.text }}</div>
             </button>
@@ -110,6 +151,9 @@ async function ensureSession() {
   await store.loadPrompts()
 }
 
+const activePrompt = ref(null)
+const latestAnalysis = ref(null)
+
 async function onSend() {
   const text = draft.value.trim()
   if (!text) return
@@ -118,14 +162,28 @@ async function onSend() {
     alert('Please save a model first!')
     return
   }
+  
+  // Check if we are sending the test question
+  let referenceText = null
+  if (activePrompt.value && text === activePrompt.value.question) {
+    referenceText = activePrompt.value.right_answer
+  }
+
   try {
-    await store.sendMessage({
+    const resp = await store.sendMessage({
       content: text,
       model: { name: app.model.name, url: app.model.url },
       apiKey: app.model.apiKey,
       temperature: app.generation?.temperature,
       maxTokens: app.generation?.maxTokens,
+      referenceText: referenceText
     })
+    
+    // If automatic analysis happened, update latestAnalysis
+    if (resp && resp.analysis && resp.analysis.bert_score) {
+      latestAnalysis.value = resp.analysis
+    }
+    
     draft.value = ''
   } catch (err) {
     const message = err?.response?.data?.error || err?.message || 'Failed to send message'
@@ -157,13 +215,39 @@ async function onEnd() {
   }
 }
 
-async function onPromptSelect(prompt) {
-  if (!prompt) return
-  draft.value = prompt
+async function onPromptSelect(promptText, promptObj) {
+  if (!promptText) return
+  draft.value = promptText
+  if (promptObj) {
+    activePrompt.value = promptObj
+  }
   // Optional: Auto-send or just fill draft? User requested "Soracağım promptlar aynı sohbet içerisinde gerçekleşsin"
   // Usually clicking a prompt in these UIs fills the draft or sends it.
   // In ReadabilityChat, it fills the draft. Let's do the same.
   nextTick(adjustDraftHeight)
+}
+
+function insertTestQuestion() {
+  if (activePrompt.value && activePrompt.value.question) {
+    draft.value = activePrompt.value.question
+    nextTick(adjustDraftHeight)
+  }
+}
+
+async function analyzeResponse() {
+  if (!activePrompt.value || !activePrompt.value.right_answer) {
+    alert("No active context or right answer found.")
+    return
+  }
+  
+  try {
+    await store.analyzeLastMessage({
+      referenceText: activePrompt.value.right_answer
+    })
+  } catch (err) {
+    const message = err?.response?.data?.error || err?.message || 'Failed to analyze response'
+    alert(message)
+  }
 }
 
 function onDraftEnter(event) {
