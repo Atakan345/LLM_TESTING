@@ -19,9 +19,10 @@
           >
             <option value="openrouter">OpenRouter</option>
             <option value="ollama">Local Ollama</option>
+            <option value="custom">Custom (OpenAI Compatible)</option>
           </select>
           <div v-else class="mt-1 px-3 py-1 bg-gray-100 text-gray-800 rounded-full text-sm truncate">
-            {{ store.model.provider === 'ollama' ? 'Local Ollama' : 'OpenRouter' }}
+            {{ store.model.provider === 'ollama' ? 'Local Ollama' : (store.model.provider === 'custom' ? 'Custom' : 'OpenRouter') }}
           </div>
         </label>
 
@@ -50,8 +51,8 @@
             v-else
             type="password"
             v-model="modelForm.apiKey"
-            placeholder="sk-..."
-            required
+            :placeholder="modelForm.provider === 'openrouter' ? 'sk-...' : 'Optional (if needed)'"
+            :required="modelForm.provider === 'openrouter'"
             class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:ring-1 focus:ring-primary focus:border-primary"
           />
         </label>
@@ -65,7 +66,8 @@
           <input
             v-else
             v-model="modelForm.url"
-            placeholder="http://..."
+            :placeholder="modelForm.provider === 'custom' ? 'http://localhost:8000/v1/chat/completions' : 'http://...'"
+            :required="modelForm.provider === 'custom'"
             class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:ring-1 focus:ring-primary focus:border-primary"
           />
         </label>
@@ -152,6 +154,10 @@ watch(
     if (newVal === 'ollama') {
       modelForm.url = 'http://localhost:11434/v1/chat/completions'
       modelForm.apiKey = 'ollama'
+    } else if (newVal === 'custom') {
+      // Clear fields for custom entry
+      modelForm.url = ''
+      modelForm.apiKey = ''
     } else {
       // Reset if switching back to OpenRouter? 
       // Maybe not strictly necessary to clear, but good for UX.
@@ -172,8 +178,13 @@ watch(
   () => {
     if (store.model) {
       // Infer provider from URL if present
-      const isOllama = store.model.url?.includes('localhost') || store.model.token === 'ollama' // token/apiKey naming might vary, stick to apiKey
-      modelForm.provider = isOllama ? 'ollama' : 'openrouter'
+      let prov = 'openrouter'
+      if (store.model.url?.includes('localhost') && store.model.url?.includes('11434')) {
+        prov = 'ollama'
+      } else if (store.model.url && !store.model.url.includes('openrouter')) {
+        prov = 'custom'
+      }
+      modelForm.provider = prov
       
       modelForm.name = store.model.name || ''
       modelForm.apiKey = store.model.apiKey || ''
