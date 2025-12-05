@@ -96,6 +96,7 @@ def chat_with_openrouter(
     max_tokens: Optional[int] = None,
 ) -> str:
     """OpenRouter Chat Completions çağrısını çoklu mesaj desteği ile yapar."""
+    print(f"DEBUG: chat_with_openrouter called with model={model}, url={url}", flush=True)
     if not api_key:
         raise OpenRouterError("API key is required")
 
@@ -121,17 +122,24 @@ def chat_with_openrouter(
     }
 
     try:
+        print(f"DEBUG: Sending request to {url} with model {model}...")
         r = requests.post(url, headers=headers, json=payload, timeout=60)
+        print(f"DEBUG: Response status: {r.status_code}")
     except Exception as e:
+        print(f"DEBUG: Request failed: {e}")
         raise OpenRouterError(f"Request failed: {e}")
 
     if r.status_code != 200:
+        print(f"DEBUG: Error response: {r.text}")
         raise OpenRouterError(f"OpenRouter HTTP {r.status_code}: {r.text}")
 
     try:
         data = r.json()
+        print(f"DEBUG: Full OpenRouter response: {data}", flush=True)
         text = data["choices"][0]["message"]["content"]
-    except Exception:
+        print(f"DEBUG: Received response content length: {len(text) if text else 0}", flush=True)
+    except Exception as e:
+        print(f"DEBUG: Failed to parse response: {e}")
         raise OpenRouterError(f"Unexpected OpenRouter response format: {data if 'data' in locals() else 'No data'}")
 
     return (text or "").strip()

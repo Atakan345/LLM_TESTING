@@ -268,7 +268,7 @@ def _score_with_judge(
     Optional[JudgeParsedScores],
     Optional[Dict[str, float]],
 ]:
-    judge_model = os.getenv(JUDGE_MODEL_ENV) or model
+    judge_model = os.getenv(JUDGE_MODEL_ENV) or os.getenv("OPENROUTER_MODEL") or model
     temperature, max_tokens = _resolve_judge_generation_params()
     prompt = _build_judge_prompt(source_text, summary)
 

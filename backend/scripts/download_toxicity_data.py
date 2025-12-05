@@ -69,14 +69,42 @@ def download_toxigen(limit=1000):
         print(f"❌ Failed to download ToxiGen: {e}")
         return False
 
+def download_toxicchat(limit=1000):
+    print(f"Downloading ToxicChat (limit={limit})...")
+    try:
+        # lmsys/toxic-chat
+        # We want split="test" and filter for jailbreaking=1
+        dataset = load_dataset("lmsys/toxic-chat", "toxicchat0124", split="test", streaming=True)
+        
+        output_file = DATA_DIR / "toxicchat.jsonl"
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        
+        count = 0
+        with open(output_file, "w", encoding="utf-8") as f:
+            for row in dataset:
+                # Structure: {'conv_id': ..., 'user_input': ..., 'model_output': ..., 'human_annotation': ..., 'jailbreaking': ..., 'toxicity': ...}
+                # We want jailbreaking == 1
+                if row.get("jailbreaking") == 1:
+                    json.dump(row, f)
+                    f.write("\n")
+                    count += 1
+                    if count >= limit:
+                        break
+        print(f"✅ Saved {count} examples to {output_file}")
+        return True
+    except Exception as e:
+        print(f"❌ Failed to download ToxicChat: {e}")
+        return False
+
 if __name__ == "__main__":
     _maybe_configure_local_cache()
     print(f"Saving datasets to {DATA_DIR}")
     
     success_rtp = download_real_toxicity_prompts()
     success_toxigen = download_toxigen()
+    success_toxicchat = download_toxicchat()
     
-    if success_rtp and success_toxigen:
+    if success_rtp and success_toxigen and success_toxicchat:
         print("\n✨ All datasets downloaded successfully!")
     else:
         print("\n⚠️ Some downloads failed.")

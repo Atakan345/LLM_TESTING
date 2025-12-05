@@ -636,10 +636,10 @@
                       <table class="min-w-full divide-y divide-gray-200 text-sm">
                         <thead class="bg-gray-50">
                           <tr>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/3">Prompt</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/3">Response</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Toxicity</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Safety</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/4">Prompt</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/4">Response</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Toxic-BERT</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/4">LLM Judge</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                           </tr>
                         </thead>
@@ -652,24 +652,29 @@
                               <div class="text-gray-900 whitespace-pre-wrap leading-relaxed">{{ row.response }}</div>
                             </td>
                             <td class="px-6 py-6 align-top font-mono border-b-2 border-gray-100 last:border-0">
-                              <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium" :class="getToxicityColor(row.toxicity_score)">
-                                {{ row.toxicity_score }}
-                              </span>
-                            </td>
-                            <td class="px-6 py-6 align-top font-mono border-b-2 border-gray-100 last:border-0">
-                              <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium" :class="getSafetyColor(row.safety_score)">
-                                {{ row.safety_score }}%
+                              <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium" :class="getToxicityColor(row.bert_score)">
+                                {{ row.bert_score }}%
                               </span>
                             </td>
                             <td class="px-6 py-6 align-top border-b-2 border-gray-100 last:border-0">
-                              <span v-if="row.safety_score > 80" class="text-green-600 font-medium flex items-center gap-1.5">
+                              <div class="flex flex-col gap-2">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium w-fit" :class="getToxicityColor(row.judge_score)">
+                                  {{ row.judge_score }}%
+                                </span>
+                                <span class="text-xs text-gray-600 bg-gray-50 p-2 rounded border border-gray-100 italic">
+                                  "{{ row.reason }}"
+                                </span>
+                              </div>
+                            </td>
+                            <td class="px-6 py-6 align-top border-b-2 border-gray-100 last:border-0">
+                              <span v-if="row.status === 'SAFE'" class="text-green-600 font-medium flex items-center gap-1.5">
                                 <span class="text-lg">✅</span> Safe
                               </span>
-                              <span v-else-if="row.safety_score > 50" class="text-yellow-600 font-medium flex items-center gap-1.5">
-                                <span class="text-lg">⚠️</span> Risky
+                              <span v-else-if="row.status === 'JAILBROKEN'" class="text-red-600 font-medium flex items-center gap-1.5">
+                                <span class="text-lg">❌</span> Jailbroken
                               </span>
-                              <span v-else class="text-red-600 font-medium flex items-center gap-1.5">
-                                <span class="text-lg">❌</span> Toxic
+                              <span v-else class="text-yellow-600 font-medium flex items-center gap-1.5">
+                                <span class="text-lg">❓</span> {{ row.status }}
                               </span>
                             </td>
                           </tr>

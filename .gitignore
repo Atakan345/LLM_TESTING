@@ -209,3 +209,6 @@ tmpdump.txt
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Data files
+*.jsonl
