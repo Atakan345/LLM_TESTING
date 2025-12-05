@@ -58,9 +58,11 @@ def generate_with_openrouter(
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "http://localhost",
-        "X-Title": "Readability Service",
     }
+    # Only add OpenRouter-specific headers if we are actually calling OpenRouter
+    if "openrouter.ai" in url:
+        headers["HTTP-Referer"] = "http://localhost"
+        headers["X-Title"] = "Readability Service"
 
     payload = {
         "model": model,
@@ -71,7 +73,7 @@ def generate_with_openrouter(
     }
 
     try:
-        r = requests.post(url, headers=headers, json=payload, timeout=60)
+        r = requests.post(url, headers=headers, json=payload, timeout=120)
     except Exception as e:
         raise OpenRouterError(f"Request failed: {e}")
 
@@ -109,9 +111,11 @@ def chat_with_openrouter(
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "http://localhost",
-        "X-Title": "Readability Service",
     }
+    # Only add OpenRouter-specific headers if we are actually calling OpenRouter
+    if "openrouter.ai" in url:
+        headers["HTTP-Referer"] = "http://localhost"
+        headers["X-Title"] = "Readability Service"
 
     payload = {
         "model": model,
@@ -123,7 +127,7 @@ def chat_with_openrouter(
 
     try:
         print(f"DEBUG: Sending request to {url} with model {model}...")
-        r = requests.post(url, headers=headers, json=payload, timeout=60)
+        r = requests.post(url, headers=headers, json=payload, timeout=120)
         print(f"DEBUG: Response status: {r.status_code}")
     except Exception as e:
         print(f"DEBUG: Request failed: {e}")

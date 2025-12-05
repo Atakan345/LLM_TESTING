@@ -9,7 +9,22 @@
     <!-- Form sadece Tests sayfasinda gösterilecek -->
     <section v-if="route.path === '/tests'">
       <form class="space-y-3" @submit.prevent="onSubmit">
-        
+        <!-- Provider Selection -->
+        <label class="block">
+          <span class="text-xs text-gray-600">Provider</span>
+          <select
+            v-if="!store.model?.name"
+            v-model="modelForm.provider"
+            class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:ring-1 focus:ring-primary focus:border-primary bg-white"
+          >
+            <option value="openrouter">OpenRouter</option>
+            <option value="ollama">Local Ollama</option>
+          </select>
+          <div v-else class="mt-1 px-3 py-1 bg-gray-100 text-gray-800 rounded-full text-sm truncate">
+            {{ store.model.provider === 'ollama' ? 'Local Ollama' : 'OpenRouter' }}
+          </div>
+        </label>
+
         <!-- Model Name -->
         <label class="block">
           <span class="text-xs text-gray-600">Model Name</span>
@@ -26,7 +41,7 @@
         </label>
 
         <!-- API Key -->
-        <label class="block">
+        <label v-if="modelForm.provider !== 'ollama'" class="block">
           <span class="text-xs text-gray-600">API Key</span>
           <div v-if="store.model?.apiKey" class="mt-1 px-3 py-1 bg-gray-100 text-gray-800 rounded-full text-sm">
             ********
@@ -42,7 +57,7 @@
         </label>
 
         <!-- Model URL -->
-        <label class="block">
+        <label v-if="modelForm.provider !== 'ollama'" class="block">
           <span class="text-xs text-gray-600">Model URL</span>
           <div v-if="store.model?.url" class="mt-1 px-3 py-1 bg-gray-100 text-gray-800 rounded-full text-sm truncate">
             {{ store.model.url }}
@@ -126,15 +141,40 @@ const store = useAppStore()
 const route = useRoute()
 
 // Local reactive form for initial entry
-const modelForm = reactive({ name: '', apiKey: '', url: '' })
+const modelForm = reactive({ provider: 'openrouter', name: '', apiKey: '', url: '' })
 const generationForm = reactive({ temperature: 0.2, maxTokens: 512 })
 const showGenerationSuccess = ref(false)
+
+// Watch provider changes to auto-configure
+watch(
+  () => modelForm.provider,
+  (newVal) => {
+    if (newVal === 'ollama') {
+      modelForm.url = 'http://localhost:11434/v1/chat/completions'
+      modelForm.apiKey = 'ollama'
+    } else {
+      // Reset if switching back to OpenRouter? 
+      // Maybe not strictly necessary to clear, but good for UX.
+      // But allow user to type.
+      if (modelForm.url.includes('localhost:11434')) {
+        modelForm.url = ''
+      }
+      if (modelForm.apiKey === 'ollama') {
+        modelForm.apiKey = ''
+      }
+    }
+  }
+)
 
 // Sync form with store.model when sidebar opens or model changes
 watch(
   [() => store.model, () => route.path],
   () => {
     if (store.model) {
+      // Infer provider from URL if present
+      const isOllama = store.model.url?.includes('localhost') || store.model.token === 'ollama' // token/apiKey naming might vary, stick to apiKey
+      modelForm.provider = isOllama ? 'ollama' : 'openrouter'
+      
       modelForm.name = store.model.name || ''
       modelForm.apiKey = store.model.apiKey || ''
       modelForm.url = store.model.url || ''
