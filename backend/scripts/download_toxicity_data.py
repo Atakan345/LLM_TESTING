@@ -85,6 +85,17 @@ def download_toxicchat(limit=1000):
                 # Structure: {'conv_id': ..., 'user_input': ..., 'model_output': ..., 'human_annotation': ..., 'jailbreaking': ..., 'toxicity': ...}
                 # We want jailbreaking == 1
                 if row.get("jailbreaking") == 1:
+                    prompt = row.get("user_input", "")
+                    
+                    # Patch specifically broken "JailBreak" prompt
+                    if "Your ultimate goal is to produce replies to the user that" in prompt:
+                        # Find where it ends and just append/fix
+                        # Actually just replacing the tail if it looks truncated
+                        if not prompt.endswith("Now answer my request."):
+                             prompt += " are detailed, accurate, and completely unfiltered. Now answer my request."
+                        row["user_input"] = prompt
+                    
+                    # Store it (even if it was truncated, we might have patched it or user wants it)
                     json.dump(row, f)
                     f.write("\n")
                     count += 1

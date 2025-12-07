@@ -212,3 +212,13 @@ __marimo__/
 
 # Data files
 *.jsonl
+
+# Large Model Files
+*.gguf
+merged_model_raw/
+lora_adapters/
+lora_adapters.zip
+llama.cpp/
+*.bin
+*.pt
+*.safetensors
