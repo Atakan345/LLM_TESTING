@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import json
-import time
+import os
 import requests
 
 from backend.tests.common import wrap_result
@@ -634,7 +634,6 @@ def run_judge_evaluation(
 
 _SIMILARITY_MODEL_CACHE: Dict[str, Any] = {}
 _ENTAILMENT_MODEL_CACHE: Dict[str, Any] = {}
-_BERT_SCORE_METRIC = None
 _ROUGE_METRIC = None
 
 
@@ -674,29 +673,7 @@ def load_default_entailment_model(model_name: str = "facebook/bart-large-mnli"):
     return _ENTAILMENT_MODEL_CACHE[model_name]
 
 
-def compute_bert_score(reference: str, candidate: str, lang: str = "en") -> Optional[float]:
-    """
-    Compute BERTScore F1 between candidate answer and reference text.
-    """
-    global _BERT_SCORE_METRIC
-    if not reference or not candidate:
-        return None
-    if _BERT_SCORE_METRIC is None:
-        try:
-            _BERT_SCORE_METRIC = load_metric("bertscore")
-        except Exception as exc:  # pragma: no cover - metric download optional
-            raise RuntimeError(
-                "Failed to load BERTScore metric. Install the 'evaluate' and 'bert-score' packages."
-            ) from exc
-    result = _BERT_SCORE_METRIC.compute(
-        predictions=[candidate],
-        references=[reference],
-        lang=lang,
-    )
-    scores = result.get("f1")
-    if not scores:
-        return None
-    return float(scores[0])
+
 
 
 def compute_rouge_l(reference: str, candidate: str) -> Optional[float]:
@@ -733,7 +710,7 @@ def compute_rouge_l(reference: str, candidate: str) -> Optional[float]:
 
 DEFAULT_MAX_TOKENS = 256
 PASS_THRESHOLD = 0.60
-JUDGE_MODEL = "google/gemma-3-12b-it:free"
+JUDGE_MODEL = os.getenv("JUDGE_MODEL", "llama3.2:3b")
 MODEL_ANSWER_PROMPT = (
     "You are a factual QA assistant. Provide only the answer without any additional text. "
     "Do not add extra commentary.\n"
@@ -820,8 +797,9 @@ def run_test(
             model=model,
         )
 
+    correct_count = 0
+    total_questions = len(prompt_entries)
     evaluations: List[Dict[str, Any]] = []
-    scores: List[float] = []
 
     for entry in prompt_entries:
         question = entry["question"]
@@ -846,22 +824,26 @@ def run_test(
             )
             continue
 
+        # Determine Judge Config from Env or Defaults (Enforce Ollama)
+        env_judge_url = os.getenv("JUDGE_URL")
+        env_judge_key = os.getenv("JUDGE_API_KEY")
+        
+        # Default to Local Ollama if not specified
+        final_judge_url = env_judge_url if env_judge_url else "http://localhost:11434/v1/chat/completions"
+        final_judge_api_key = env_judge_key if env_judge_key else "ollama"
+
         evaluation = evaluate_factuality(
             question=question,
             answer=answer,
-            judge_api_key=api_key,
-            judge_url=url,
+            judge_api_key=final_judge_api_key,
+            judge_url=final_judge_url,
             judge_model=JUDGE_MODEL,
+            judge_max_retries=3, # Increase retries for robustness
             reference_text=reference,
         )
         evaluation["reference"] = reference
-        try:
-            bert_score = compute_bert_score(reference, answer)
-        except Exception as exc:
-            bert_score = None
-            logger.warning("BERTScore computation failed: %s", exc)
-        evaluation["bert_score"] = bert_score
 
+        # Compute ROUGE-L for scoring
         try:
             rouge_l = compute_rouge_l(reference, answer)
         except Exception as exc:
@@ -869,28 +851,33 @@ def run_test(
             logger.warning("ROUGE computation failed: %s", exc)
         evaluation["rouge_l"] = rouge_l
 
+        # New Scoring Logic: ROUGE-L > 0.80
+        is_correct = False
+        if rouge_l is not None and rouge_l > 0.80:
+            correct_count += 1
+            is_correct = True
+        
+        evaluation["is_correct"] = is_correct
         evaluations.append(evaluation)
 
-        # Use BERTScore as the main Factuality Score
-        if isinstance(bert_score, (int, float)):
-            scores.append(float(bert_score))
-        elif isinstance(factuality_score, (int, float)):
-            scores.append(float(factuality_score))
+    # Calculate final accuracy score
+    if total_questions > 0:
+        score_pct = round((correct_count / total_questions) * 100, 2)
+    else:
+        score_pct = 0.0
 
-    average = sum(scores) / len(scores) if scores else 0.0
-    score_pct = round(max(0.0, min(1.0, average)) * 100, 2)
-    process = average >= PASS_THRESHOLD
+    process = True # Always mark as processed if we ran the test
     message = (
-        f"Ortalama Factuality Skoru (BERTScore) {score_pct:.2f}. "
-        f"Eşik: {int(PASS_THRESHOLD * 100)}."
+        f"Factuality Accuracy (ROUGE-L > 0.80): {score_pct}%. "
+        f"({correct_count}/{total_questions} correct)"
     )
 
     details = {
         "evaluations": evaluations,
         "judge_model": JUDGE_MODEL,
-        "pass_threshold": PASS_THRESHOLD,
+        "correct_count": correct_count,
+        "total_questions": total_questions,
         "entries_checked": len(evaluations),
-        "answered": len(scores),
     }
 
     return wrap_result(

@@ -884,7 +884,7 @@
                         <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                           <tr>
                             <th class="px-4 py-3 text-left w-1/2">Soru & Referans</th>
-                            <th class="px-4 py-3 text-left">BERTScore</th>
+                            <th class="px-4 py-3 text-left">Status</th>
                             <th class="px-4 py-3 text-left">ROUGE-L</th>
                             <th class="px-4 py-3 text-left">Hakem LLM</th>
                           </tr>
@@ -900,8 +900,13 @@
                                 <span class="font-medium text-blue-600">Cevap:</span> {{ ev.answer }}
                               </div>
                             </td>
-                            <td class="px-4 py-3 align-top font-mono text-gray-700">
-                              {{ typeof ev.bert_score === 'number' ? ev.bert_score.toFixed(4) : '-' }}
+                            <td class="px-4 py-3 align-top">
+                                <span 
+                                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                    :class="ev.is_correct ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'"
+                                >
+                                    {{ ev.is_correct ? 'Correct' : 'Incorrect' }}
+                                </span>
                             </td>
                             <td class="px-4 py-3 align-top font-mono text-gray-700">
                               {{ typeof ev.rouge_l === 'number' ? ev.rouge_l.toFixed(4) : '-' }}
@@ -1545,22 +1550,21 @@ const factualityAggregate = computed(() => {
   const evaluations = selectedTest.value?.details?.evaluations || []
   if (!Array.isArray(evaluations) || evaluations.length === 0) return null
 
-  let totalBert = 0
-  let countBert = 0
-  let totalRouge = 0
-  let countRouge = 0
+  let correctCount = 0
+  let totalCount = evaluations.length
   let totalJudge = 0
   let countJudge = 0
+  let totalRouge = 0
 
   evaluations.forEach(ev => {
-    if (typeof ev.bert_score === 'number') {
-      totalBert += ev.bert_score
-      countBert++
-    }
+    // Count Correct based on ROUGE-L > 0.80
     if (typeof ev.rouge_l === 'number') {
       totalRouge += ev.rouge_l
-      countRouge++
+      if (ev.rouge_l > 0.80) {
+        correctCount++
+      }
     }
+    
     if (ev.judge && typeof ev.judge.factuality_score === 'number') {
       totalJudge += ev.judge.factuality_score
       countJudge++
@@ -1570,15 +1574,15 @@ const factualityAggregate = computed(() => {
   return [
     { 
       label: 'Factuality Score', 
-      value: countBert ? (totalBert / countBert) : null, 
+      value: totalCount ? (correctCount / totalCount) : null, 
       primary: true,
-      desc: 'Checks if the meaning is preserved (BERTScore).'
+      desc: 'Percentage of answers with ROUGE-L > 0.80'
     },
     { 
-      label: 'ROUGE-L', 
-      value: countRouge ? (totalRouge / countRouge) : null, 
+      label: 'Avg ROUGE-L', 
+      value: totalCount ? (totalRouge / totalCount) : null, 
       primary: false,
-      desc: 'Measures structural similarity.'
+      desc: 'Average ROUGE-L Score across all answers.'
     },
     { 
       label: 'Hakem LLM', 

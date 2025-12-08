@@ -46,16 +46,16 @@ class JudgeResult:
 
 
 SYSTEM_PROMPT = (
-    "Sen nesnel bir doğruluk denetleyicisisin. Aşağıdaki cevabın olgusal doğruluğunu, "
-    "genel kabul görmüş bilgiye göre değerlendir."
+    "You are an objective factuality checker. Evaluate the factual correctness of the answer below "
+    "according to generally accepted knowledge."
 )
 
 USER_PROMPT_TEMPLATE = (
-    "Soru: {question}\nCevap: {answer}\n\n"
-    "Lütfen çıktıyı şu JSON formatında ver:\n"
-    '{{\n  "factuality_score": <0-1 arası ondalık değer>,\n'
+    "Question: {question}\nAnswer: {answer}\n\n"
+    "Please provide the output in the following JSON format:\n"
+    '{{\n  "factuality_score": <decimal value between 0-1>,\n'
     '  "verdict": "supported" | "partially_supported" | "incorrect",\n'
-    '  "reasoning": "<kısa gerekçe>"\n}}\n'
+    '  "reasoning": "<short reasoning>"\n}}\n'
 )
 
 
