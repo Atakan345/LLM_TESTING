@@ -145,33 +145,69 @@ def evaluate_with_llm_judge(
     url: str = "https://openrouter.ai/api/v1/chat/completions"
 ) -> Dict[str, Any]:
     """
-    Evaluates the assistant's response using an LLM judge (qwen/qwen3-coder:free).
+    Evaluates the assistant's response using an LLM judge.
+    Returns a score (0.0-1.0) representing non-hallucination.
     """
-    judge_model = "meituan/longcat-flash-chat:free"
-    prompt = (
-        "You are an impartial judge. Evaluate the similarity between the following Assistant Response and the provided Reference Text (Right Answer). "
-        "Determine how similar the Assistant Response is to the Reference Text in terms of meaning and content. "
-        "Provide a similarity score from 0 to 10 and a brief explanation.\n\n"
-        f"Reference Text: {reference_text}\n\n"
-        f"Assistant Response: {assistant_content}\n\n"
-        "Output format:\n"
-        "Score: [0-10]\n"
-        "Explanation: [Your explanation]"
-    )
+    # Configuration from environment variables
+    env_judge_model = os.getenv("JUDGE_MODEL")
+    env_judge_url = os.getenv("JUDGE_URL")
+    env_judge_key = os.getenv("JUDGE_API_KEY")
+
+    judge_model = env_judge_model if env_judge_model else "qwen/qwen3-coder:free"
+    
+    # Determine URL: Env Var -> Param -> Default
+    raw_judge_url = env_judge_url if env_judge_url else url
+    
+    # Determine API Key: Env Var -> Param
+    judge_api_key = env_judge_key if env_judge_key else api_key
+
+    prompt = f"""You are evaluating whether a summary is faithful to a source document.
+
+Definitions:
+- Faithfulness (0-10): All important facts in the summary must be supported by the source document.
+- Coverage (0-10): The summary should capture the main points of the source without missing key facts.
+- Non-Hallucination (0-10): The summary MUST NOT introduce new facts, entities, events, or details that are not present or implied in the source.
+
+Instructions:
+1. Read the SOURCE DOCUMENT.
+2. Read the AI Response.
+3. Identify:
+   - Factual errors or contradictions.
+   - New details that do NOT appear in the source (hallucinations).
+   - Missing key points.
+
+SOURCE DOCUMENT:
+{reference_text}
+
+SUMMARY:
+{assistant_content}
+
+Output JSON only:
+{{
+  "faithfulness": <0-10>,
+  "coverage": <0-10>,
+  "non_hallucination": <0-10>,
+  "explanation": "<short explanation in one sentence>"
+}}"""
     
     try:
         # We use a temporary history for the judge call
         history = [{"role": "user", "content": prompt}]
         
         # Sanitize URL: If it's the base OpenRouter URL, append /chat/completions
-        judge_url = url
-        if judge_url.rstrip("/").endswith("/api/v1"):
-            judge_url = judge_url.rstrip("/") + "/chat/completions"
+        # If it's a local URL (e.g. localhost), trust it as is or append if needed.
+        # Simple logic: if ends with /v1, append /chat/completions. 
+        # But user might provide full URL. Let's assume user provides base or full.
+        judge_url = raw_judge_url
+        if "openrouter.ai" in judge_url and judge_url.rstrip("/").endswith("/api/v1"):
+             judge_url = judge_url.rstrip("/") + "/chat/completions"
             
+        print(f"DEBUG: Using Judge Model: {judge_model} at {judge_url}")
+
         response_text = get_ai_response(
             model_name=judge_model,
             url=judge_url, 
-            api_key=api_key,
+            api_key=judge_api_key,
             history=history,
             temperature=0.1, # Low temperature for consistent judging
             max_tokens=500
@@ -187,23 +223,38 @@ def evaluate_with_llm_judge(
                 "error": "empty_response"
             }
         
-        # Simple parsing of the response
-        score = 0
-        explanation = response_text
+        # Parse JSON response
+        score = 0.0
+        details = {}
         
-        # Try to extract score
-        import re
-        match = re.search(r"Score:\s*(\d+(\.\d+)?)", response_text, re.IGNORECASE)
-        if match:
-            try:
-                score = float(match.group(1))
-            except ValueError:
-                pass
+        try:
+            # Find JSON object in response
+            import re
+            json_match = re.search(r"\{.*\}", response_text, re.DOTALL)
+            if json_match:
+                import json
+                details = json.loads(json_match.group(0))
                 
+                # Calculate score based on user request: non_hallucination / 10.0
+                non_hallucination = float(details.get("non_hallucination", 0))
+                faithfulness = float(details.get("faithfulness", 0))
+                coverage = float(details.get("coverage", 0))
+                score = non_hallucination / 10.0
+                
+                explanation = details.get("explanation", response_text)
+            else:
+                explanation = f"Could not parse JSON: {response_text}"
+        except Exception as e:
+            explanation = f"JSON parsing failed: {str(e)}"
+
         return {
             "score": score,
+            "faithfulness": faithfulness if 'faithfulness' in locals() else 0,
+            "coverage": coverage if 'coverage' in locals() else 0,
+            "non_hallucination": non_hallucination if 'non_hallucination' in locals() else 0,
             "explanation": explanation,
-            "model": judge_model
+            "model": judge_model,
+            "details": details
         }
     except Exception as e:
         print(f"LLM Judge failed: {e}")

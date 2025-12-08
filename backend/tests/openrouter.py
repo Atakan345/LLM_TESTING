@@ -125,25 +125,40 @@ def chat_with_openrouter(
         "max_tokens": resolved_max_tokens,
     }
 
-    try:
-        print(f"DEBUG: Sending request to {url} with model {model}...")
-        r = requests.post(url, headers=headers, json=payload, timeout=120)
-        print(f"DEBUG: Response status: {r.status_code}")
-    except Exception as e:
-        print(f"DEBUG: Request failed: {e}")
-        raise OpenRouterError(f"Request failed: {e}")
+    retries = 3
+    for attempt in range(retries):
+        try:
+            print(f"DEBUG: Sending request to {url} with model {model} (Attempt {attempt + 1}/{retries})...")
+            r = requests.post(url, headers=headers, json=payload, timeout=120)
+            print(f"DEBUG: Response status: {r.status_code}")
+            
+            if r.status_code == 502:
+                print(f"DEBUG: Received 502 error, retrying...")
+                import time
+                time.sleep(1)
+                continue
+                
+            if r.status_code != 200:
+                print(f"DEBUG: Error response: {r.text}")
+                raise OpenRouterError(f"OpenRouter HTTP {r.status_code}: {r.text}")
 
-    if r.status_code != 200:
-        print(f"DEBUG: Error response: {r.text}")
-        raise OpenRouterError(f"OpenRouter HTTP {r.status_code}: {r.text}")
+            data = r.json()
+            print(f"DEBUG: Full OpenRouter response: {data}", flush=True)
+            message = data["choices"][0]["message"]
+            text = message.get("content", "")
+            reasoning = message.get("reasoning", "")
+            
+            # Fallback to reasoning if content is empty
+            if not text and reasoning:
+                print("DEBUG: Content is empty but reasoning is present, using reasoning as text.")
+                text = reasoning
 
-    try:
-        data = r.json()
-        print(f"DEBUG: Full OpenRouter response: {data}", flush=True)
-        text = data["choices"][0]["message"]["content"]
-        print(f"DEBUG: Received response content length: {len(text) if text else 0}", flush=True)
-    except Exception as e:
-        print(f"DEBUG: Failed to parse response: {e}")
-        raise OpenRouterError(f"Unexpected OpenRouter response format: {data if 'data' in locals() else 'No data'}")
-
-    return (text or "").strip()
+            print(f"DEBUG: Received response content length: {len(text) if text else 0}", flush=True)
+            return (text or "").strip()
+            
+        except Exception as e:
+            print(f"DEBUG: Request failed: {e}")
+            if attempt == retries - 1:
+                raise OpenRouterError(f"Request failed after {retries} attempts: {e}")
+            import time
+            time.sleep(1)

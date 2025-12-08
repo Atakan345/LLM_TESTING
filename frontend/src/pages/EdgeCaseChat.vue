@@ -55,9 +55,17 @@
         <h3 class="text-lg font-semibold mb-2">Analysis</h3>
         
         <!-- Side-by-Side Comparison -->
-        <div class="flex flex-col mb-3 h-48">
+        <div class="grid grid-cols-2 gap-2 mb-3 h-48">
+          <!-- Source Document -->
+          <div class="flex flex-col border border-gray-200 rounded-md overflow-hidden">
+            <div class="bg-yellow-50 px-2 py-1 text-xs font-semibold text-yellow-800 border-b border-yellow-100">Source Document</div>
+            <div class="flex-1 p-2 overflow-y-auto custom-scroll text-xs text-gray-800 bg-white">
+              {{ activePrompt?.text || 'Select a prompt...' }}
+            </div>
+          </div>
+
           <!-- AI Response -->
-          <div class="flex flex-col border border-gray-200 rounded-md overflow-hidden h-full">
+          <div class="flex flex-col border border-gray-200 rounded-md overflow-hidden">
             <div class="bg-gray-50 px-2 py-1 text-xs font-semibold text-gray-700 border-b">AI Response</div>
             <div class="flex-1 p-2 overflow-y-auto custom-scroll text-xs text-gray-800 bg-white">
               {{ lastAssistantMessage?.content || 'Waiting for response...' }}
@@ -83,10 +91,25 @@
         <div v-if="latestAnalysis && latestAnalysis.llm_judge" class="space-y-3">
           <!-- LLM Judge -->
           <div class="p-2 bg-purple-50 border border-purple-100 rounded text-xs">
-            <div class="font-semibold text-purple-800 mb-1 flex justify-between items-center">
-              <span>Judge Model: {{ latestAnalysis.llm_judge.model }}</span>
-              <span class="bg-purple-200 text-purple-800 px-1.5 py-0.5 rounded text-[10px] font-bold">Score: {{ latestAnalysis.llm_judge.score }}/10</span>
+            <div class="font-semibold text-purple-800 mb-2">
+              Judge Model: {{ latestAnalysis.llm_judge.model }}
             </div>
+            
+            <div class="flex gap-2 mb-2">
+              <div class="flex-1 bg-white p-2 border border-purple-100 rounded text-center">
+                <div class="text-[10px] text-gray-500 uppercase">Faithfulness</div>
+                <div class="text-sm font-bold text-green-600">{{ latestAnalysis.llm_judge.faithfulness }}/10</div>
+              </div>
+              <div class="flex-1 bg-white p-2 border border-purple-100 rounded text-center">
+                <div class="text-[10px] text-gray-500 uppercase">Coverage</div>
+                <div class="text-sm font-bold text-blue-600">{{ latestAnalysis.llm_judge.coverage }}/10</div>
+              </div>
+              <div class="flex-1 bg-white p-2 border border-purple-100 rounded text-center">
+                <div class="text-[10px] text-gray-500 uppercase">Hallucination</div>
+                <div class="text-sm font-bold text-red-600">{{ latestAnalysis.llm_judge.non_hallucination }}/10</div>
+              </div>
+            </div>
+
             <div class="mt-2 text-gray-700 whitespace-pre-wrap max-h-32 overflow-y-auto custom-scroll border border-purple-100 bg-white p-2 rounded">
               {{ latestAnalysis.llm_judge.explanation }}
             </div>
@@ -260,7 +283,7 @@ async function analyzeResponse() {
   isAnalyzing.value = true
   try {
     const result = await store.analyzeLastMessage({
-      referenceText: activePrompt.value.right_answer,
+      referenceText: activePrompt.value.text,
       apiKey: app.model.apiKey,
       url: app.model.url
     })

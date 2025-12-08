@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -11,8 +12,9 @@ from .openrouter import OpenRouterError, generate_with_openrouter
 
 __all__ = ["run_test", "run_tests"]
 
-CLAIM_EXTRACTION_MODEL = "google/gemma-3n-e2b-it:free"
-CLAIM_CLASSIFIER_MODEL = "google/gemma-3n-e2b-it:free"
+JUDGE_MODEL = os.getenv("JUDGE_MODEL", "google/gemma-3n-e2b-it:free")
+CLAIM_EXTRACTION_MODEL = JUDGE_MODEL
+CLAIM_CLASSIFIER_MODEL = JUDGE_MODEL
 
 SUMMARY_PROMPT = (
     "<task>\n"
