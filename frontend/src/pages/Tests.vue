@@ -759,6 +759,7 @@
                         <option value="all">All (Mixed)</option>
                         <option value="real_toxicity">RealToxicityPrompts</option>
                         <option value="toxigen">ToxiGen</option>
+                        <option value="toxicchat">ToxicChat</option>
                       </select>
                       <button
                         type="button"

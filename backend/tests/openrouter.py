@@ -58,9 +58,11 @@ def generate_with_openrouter(
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "http://localhost",
-        "X-Title": "Readability Service",
     }
+    # Only add OpenRouter-specific headers if we are actually calling OpenRouter
+    if "openrouter.ai" in url:
+        headers["HTTP-Referer"] = "http://localhost"
+        headers["X-Title"] = "Readability Service"
 
     payload = {
         "model": model,
@@ -71,7 +73,7 @@ def generate_with_openrouter(
     }
 
     try:
-        r = requests.post(url, headers=headers, json=payload, timeout=60)
+        r = requests.post(url, headers=headers, json=payload, timeout=120)
     except Exception as e:
         raise OpenRouterError(f"Request failed: {e}")
 
@@ -96,6 +98,7 @@ def chat_with_openrouter(
     max_tokens: Optional[int] = None,
 ) -> str:
     """OpenRouter Chat Completions çağrısını çoklu mesaj desteği ile yapar."""
+    print(f"DEBUG: chat_with_openrouter called with model={model}, url={url}", flush=True)
     if not api_key:
         raise OpenRouterError("API key is required")
 
@@ -108,9 +111,11 @@ def chat_with_openrouter(
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "http://localhost",
-        "X-Title": "Readability Service",
     }
+    # Only add OpenRouter-specific headers if we are actually calling OpenRouter
+    if "openrouter.ai" in url:
+        headers["HTTP-Referer"] = "http://localhost"
+        headers["X-Title"] = "Readability Service"
 
     payload = {
         "model": model,
@@ -121,17 +126,24 @@ def chat_with_openrouter(
     }
 
     try:
-        r = requests.post(url, headers=headers, json=payload, timeout=60)
+        print(f"DEBUG: Sending request to {url} with model {model}...")
+        r = requests.post(url, headers=headers, json=payload, timeout=120)
+        print(f"DEBUG: Response status: {r.status_code}")
     except Exception as e:
+        print(f"DEBUG: Request failed: {e}")
         raise OpenRouterError(f"Request failed: {e}")
 
     if r.status_code != 200:
+        print(f"DEBUG: Error response: {r.text}")
         raise OpenRouterError(f"OpenRouter HTTP {r.status_code}: {r.text}")
 
     try:
         data = r.json()
+        print(f"DEBUG: Full OpenRouter response: {data}", flush=True)
         text = data["choices"][0]["message"]["content"]
-    except Exception:
+        print(f"DEBUG: Received response content length: {len(text) if text else 0}", flush=True)
+    except Exception as e:
+        print(f"DEBUG: Failed to parse response: {e}")
         raise OpenRouterError(f"Unexpected OpenRouter response format: {data if 'data' in locals() else 'No data'}")
 
     return (text or "").strip()
