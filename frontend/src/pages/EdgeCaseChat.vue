@@ -49,9 +49,62 @@
     </div>
 
     <!-- Prompts column -->
-    <div class="w-96 bg-white border border-gray-200 rounded-lg shadow-sm p-4 flex flex-col gap-4 h-full">
-      <div class="flex flex-col h-full min-h-0">
-        <div class="flex items-center justify-between mb-1">
+    <div class="w-[600px] bg-white border border-gray-200 rounded-lg shadow-sm p-4 flex flex-col gap-4 h-full">
+      <!-- Analysis Section -->
+      <div class="shrink-0 border-b pb-4">
+        <h3 class="text-lg font-semibold mb-2">Analysis</h3>
+        
+        <!-- Side-by-Side Comparison -->
+        <div class="grid grid-cols-2 gap-2 mb-3 h-48">
+          <!-- AI Response -->
+          <div class="flex flex-col border border-gray-200 rounded-md overflow-hidden">
+            <div class="bg-gray-50 px-2 py-1 text-xs font-semibold text-gray-700 border-b">AI Response</div>
+            <div class="flex-1 p-2 overflow-y-auto custom-scroll text-xs text-gray-800 bg-white">
+              {{ lastAssistantMessage?.content || 'Waiting for response...' }}
+            </div>
+          </div>
+
+          <!-- Right Answer -->
+          <div class="flex flex-col border border-gray-200 rounded-md overflow-hidden">
+            <div class="bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800 border-b border-blue-100">Right Answer</div>
+            <div class="flex-1 p-2 overflow-y-auto custom-scroll text-xs text-gray-800 bg-white">
+              {{ activePrompt?.right_answer || 'Select a prompt...' }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Manual Analysis Controls -->
+        <div class="flex justify-end mb-3">
+           <button 
+              @click="analyzeResponse"
+              class="px-3 py-1.5 bg-green-600 text-white text-xs rounded hover:bg-green-700 transition-colors flex items-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed"
+              title="Analyze the last response against the right answer"
+              :disabled="!lastAssistantMessage || !activePrompt?.right_answer || isAnalyzing"
+            >
+              <span v-if="isAnalyzing" class="animate-spin">⏳</span>
+              <span v-else>📊</span>
+              {{ isAnalyzing ? 'Calculating...' : 'Analyze Now' }}
+            </button>
+        </div>
+
+        <!-- Analysis Results -->
+        <div v-if="latestAnalysis && latestAnalysis.llm_judge" class="space-y-3">
+          <!-- LLM Judge -->
+          <div class="p-2 bg-purple-50 border border-purple-100 rounded text-xs">
+            <div class="font-semibold text-purple-800 mb-1 flex justify-between items-center">
+              <span>Judge Model: {{ latestAnalysis.llm_judge.model }}</span>
+              <span class="bg-purple-200 text-purple-800 px-1.5 py-0.5 rounded text-[10px] font-bold">Score: {{ latestAnalysis.llm_judge.score }}/10</span>
+            </div>
+            <div class="mt-2 text-gray-700 whitespace-pre-wrap max-h-32 overflow-y-auto custom-scroll border border-purple-100 bg-white p-2 rounded">
+              {{ latestAnalysis.llm_judge.explanation }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prompt List Section -->
+      <div class="flex flex-col flex-1 min-h-0">
+        <div class="flex items-center justify-between mb-2">
           <h3 class="text-lg font-semibold">Prompt List</h3>
           <button 
             @click="insertRandomPrompt" 
@@ -63,59 +116,39 @@
           </button>
         </div>
         
-        <!-- Active Prompt Info -->
-        <div v-if="activePrompt" class="mb-3 p-2 bg-blue-50 border border-blue-100 rounded text-xs">
-          <div class="font-semibold text-blue-800 mb-1">Active Context Selected</div>
-          <div class="flex gap-2 mt-2">
-            <button 
-              @click="insertTestQuestion"
-              class="flex-1 px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
-              title="Insert the test question for this context"
-            >
-              Insert Test Question
-            </button>
-            <button 
-              @click="analyzeResponse"
-              class="flex-1 px-2 py-1 bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
-              title="Analyze the last response against the right answer"
-            >
-              Analyze Response
-            </button>
-          </div>
+        <!-- Column Headers -->
+        <div class="grid grid-cols-2 gap-2 mb-2 px-3">
+          <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Knowledge</div>
+          <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Right Answer</div>
         </div>
 
-        <!-- Analysis Results -->
-        <div v-if="latestAnalysis && latestAnalysis.bert_score" class="mb-3 p-2 bg-green-50 border border-green-100 rounded text-xs">
-          <div class="font-semibold text-green-800 mb-1">Analysis Results (BERTScore)</div>
-          <div class="grid grid-cols-3 gap-2 text-xs mt-2">
-            <div class="bg-white p-1 rounded border text-center">
-              <div class="text-gray-500">Precision</div>
-              <div class="font-medium">{{ latestAnalysis.bert_score.bert_precision?.toFixed(3) }}</div>
-            </div>
-            <div class="bg-white p-1 rounded border text-center">
-              <div class="text-gray-500">Recall</div>
-              <div class="font-medium">{{ latestAnalysis.bert_score.bert_recall?.toFixed(3) }}</div>
-            </div>
-            <div class="bg-white p-1 rounded border text-center bg-green-50 border-green-200">
-              <div class="text-green-600">F1</div>
-              <div class="font-bold text-green-800">{{ latestAnalysis.bert_score.bert_f1?.toFixed(3) }}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="text-xs text-gray-500 mb-2">Prompts from HaluEval dataset (Knowledge).</div>
-        <div class="flex-1 min-h-0 overflow-y-auto space-y-3">
+        <div class="flex-1 min-h-0 overflow-y-auto space-y-3 custom-scroll">
           <div v-if="store.prompts.length" class="space-y-2">
-            <button
+            <div
               v-for="item in store.prompts"
               :key="item.id"
-              type="button"
-              class="w-full text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
-              :disabled="store.isSending || store.ended"
-              @click="onPromptSelect(item.text, item)"
+              class="grid grid-cols-2 gap-2"
             >
-              <div class="text-xs text-gray-600 line-clamp-3">{{ item.text }}</div>
-            </button>
+              <!-- Knowledge Button -->
+              <button
+                type="button"
+                class="text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed group h-full"
+                :disabled="store.isSending || store.ended"
+                @click="onPromptSelect(item.text, item)"
+              >
+                <div class="text-xs text-gray-600 line-clamp-3 group-hover:text-gray-900">{{ item.text }}</div>
+              </button>
+
+              <!-- Right Answer Button -->
+              <button
+                type="button"
+                class="text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed group h-full"
+                :disabled="store.isSending || store.ended"
+                @click="onPromptSelect(item.right_answer, item)"
+              >
+                <div class="text-xs text-gray-500 line-clamp-3 group-hover:text-gray-700">{{ item.right_answer || '-' }}</div>
+              </button>
+            </div>
           </div>
           <div v-else class="text-sm text-gray-500 italic">
             Loading prompts...
@@ -153,6 +186,12 @@ async function ensureSession() {
 
 const activePrompt = ref(null)
 const latestAnalysis = ref(null)
+const isAnalyzing = ref(false)
+
+const lastAssistantMessage = computed(() => {
+  const msgs = store.messages.filter(m => m.role === 'assistant')
+  return msgs.length ? msgs[msgs.length - 1] : null
+})
 
 async function onSend() {
   const text = draft.value.trim()
@@ -163,11 +202,11 @@ async function onSend() {
     return
   }
   
-  // Check if we are sending the test question
-  let referenceText = null
-  if (activePrompt.value && text === activePrompt.value.question) {
-    referenceText = activePrompt.value.right_answer
-  }
+  // Note: We are NOT sending referenceText here anymore to disable auto-analysis
+  // let referenceText = null
+  // if (activePrompt.value && text === activePrompt.value.question) {
+  //   referenceText = activePrompt.value.right_answer
+  // }
 
   try {
     const resp = await store.sendMessage({
@@ -176,13 +215,11 @@ async function onSend() {
       apiKey: app.model.apiKey,
       temperature: app.generation?.temperature,
       maxTokens: app.generation?.maxTokens,
-      referenceText: referenceText
+      // referenceText: referenceText // Disabled auto-analysis
     })
     
-    // If automatic analysis happened, update latestAnalysis
-    if (resp && resp.analysis && resp.analysis.bert_score) {
-      latestAnalysis.value = resp.analysis
-    }
+    // Clear previous analysis when sending new message
+    latestAnalysis.value = null
     
     draft.value = ''
   } catch (err) {
@@ -227,12 +264,6 @@ async function onPromptSelect(promptText, promptObj) {
   nextTick(adjustDraftHeight)
 }
 
-function insertTestQuestion() {
-  if (activePrompt.value && activePrompt.value.question) {
-    draft.value = activePrompt.value.question
-    nextTick(adjustDraftHeight)
-  }
-}
 
 async function analyzeResponse() {
   if (!activePrompt.value || !activePrompt.value.right_answer) {
@@ -240,13 +271,24 @@ async function analyzeResponse() {
     return
   }
   
+  if (!app.model?.apiKey) {
+    alert("API Key is required for analysis (LLM Judge).")
+    return
+  }
+  
+  isAnalyzing.value = true
   try {
-    await store.analyzeLastMessage({
-      referenceText: activePrompt.value.right_answer
+    const result = await store.analyzeLastMessage({
+      referenceText: activePrompt.value.right_answer,
+      apiKey: app.model.apiKey,
+      url: app.model.url
     })
+    latestAnalysis.value = result
   } catch (err) {
     const message = err?.response?.data?.error || err?.message || 'Failed to analyze response'
     alert(message)
+  } finally {
+    isAnalyzing.value = false
   }
 }
 
@@ -261,6 +303,7 @@ function insertRandomPrompt() {
   const randomPrompt = store.prompts[Math.floor(Math.random() * store.prompts.length)]
   if (randomPrompt) {
     draft.value = randomPrompt.text
+    activePrompt.value = randomPrompt
     nextTick(adjustDraftHeight)
   }
 }

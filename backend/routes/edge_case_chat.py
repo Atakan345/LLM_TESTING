@@ -79,11 +79,13 @@ def analyze_message(sid):
     """Analyze the last message in the session."""
     data = request.json or {}
     reference_text = data.get("reference_text")
+    api_key = data.get("api_key")
+    url = data.get("url")
     
     if not reference_text:
         return jsonify({"error": "reference_text is required"}), 400
 
-    result = analyze_last_message(sid, reference_text)
+    result = analyze_last_message(sid, reference_text, api_key=api_key, url=url)
     if "error" in result:
         return jsonify(result), 400
         

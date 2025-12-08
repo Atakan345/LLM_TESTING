@@ -90,11 +90,13 @@ export const useEdgeCaseChatStore = defineStore('edgeCaseChat', {
                 this.assistantTyping = false
             }
         },
-        async analyzeLastMessage({ referenceText }) {
+        async analyzeLastMessage({ referenceText, apiKey, url }) {
             if (!this.sessionId) throw new Error('No active session')
             try {
                 const resp = await axios.post(`http://localhost:5000/edge-case-chat/sessions/${this.sessionId}/analyze`, {
-                    reference_text: referenceText
+                    reference_text: referenceText,
+                    api_key: apiKey,
+                    url: url
                 })
                 // Update the last message with the analysis result
                 const lastMsg = this.messages[this.messages.length - 1]
