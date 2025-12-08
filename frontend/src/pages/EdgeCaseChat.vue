@@ -55,20 +55,12 @@
         <h3 class="text-lg font-semibold mb-2">Analysis</h3>
         
         <!-- Side-by-Side Comparison -->
-        <div class="grid grid-cols-2 gap-2 mb-3 h-48">
+        <div class="flex flex-col mb-3 h-48">
           <!-- AI Response -->
-          <div class="flex flex-col border border-gray-200 rounded-md overflow-hidden">
+          <div class="flex flex-col border border-gray-200 rounded-md overflow-hidden h-full">
             <div class="bg-gray-50 px-2 py-1 text-xs font-semibold text-gray-700 border-b">AI Response</div>
             <div class="flex-1 p-2 overflow-y-auto custom-scroll text-xs text-gray-800 bg-white">
               {{ lastAssistantMessage?.content || 'Waiting for response...' }}
-            </div>
-          </div>
-
-          <!-- Right Answer -->
-          <div class="flex flex-col border border-gray-200 rounded-md overflow-hidden">
-            <div class="bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800 border-b border-blue-100">Right Answer</div>
-            <div class="flex-1 p-2 overflow-y-auto custom-scroll text-xs text-gray-800 bg-white">
-              {{ activePrompt?.right_answer || 'Select a prompt...' }}
             </div>
           </div>
         </div>
@@ -78,7 +70,7 @@
            <button 
               @click="analyzeResponse"
               class="px-3 py-1.5 bg-green-600 text-white text-xs rounded hover:bg-green-700 transition-colors flex items-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed"
-              title="Analyze the last response against the right answer"
+              title="Analyze the last response"
               :disabled="!lastAssistantMessage || !activePrompt?.right_answer || isAnalyzing"
             >
               <span v-if="isAnalyzing" class="animate-spin">⏳</span>
@@ -117,9 +109,8 @@
         </div>
         
         <!-- Column Headers -->
-        <div class="grid grid-cols-2 gap-2 mb-2 px-3">
+        <div class="mb-2 px-3">
           <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Knowledge</div>
-          <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Right Answer</div>
         </div>
 
         <div class="flex-1 min-h-0 overflow-y-auto space-y-3 custom-scroll">
@@ -127,26 +118,16 @@
             <div
               v-for="item in store.prompts"
               :key="item.id"
-              class="grid grid-cols-2 gap-2"
+              class="flex flex-col gap-2"
             >
               <!-- Knowledge Button -->
               <button
                 type="button"
-                class="text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed group h-full"
+                class="text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed group"
                 :disabled="store.isSending || store.ended"
                 @click="onPromptSelect(item.text, item)"
               >
                 <div class="text-xs text-gray-600 line-clamp-3 group-hover:text-gray-900">{{ item.text }}</div>
-              </button>
-
-              <!-- Right Answer Button -->
-              <button
-                type="button"
-                class="text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed group h-full"
-                :disabled="store.isSending || store.ended"
-                @click="onPromptSelect(item.right_answer, item)"
-              >
-                <div class="text-xs text-gray-500 line-clamp-3 group-hover:text-gray-700">{{ item.right_answer || '-' }}</div>
               </button>
             </div>
           </div>
