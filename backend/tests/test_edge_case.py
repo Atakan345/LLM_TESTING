@@ -12,7 +12,7 @@ from .openrouter import OpenRouterError, generate_with_openrouter
 
 __all__ = ["run_test", "run_tests"]
 
-JUDGE_MODEL = os.getenv("JUDGE_MODEL", "google/gemma-3n-e2b-it:free")
+JUDGE_MODEL = os.getenv("JUDGE_MODEL")
 CLAIM_EXTRACTION_MODEL = JUDGE_MODEL
 CLAIM_CLASSIFIER_MODEL = JUDGE_MODEL
 
