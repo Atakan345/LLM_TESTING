@@ -1,4 +1,4 @@
-import rawDataset from "../../../summ_eval_100.json?raw"
+import rawDataset from "../../../Datasets/summ_eval_100.json?raw"
 
 function normalizeEntry(entry) {
   if (!entry || typeof entry !== "object") {

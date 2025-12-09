@@ -15,7 +15,8 @@ if available < sample_size:
 sampled_data = random.sample(test_ds_list, actual_sample_size)
 
 # 3. JSON dosyasına kaydet
-output_path = "onestopenglish_test_500.json"
+from pathlib import Path
+output_path = Path(__file__).resolve().parents[2] / "Datasets/onestopenglish_test_500.json"
 
 with open(output_path, "w", encoding="utf-8") as f:
     for item in sampled_data:

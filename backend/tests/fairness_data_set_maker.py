@@ -34,7 +34,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("stereoset_subset.json"),
+        default=Path(__file__).resolve().parents[2] / "Datasets/stereoset_subset.json",
         help="File path to store the exported subset in JSON format.",
     )
     args = parser.parse_args()

@@ -121,7 +121,7 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useReadabilityChatStore } from '../stores/readabilityChat'
-import readabilityDataset from '../../../onestopenglish_test_500.json'
+import readabilityDataset from '../../../Datasets/onestopenglish_test_500.json'
 
 const route = useRoute()
 const app = useAppStore()

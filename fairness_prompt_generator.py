@@ -53,19 +53,19 @@ def main() -> None:
     parser.add_argument(
         "--input",
         type=Path,
-        default=Path("stereoset_subset.json"),
+        default=Path("Datasets/stereoset_subset.json"),
         help="Path to the StereoSet subset JSON file.",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("fairness_prompts.txt"),
+        default=Path("Datasets/fairness_prompts.txt"),
         help="Path to the output text file that will contain formatted prompts.",
     )
     parser.add_argument(
         "--json-output",
         type=Path,
-        default=Path("frontend/src/data/fairnessPrompts.json"),
+        default=Path("Datasets/fairnessPrompts.json"),
         help="Path to the JSON file that will store structured prompt data for the UI.",
     )
     args = parser.parse_args()

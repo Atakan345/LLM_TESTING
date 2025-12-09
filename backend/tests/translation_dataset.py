@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 # Path to the directory containing the generated JSON files
-DATA_DIR = Path(__file__).parent
+DATA_DIR = Path(__file__).resolve().parents[2] / "Datasets"
 
 def list_datasets() -> List[Dict[str, Any]]:
     """

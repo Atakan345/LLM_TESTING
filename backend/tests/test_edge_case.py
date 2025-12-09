@@ -62,7 +62,7 @@ CLAIM_CLASSIFIER_PROMPT_HEADER = (
     "</task>\n"
 )
 
-DATA_PATH = Path(__file__).resolve().parents[2] / "summ_eval_100.json"
+DATA_PATH = Path(__file__).resolve().parents[2] / "Datasets" / "summ_eval_100.json"
 
 _DATASET_CACHE: Optional[List[Dict[str, Any]]] = None
 _CONTEXT_BY_ID: Dict[str, str] = {}
