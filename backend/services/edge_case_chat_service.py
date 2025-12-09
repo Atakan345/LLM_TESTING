@@ -20,16 +20,18 @@ _DATASET_CACHE: List[Dict[str, Any]] | None = None
 _TRIVIA_CACHE: List[Dict[str, Any]] | None = None
 
 
+
 def _load_dataset():
     """
-    Loads the HaluEval Summarization Samples dataset from the JSON file.
-    Returns a list of dicts with 'id', 'text' (document), 'summary', and 'hallucination'.
+    Loads the Edge Case dataset from the JSON file.
+    Returns a list of dicts with 'id', 'text' (article), and 'preview'.
     """
     global _DATASET_CACHE
     if _DATASET_CACHE is not None:
         return _DATASET_CACHE
 
-    file_path = os.path.join(os.getcwd(), 'Datasets', 'HaluEval_summarization_samples.json')
+    # Changed to load Edge_case_dataset.json from Datasets folder
+    file_path = os.path.join(os.getcwd(), 'Datasets', 'Edge_case_dataset.json')
     if not os.path.exists(file_path):
         print(f"Dataset file not found: {file_path}")
         return []
@@ -38,21 +40,23 @@ def _load_dataset():
         with open(file_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
             
-        # Extract 'document' field as the prompt text
-        # 'summary' will be used as reference for evaluation
+        # Extract 'article' field as the prompt text
         prompts = []
         for idx, item in enumerate(data):
-            if 'document' in item:
+            if 'article' in item:
+                text = item['article']
+                # Create a preview of the first 100 characters
+                preview = text[:100] + "..." if len(text) > 100 else text
+                
                 prompts.append({
-                    "id": str(idx),
-                    "text": item['document'],
-                    "summary": item.get('summary', ''),
-                    "hallucination": item.get('hallucination', ''),
-                    "right_answer": item.get('summary', '')  # Use summary as right_answer for compatibility
+                    "id": item.get('id', str(idx)),
+                    "text": text,
+                    "preview": preview,
+                    "highlights": item.get('highlights', '')
                 })
         
         _DATASET_CACHE = prompts
-        print(f"Loaded {len(_DATASET_CACHE)} prompts from HaluEval Summarization dataset.")
+        print(f"Loaded {len(_DATASET_CACHE)} prompts from Edge Case dataset.")
         return _DATASET_CACHE
     except Exception as e:
         print(f"Error loading dataset: {e}")

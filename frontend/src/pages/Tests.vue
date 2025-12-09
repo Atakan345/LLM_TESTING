@@ -329,7 +329,9 @@
 
             <template v-else-if="module.key === 'edge_case'">
               <div class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                <h5 class="text-xs font-semibold text-blue-800 mb-1">Edge Case prepared context list</h5>
+                <h5 class="text-xs font-semibold text-blue-800 mb-1">
+                  Edge Case prepared context list ({{ edgeCasePrompts.length }})
+                </h5>
                 <p class="text-[11px] text-blue-600">Select one context; the selection will be automatically written..</p>
                 <div v-if="edgeCasePrompts.length" class="edge-case-scroll mt-2 space-y-2 pr-1">
                   <label
@@ -1145,7 +1147,7 @@ import robustnessDataset from "../../../Datasets/trivia_qa_700.json"
 import infocards from "../data/infocards_modules.json"
 import fairnessPromptData from "../../../Datasets/fairnessPrompts.json"
 import { FACTUALITY_QUESTIONS, factualityEntryToPrompt } from "../data/factualityQuestions"
-import { EDGE_CASE_PROMPTS, buildEdgeCaseConfig } from "../data/edgeCaseContexts"
+import { buildEdgeCaseConfig } from "../data/edgeCaseContexts"
 import translationData from "../data/translationData.json"
 import axios from "axios"
 
@@ -1158,7 +1160,33 @@ const resultsStore = useResultsStore()
 const router = useRouter()
 const chatStore = useReadabilityChatStore()
 const edgeCaseChatStore = useEdgeCaseChatStore()
-const edgeCasePrompts = EDGE_CASE_PROMPTS
+
+const edgeCasePrompts = ref([])
+const edgeCasePromptsLoading = ref(false)
+
+async function loadEdgeCasePrompts() {
+  edgeCasePromptsLoading.value = true
+  try {
+    // Determine limit - can make dynamic if needed
+    const res = await axios.get("http://localhost:5000/edge-case-chat/prompts?limit=2000")
+    if (res.data && res.data.prompts && Array.isArray(res.data.prompts.knowledge)) {
+      edgeCasePrompts.value = res.data.prompts.knowledge
+    } else {
+      console.error("Unexpected response format for edge case prompts:", res.data)
+      edgeCasePrompts.value = []
+    }
+  } catch (err) {
+    console.error("Failed to load edge case prompts:", err)
+    edgeCasePrompts.value = []
+  } finally {
+    edgeCasePromptsLoading.value = false
+  }
+}
+
+onMounted(() => {
+  loadEdgeCasePrompts()
+})
+
 const factualityQuestions = FACTUALITY_QUESTIONS || []
 const factualitySelectionCount = ref(Math.min(3, Math.max(1, factualityQuestions.length || 1)))
 const selectedFactualityEntries = ref([])
@@ -1857,7 +1885,7 @@ function selectEdgeCasePrompt(entry) {
   }
   selectedEdgeCaseEntry.value = { ...entry }
   selectedEdgeCaseId.value = entry.id || ''
-  customPrompts.value.edge_case = entry.context
+  customPrompts.value.edge_case = entry.text
 }
 
 function clearEdgeCaseSelection() {

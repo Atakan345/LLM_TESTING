@@ -40,8 +40,8 @@ export const useAppStore = defineStore('app', {
 
   actions: {
     // Save a new model; replaces any existing model
-    saveModel({ name, apiKey, url }) {
-      this.model = { name, apiKey, url }
+    saveModel({ name, apiKey, url, provider }) {
+      this.model = { name, apiKey, url, provider }
     },
 
     updateGeneration({ temperature, maxTokens }) {

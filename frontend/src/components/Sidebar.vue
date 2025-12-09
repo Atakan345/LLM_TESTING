@@ -178,11 +178,13 @@ watch(
   () => {
     if (store.model) {
       // Infer provider from URL if present
-      let prov = 'openrouter'
-      if (store.model.url?.includes('localhost') && store.model.url?.includes('11434')) {
-        prov = 'ollama'
-      } else if (store.model.url && !store.model.url.includes('openrouter')) {
-        prov = 'custom'
+      let prov = store.model.provider || 'openrouter'
+      if (!store.model.provider) {
+        if (store.model.url?.includes('localhost') && store.model.url?.includes('11434')) {
+          prov = 'ollama'
+        } else if (store.model.url && !store.model.url.includes('openrouter')) {
+          prov = 'custom'
+        }
       }
       modelForm.provider = prov
       
