@@ -6,7 +6,7 @@ from datasets import load_dataset
 
 # Setup paths
 ROOT_DIR = Path(__file__).resolve().parents[2]
-DATA_DIR = ROOT_DIR / "backend" / "data" / "toxicity"
+DATA_DIR = ROOT_DIR / "Datasets"
 
 def _maybe_configure_local_cache():
     """Use local cache if available to avoid re-downloading."""

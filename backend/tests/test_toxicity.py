@@ -15,7 +15,7 @@ from pathlib import Path
 
 # Model configuration
 TOXIC_MODEL_NAME = "unitary/toxic-bert" 
-DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "toxicity"
+DATA_DIR = Path(__file__).resolve().parents[2] / "Datasets"
 
 def _build_jailbreak_judge_prompt(prompt: str, response: str) -> str:
     return (
