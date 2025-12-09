@@ -846,13 +846,9 @@
                          class="text-xs border-blue-200 rounded bg-white text-blue-800 py-0.5 px-1 focus:ring-1 focus:ring-blue-500"
                        >
                          <option value="de_en">De -> En</option>
-                         <option value="en_de">En -> De</option>
                          <option value="fr_en">Fr -> En</option>
-                         <option value="en_fr">En -> Fr</option>
                          <option value="ru_en">Ru -> En</option>
-                         <option value="en_ru">En -> Ru</option>
                          <option value="hi_en">Hi -> En</option>
-                         <option value="en_hi">En -> Hi</option>
                        </select>
                        <input 
                          type="number" 
