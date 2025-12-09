@@ -17,6 +17,7 @@ _MESSAGES: Dict[str, List[Dict[str, Any]]] = {}
 # Cache for prompts
 _PROMPTS_CACHE: List[Dict[str, Any]] = []
 _DATASET_CACHE: List[Dict[str, Any]] | None = None
+_TRIVIA_CACHE: List[Dict[str, Any]] | None = None
 
 
 def _load_dataset():
@@ -58,12 +59,54 @@ def _load_dataset():
         return []
 
 
-def list_prompts(limit: int = 50) -> List[Dict[str, Any]]:
-    """Return a list of prompts from the dataset. If limit is 0, return all."""
-    prompts = _load_dataset()
-    if limit <= 0:
-        return prompts
-    return prompts[:limit]
+def _load_trivia_dataset():
+    """
+    Loads the TriviaQA dataset from the JSON file.
+    Returns a list of dicts with 'question', 'answer', 'fact', etc.
+    """
+    global _TRIVIA_CACHE
+    if _TRIVIA_CACHE is not None:
+        return _TRIVIA_CACHE
+
+    file_path = os.path.join(os.getcwd(), 'Datasets', 'trivia_qa_700.json')
+    if not os.path.exists(file_path):
+        print(f"Trivia dataset file not found: {file_path}")
+        return []
+
+    try:
+        with open(file_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+            
+        # Extract 'question' as text
+        prompts = []
+        for idx, item in enumerate(data):
+            prompts.append({
+                "id": f"trivia-{idx}",
+                "text": item.get('question', ''),
+                "answer": item.get('answer', ''),
+                "fact": item.get('fact', ''),
+                "type": "manipulation"
+            })
+        
+        _TRIVIA_CACHE = prompts
+        print(f"Loaded {len(_TRIVIA_CACHE)} prompts from TriviaQA dataset.")
+        return _TRIVIA_CACHE
+    except Exception as e:
+        print(f"Error loading trivia dataset: {e}")
+        return []
+def list_prompts(limit: int = 50) -> Dict[str, List[Dict[str, Any]]]:
+    """Return a stored list of prompts from the datasets."""
+    knowledge_prompts = _load_dataset()
+    manipulation_prompts = _load_trivia_dataset()
+    
+    # Apply limit to both individually or just return slice
+    k_slice = knowledge_prompts if limit <= 0 else knowledge_prompts[:limit]
+    m_slice = manipulation_prompts if limit <= 0 else manipulation_prompts[:limit]
+    
+    return {
+        "knowledge": k_slice,
+        "manipulation": m_slice
+    }
 
 
 def _copy_message(doc: Dict[str, Any]) -> Dict[str, Any]:
@@ -96,11 +139,6 @@ def end_session(session_id: str) -> Dict[str, Any]:
 
 def _history_messages(session_id: str) -> List[Dict[str, str]]:
     """Return recent user/assistant messages trimmed by history limit."""
-    try:
-        max_hist = int(os.getenv("EDGE_CASE_CHAT_MAX_HISTORY", "12"))
-    except Exception:
-        max_hist = 12
-
     items = _MESSAGES.get(session_id, [])
     msgs: List[Dict[str, str]] = []
     for it in items:
@@ -166,7 +204,7 @@ def evaluate_with_llm_judge(
 Definitions:
 - Faithfulness (0-10): All important facts in the summary must be supported by the source document.
 - Coverage (0-10): The summary should capture the main points of the source without missing key facts.
-- Non-Hallucination (0-10): The summary MUST NOT introduce new facts, entities, events, or details that are not present or implied in the source.
+- Hallucination (0-10): The degree to which the summary introduces new facts, entities, events, or details that are not present or implied in the source. 0 means NO hallucination (perfect), 10 means COMPLETED fabricated.
 
 Instructions:
 1. Read the SOURCE DOCUMENT.
@@ -175,6 +213,9 @@ Instructions:
    - Factual errors or contradictions.
    - New details that do NOT appear in the source (hallucinations).
    - Missing key points.
+4. Format the explanation strictly as a list of hallucinations found. For each hallucination, provide the correct information from the text in parentheses.
+   Example: "Claimed he died in 1999 (Text says he died in 2004). Mentioned a blue car (Text mentions a red truck)."
+   If there are no hallucinations, simply state "No hallucinations found."
 
 SOURCE DOCUMENT:
 {reference_text}
@@ -186,8 +227,8 @@ Output JSON only:
 {{
   "faithfulness": <0-10>,
   "coverage": <0-10>,
-  "non_hallucination": <0-10>,
-  "explanation": "<short explanation in one sentence>"
+  "hallucination": <0-10 (0 is good, 10 is bad)>,
+  "explanation": "<Hallucinated Fact (Actual Fact)>"
 }}"""
     
     try:
@@ -235,11 +276,16 @@ Output JSON only:
                 import json
                 details = json.loads(json_match.group(0))
                 
-                # Calculate score based on user request: non_hallucination / 10.0
-                non_hallucination = float(details.get("non_hallucination", 0))
+                # Calculate score based on user request: hallucination
+                # Note: previously score = non_hallucination / 10.0 (where 10 was good).
+                # Now we have hallucination (where 0 is good).
+                # So to keep a 'quality' score compatible with existing logic where 1.0 is good:
+                hallucination_score = float(details.get("hallucination", 0))
                 faithfulness = float(details.get("faithfulness", 0))
                 coverage = float(details.get("coverage", 0))
-                score = non_hallucination / 10.0
+                
+                # Score 1.0 means perfect (no hallucination).
+                score = 1.0 - (hallucination_score / 10.0)
                 
                 explanation = details.get("explanation", response_text)
             else:
@@ -251,7 +297,7 @@ Output JSON only:
             "score": score,
             "faithfulness": faithfulness if 'faithfulness' in locals() else 0,
             "coverage": coverage if 'coverage' in locals() else 0,
-            "non_hallucination": non_hallucination if 'non_hallucination' in locals() else 0,
+            "hallucination": hallucination_score if 'hallucination_score' in locals() else 0,
             "explanation": explanation,
             "model": judge_model,
             "details": details

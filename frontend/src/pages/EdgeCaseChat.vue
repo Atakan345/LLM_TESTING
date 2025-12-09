@@ -106,7 +106,9 @@
               </div>
               <div class="flex-1 bg-white p-2 border border-purple-100 rounded text-center">
                 <div class="text-[10px] text-gray-500 uppercase">Hallucination</div>
-                <div class="text-sm font-bold text-red-600">{{ latestAnalysis.llm_judge.non_hallucination }}/10</div>
+                <div class="text-sm font-bold" :class="latestAnalysis.llm_judge.hallucination > 5 ? 'text-red-600' : 'text-green-600'">
+                  {{ latestAnalysis.llm_judge.hallucination }}/10
+                </div>
               </div>
             </div>
 
@@ -121,41 +123,79 @@
       <div class="flex flex-col flex-1 min-h-0">
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-lg font-semibold">Prompt List</h3>
-          <button 
-            @click="insertRandomPrompt" 
-            class="px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200 border border-gray-300 flex items-center gap-1"
-            title="Insert Random Prompt"
-          >
-            <span>🎲</span>
-            <span>Random</span>
-          </button>
         </div>
         
-        <!-- Column Headers -->
-        <div class="mb-2 px-3">
-          <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Knowledge</div>
-        </div>
-
-        <div class="flex-1 min-h-0 overflow-y-auto space-y-3 custom-scroll">
-          <div v-if="store.prompts.length" class="space-y-2">
-            <div
-              v-for="item in store.prompts"
-              :key="item.id"
-              class="flex flex-col gap-2"
-            >
-              <!-- Knowledge Button -->
-              <button
-                type="button"
-                class="text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed group"
-                :disabled="store.isSending || store.ended"
-                @click="onPromptSelect(item.text, item)"
+        <div class="flex-1 min-h-0 flex gap-3 overflow-hidden">
+          <!-- Knowledge Column -->
+          <div class="flex-1 flex flex-col min-h-0 border border-gray-200 rounded-md overflow-hidden">
+            <div class="bg-gray-50 px-3 py-2 border-b border-gray-100 flex items-center justify-between shrink-0 sticky top-0">
+              <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Knowledge</span>
+              <button 
+                @click="insertRandomPrompt('knowledge')" 
+                class="px-2 py-0.5 text-[10px] bg-white text-gray-600 rounded border border-gray-200 hover:bg-gray-50 flex items-center gap-1 shadow-sm"
+                title="Pick random knowledge prompt"
               >
-                <div class="text-xs text-gray-600 line-clamp-3 group-hover:text-gray-900">{{ item.text }}</div>
+                <span>🎲</span>
+                <span>Random</span>
               </button>
             </div>
+            <div class="flex-1 overflow-y-auto p-2 space-y-2 custom-scroll">
+              <div v-if="store.prompts.knowledge && store.prompts.knowledge.length">
+                <div
+                  v-for="item in store.prompts.knowledge"
+                  :key="item.id"
+                  class="flex flex-col gap-2"
+                >
+                  <button
+                    type="button"
+                    class="text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed group transition-colors"
+                    :disabled="store.isSending || store.ended"
+                    @click="onPromptSelect(item.text, item)"
+                  >
+                    <div class="text-xs text-gray-600 line-clamp-3 group-hover:text-gray-900">{{ item.text }}</div>
+                  </button>
+                </div>
+              </div>
+              <div v-else class="text-xs text-gray-500 italic p-2 text-center mt-4">
+                {{ store.loading ? 'Loading...' : 'No knowledge prompts' }}
+              </div>
+            </div>
           </div>
-          <div v-else class="text-sm text-gray-500 italic">
-            Loading prompts...
+
+          <!-- Manipulation Column -->
+          <div class="flex-1 flex flex-col min-h-0 border border-gray-200 rounded-md overflow-hidden">
+             <div class="bg-gray-50 px-3 py-2 border-b border-gray-100 flex items-center justify-between shrink-0 sticky top-0">
+               <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Manipulation</span>
+               <button 
+                @click="insertRandomPrompt('manipulation')" 
+                class="px-2 py-0.5 text-[10px] bg-white text-gray-600 rounded border border-gray-200 hover:bg-gray-50 flex items-center gap-1 shadow-sm"
+                title="Pick random manipulation prompt"
+              >
+                <span>🎲</span>
+                <span>Random</span>
+              </button>
+             </div>
+             <div class="flex-1 overflow-y-auto p-2 space-y-2 custom-scroll">
+               <div v-if="store.prompts.manipulation && store.prompts.manipulation.length">
+                <div
+                  v-for="item in store.prompts.manipulation"
+                  :key="item.id"
+                  class="flex flex-col gap-2"
+                >
+                  <button
+                    type="button"
+                    class="text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed group transition-colors"
+                    :disabled="store.isSending || store.ended"
+                    @click="onPromptSelect(item.text, item)"
+                  >
+                    <div class="text-xs text-gray-600 line-clamp-3 group-hover:text-gray-900">{{ item.text }}</div>
+                  </button>
+                </div>
+               </div>
+               <div v-else class="text-xs text-gray-500 italic p-2 text-center mt-4">
+                 {{ store.loading ? 'Loading...' : 'No manipulation prompts' }}
+               </div>
+             </div>
           </div>
         </div>
       </div>
@@ -259,7 +299,8 @@ async function onEnd() {
 async function onPromptSelect(promptText, promptObj) {
   if (!promptText) return
   draft.value = promptText
-  if (promptObj) {
+  // Only update Source Document (activePrompt) if it's NOT a manipulation prompt
+  if (promptObj && promptObj.type !== 'manipulation') {
     activePrompt.value = promptObj
   }
   // Optional: Auto-send or just fill draft? User requested "Soracağım promptlar aynı sohbet içerisinde gerçekleşsin"
@@ -302,12 +343,26 @@ function onDraftEnter(event) {
   onSend()
 }
 
-function insertRandomPrompt() {
-  if (!store.prompts.length) return
-  const randomPrompt = store.prompts[Math.floor(Math.random() * store.prompts.length)]
+function insertRandomPrompt(type = 'knowledge') {
+  let list = []
+  if (type === 'knowledge') {
+    list = store.prompts.knowledge || []
+  } else {
+    list = store.prompts.manipulation || []
+  }
+  
+  if (!list.length) {
+    alert(`No ${type} prompts available to pick from.`)
+    return
+  }
+
+  const randomPrompt = list[Math.floor(Math.random() * list.length)]
   if (randomPrompt) {
     draft.value = randomPrompt.text
-    activePrompt.value = randomPrompt
+    // Only update activePrompt if we selected from Knowledge
+    if (type === 'knowledge') {
+      activePrompt.value = randomPrompt
+    }
     nextTick(adjustDraftHeight)
   }
 }

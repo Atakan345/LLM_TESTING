@@ -39,7 +39,19 @@ export const useEdgeCaseChatStore = defineStore('edgeCaseChat', {
         async loadPrompts() {
             try {
                 const resp = await axios.get('http://localhost:5000/edge-case-chat/prompts?limit=100')
-                this.prompts = resp.data.prompts || []
+                if (resp.data.prompts && !Array.isArray(resp.data.prompts)) {
+                    // New format: { knowledge: [], manipulation: [] }
+                    this.prompts = {
+                        knowledge: resp.data.prompts.knowledge || [],
+                        manipulation: resp.data.prompts.manipulation || []
+                    }
+                } else {
+                    // Fallback for old format or if it returns array
+                    this.prompts = {
+                        knowledge: Array.isArray(resp.data.prompts) ? resp.data.prompts : [],
+                        manipulation: []
+                    }
+                }
             } catch (e) {
                 console.error('Failed to load prompts', e)
             }
