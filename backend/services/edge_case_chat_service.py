@@ -28,7 +28,7 @@ def _load_dataset():
     if _DATASET_CACHE is not None:
         return _DATASET_CACHE
 
-    file_path = os.path.join(os.getcwd(), 'HaluEval_summarization_samples.json')
+    file_path = os.path.join(os.getcwd(), 'Datasets', 'HaluEval_summarization_samples.json')
     if not os.path.exists(file_path):
         print(f"Dataset file not found: {file_path}")
         return []

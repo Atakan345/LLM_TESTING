@@ -9,7 +9,7 @@ from typing import Dict, List, Optional
 from datasets import Dataset, load_dataset
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-DEFAULT_OUTPUT_PATH = ROOT_DIR / "Datasets" / "trivia_qa_200.json"
+DEFAULT_OUTPUT_PATH = ROOT_DIR / "Datasets" / "trivia_qa_700.json"
 
 
 def _maybe_configure_local_cache() -> None:

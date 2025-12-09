@@ -1,4 +1,4 @@
-import rawDataset from "../../../Datasets/trivia_qa_200.json?raw"
+import rawDataset from "../../../Datasets/trivia_qa_700.json?raw"
 
 function parseTriviaDataset(rawText) {
   if (typeof rawText !== "string") {

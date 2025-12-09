@@ -1140,7 +1140,7 @@ import { useResultsStore } from "../stores/results"
 import { useReadabilityChatStore } from "../stores/readabilityChat"
 import { useEdgeCaseChatStore } from "../stores/edgeCaseChat"
 import readabilityDataset from "../../../Datasets/onestopenglish_test_500.json"
-import robustnessDataset from "../../../Datasets/trivia_qa_200.json"
+import robustnessDataset from "../../../Datasets/trivia_qa_700.json"
 // Import infocards to get sample prompts
 import infocards from "../data/infocards_modules.json"
 import fairnessPromptData from "../../../Datasets/fairnessPrompts.json"
