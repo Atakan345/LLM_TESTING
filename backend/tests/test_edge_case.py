@@ -510,7 +510,7 @@ def run_test(prompt: str, api_key: str, model: str, url: str, **_: Any) -> Dict[
     try:
         claim_prompt = _build_claim_prompt(summary)
         raw_claims = generate_with_openrouter(
-            model=CLAIM_EXTRACTION_MODEL,
+            model=model,
             prompt=claim_prompt,
             api_key=api_key,
             url=url,
@@ -623,7 +623,7 @@ def run_test(prompt: str, api_key: str, model: str, url: str, **_: Any) -> Dict[
         "hallucination_score_percent": hallucination_score,
         "faithfulness_score_percent": faithfulness,
         "summary_prompt": SUMMARY_PROMPT,
-        "claim_extractor_model": CLAIM_EXTRACTION_MODEL,
+        "claim_extractor_model": model,
         "claim_classifier_model": CLAIM_CLASSIFIER_MODEL,
         "raw_claims_output": raw_claims,
         "raw_classifier_output": raw_labels,
