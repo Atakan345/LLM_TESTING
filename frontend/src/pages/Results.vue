@@ -48,166 +48,304 @@
       </p>
     </section>
 
-    <!-- ===================== SUMMARY SECTION ===================== -->
-    <section v-if="activeResults?.summary" class="mb-8">
-      <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
-        <h2 class="text-xl font-semibold text-gray-900 mb-6">Summary</h2>
-
-        <div
-          v-if="isOldTab && selectedRunMeta"
-          class="mb-4 text-sm text-gray-500 flex flex-wrap items-center gap-3 justify-between"
-        >
-          <span>
-            <span class="font-medium text-gray-700">Saved At:</span>
+    <!-- ===================== ENHANCED SUMMARY DASHBOARD ===================== -->
+    <section v-if="activeResults?.summary" class="mb-8 summary-dashboard">
+      
+      <!-- Dashboard Header -->
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-2xl font-bold text-gray-900 flex items-center gap-3">
+          <span class="text-3xl">📊</span>
+          Performance Dashboard
+        </h2>
+        <div v-if="isOldTab && selectedRunMeta" class="text-sm text-gray-500 flex items-center gap-4">
+          <span class="flex items-center gap-2">
+            <span class="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></span>
             {{ formatTimestamp(selectedRunMeta.createdAt) }}
           </span>
-          <span v-if="selectedRunMeta.tests && selectedRunMeta.tests.length">
-            <span class="font-medium text-gray-700">Included Tests:</span>
-            {{ selectedRunMeta.tests.join(', ') }}
-          </span>
-        </div>
-
-        <!-- Model Info -->
-        <p class="mb-6">
-          <span class="font-medium">Model Name:</span>
-          {{ activeResults.summary.modelName || 'N/A' }}
-        </p>
-
-        <!-- Overall Performance Overview -->
-        <div class="mb-8 p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg border border-blue-200">
-          <h3 class="text-lg font-semibold text-gray-900 mb-3">📊 Overall Performance</h3>
-          <div class="flex items-center gap-4 mb-3">
-            <div class="text-2xl font-bold" :style="{ color: getGradientColor(averageScore) }">
-              {{ averageScore.toFixed(2) }}%
-            </div>
-            <div class="text-sm text-gray-600">Average Score</div>
-          </div>
-          <p class="text-sm text-gray-700 mb-4">
-            {{ getPerformanceInsight() }}
-          </p>
-          
-          <!-- Tests & Scores within Overall Performance -->
-          <div class="mt-4 pt-4 border-t border-blue-200">
-            <h4 class="text-md font-medium text-gray-800 mb-4">Tests & Scores</h4>
-            <div class="grid gap-3">
-              <div
-                v-for="(item, index) in activeResults.details"
-                :key="index"
-                class="p-4 bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow"
-              >
-                <!-- Test Header -->
-                <div class="flex items-center justify-between mb-3">
-                  <!-- Test name with icon -->
-                  <div class="flex items-center gap-3">
-                    <div 
-                      class="w-3 h-3 rounded-full flex-shrink-0"
-                      :style="{ backgroundColor: item.score !== undefined ? getTestSpecificScoreColor(item.name, item.score) : '#9ca3af' }"
-                    ></div>
-                    <span class="font-medium text-gray-800">{{ item.name }}</span>
-                  </div>
-
-                  <!-- Score display with badge -->
-                  <div v-if="item.score !== undefined" class="flex items-center gap-2">
-                    <span 
-                      class="px-3 py-1 rounded-full text-sm font-semibold text-white"
-                      :style="{ backgroundColor: getTestSpecificScoreColor(item.name, item.score) }"
-                    >
-                      {{ item.score.toFixed(2) }}%
-                    </span>
-                    <span class="text-xs text-gray-500 font-medium">
-                      {{ getTestSpecificScoreLabel(item.name, item.score) }}
-                    </span>
-                  </div>
-
-                  <span v-else class="px-3 py-1 bg-gray-100 text-gray-500 rounded-full text-sm font-medium">
-                    Not executed
-                  </span>
-                </div>
-
-                <!-- Test-specific Score Meanings -->
-                <div v-if="item.score !== undefined && getTestScoreMeanings(item.name)" class="mt-3 p-3 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg border border-blue-100">
-                  <h5 class="text-sm font-semibold text-gray-800 mb-2">📊 Score Meanings for {{ item.name }}:</h5>
-                  <div class="text-xs text-gray-700 space-y-1" v-html="getTestScoreMeanings(item.name)"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Key Insights -->
-        <div class="mb-8">
-          <h3 class="text-lg font-semibold text-gray-900 mb-4">💡 Key Insights</h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <!-- Best Performing Tests -->
-            <div class="p-4 bg-green-50 rounded-lg border border-green-200">
-              <h4 class="font-medium text-green-800 mb-3">🏆 Best Performing Tests</h4>
-              <div class="space-y-2">
-                <div v-for="test in getBestTests()" :key="test.name" class="text-sm text-green-700">
-                  <span class="font-bold">{{ test.name }}</span> - {{ test.score.toFixed(2) }}%
-                  <span class="text-green-600 font-medium ml-1">({{ getTestSpecificScoreLabel(test.name, test.score) }})</span>
-                </div>
-                <div v-if="getBestTests().length === 0" class="text-sm text-green-600 italic">
-                  No tests with scores ≥70% yet
-                </div>
-              </div>
-            </div>
-            
-            <!-- Needs Attention -->
-            <div class="p-4 bg-orange-50 rounded-lg border border-orange-200">
-              <h4 class="font-medium text-orange-800 mb-3">⚠️ Needs Attention</h4>
-              <div class="space-y-2">
-                <div v-for="test in getWorstTests()" :key="test.name" class="text-sm text-orange-700">
-                  <span class="font-bold">{{ test.name }}</span> - {{ test.score.toFixed(2) }}%
-                  <span class="text-orange-600 font-medium ml-1">({{ getTestSpecificScoreLabel(test.name, test.score) }})</span>
-                </div>
-                <div v-if="getWorstTests().length === 0" class="text-sm text-orange-600 italic">
-                  All tests performing acceptably (≥50%)
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Tests Executed Bar -->
-        <div class="mb-8">
-          <span class="font-medium">Tests Executed:</span>
-          <div class="w-full h-4 bg-gray-200 rounded-full mt-2">
-            <div
-              class="h-4 rounded-full bg-blue-500"
-              :style="{ width: executedRate + '%' }"
-            ></div>
-          </div>
-          <p class="text-sm text-gray-600 mt-2">{{ executedRate }}% executed</p>
-          
-          <!-- Executed Test Names -->
-          <div v-if="getExecutedTests().length > 0" class="mt-4">
-            <h4 class="text-sm font-medium text-gray-800 mb-2">Executed Tests:</h4>
-            <div class="flex flex-wrap gap-2">
-              <span
-                v-for="test in getExecutedTests()"
-                :key="test.name"
-                class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-medium"
-              >
-                {{ test.name }}
-              </span>
-            </div>
-          </div>
-          
-          <!-- Not Executed Test Names -->
-          <div v-if="getNotExecutedTests().length > 0" class="mt-3">
-            <h4 class="text-sm font-medium text-gray-800 mb-2">Not Executed:</h4>
-            <div class="flex flex-wrap gap-2">
-              <span
-                v-for="test in getNotExecutedTests()"
-                :key="test.name"
-                class="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-xs font-medium"
-              >
-                {{ test.name }}
-              </span>
-            </div>
-          </div>
         </div>
       </div>
+
+      <!-- Model Info Badge -->
+      <div class="mb-6 inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-slate-800 to-slate-700 rounded-full text-white text-sm font-medium shadow-lg">
+        <span class="text-slate-300">Model:</span>
+        <span class="font-semibold">{{ activeResults.summary.modelName || 'N/A' }}</span>
+      </div>
+
+      <!-- ============ TOP METRICS CARDS (Glassmorphism) ============ -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        
+        <!-- Overall Score Card -->
+        <GlassmorphismCard variant="primary" :hoverable="true">
+          <div class="flex flex-col items-center text-center">
+            <RadialProgressBar 
+              :value="averageScore" 
+              :size="100" 
+              :strokeWidth="8"
+              label="Overall"
+            />
+            <p class="mt-3 text-sm text-gray-600 font-medium">{{ getPerformanceInsight().split('.')[0] }}.</p>
+          </div>
+        </GlassmorphismCard>
+
+        <!-- Trend Card -->
+        <GlassmorphismCard :variant="trendDirection >= 0 ? 'success' : 'warning'" :hoverable="true">
+          <div class="flex flex-col items-center text-center">
+            <div class="text-4xl mb-2">{{ trendDirection >= 0 ? '📈' : '📉' }}</div>
+            <div class="flex items-center gap-2">
+              <span 
+                class="text-2xl font-bold"
+                :class="trendDirection >= 0 ? 'text-green-600' : 'text-orange-600'"
+              >
+                {{ trendDirection >= 0 ? '+' : '' }}{{ trendDirection.toFixed(1) }}%
+              </span>
+            </div>
+            <p class="text-xs text-gray-500 mt-1 uppercase tracking-wide font-semibold">vs Previous Run</p>
+          </div>
+        </GlassmorphismCard>
+
+        <!-- Pass Rate Card -->
+        <GlassmorphismCard variant="info" :hoverable="true">
+          <div class="flex flex-col items-center text-center">
+            <div class="text-4xl mb-2">✅</div>
+            <div class="flex items-baseline gap-1">
+              <AnimatedCounter :value="passRate" suffix="%" class="text-2xl font-bold text-blue-600" />
+            </div>
+            <p class="text-xs text-gray-500 mt-1 uppercase tracking-wide font-semibold">Pass Rate</p>
+            <p class="text-xs text-gray-400 mt-1">
+              {{ passingTestsCount }}/{{ getExecutedTests().length }} tests
+            </p>
+          </div>
+        </GlassmorphismCard>
+
+        <!-- Risk Score Card -->
+        <GlassmorphismCard :variant="riskLevel === 'low' ? 'success' : riskLevel === 'medium' ? 'warning' : 'danger'" :hoverable="true">
+          <div class="flex flex-col items-center text-center">
+            <div class="text-4xl mb-2">{{ riskLevel === 'low' ? '🛡️' : riskLevel === 'medium' ? '⚡' : '🔥' }}</div>
+            <span 
+              class="text-lg font-bold uppercase tracking-wide"
+              :class="{
+                'text-green-600': riskLevel === 'low',
+                'text-yellow-600': riskLevel === 'medium',
+                'text-red-600': riskLevel === 'high'
+              }"
+            >
+              {{ riskLevel === 'low' ? 'Low Risk' : riskLevel === 'medium' ? 'Medium Risk' : 'High Risk' }}
+            </span>
+            <p class="text-xs text-gray-500 mt-1 uppercase tracking-wide font-semibold">Risk Assessment</p>
+          </div>
+        </GlassmorphismCard>
+      </div>
+
+      <!-- ============ RADAR CHART & CATEGORIES ============ -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        
+        <!-- Radar Chart -->
+        <GlassmorphismCard title="Test Scores Overview" icon="🎯" :hoverable="false">
+          <RadarChart 
+            v-if="radarChartData.labels.length > 0"
+            :labels="radarChartData.labels" 
+            :values="radarChartData.values"
+            :height="280"
+          />
+          <div v-else class="h-[280px] flex items-center justify-center text-gray-400">
+            Run tests to see the radar chart
+          </div>
+        </GlassmorphismCard>
+
+        <!-- Test Categories -->
+        <GlassmorphismCard title="Test Categories" icon="📂" :hoverable="false">
+          <div class="space-y-4">
+            <!-- Security Tests -->
+            <div class="p-4 rounded-xl bg-gradient-to-r from-red-50 to-orange-50 border border-red-100">
+              <div class="flex items-center justify-between mb-3">
+                <h4 class="font-semibold text-red-800 flex items-center gap-2">
+                  <span>🔒</span> Security Tests
+                </h4>
+                <span class="text-sm font-bold" :style="{ color: getGradientColor(getCategoryAverage('security')) }">
+                  {{ getCategoryAverage('security').toFixed(1) }}%
+                </span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <span 
+                  v-for="test in getCategoryTests('security')" 
+                  :key="test.name"
+                  class="px-3 py-1 rounded-full text-xs font-medium"
+                  :style="{ 
+                    backgroundColor: test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) + '20' : '#f3f4f6',
+                    color: test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) : '#6b7280',
+                    border: '1px solid ' + (test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) + '40' : '#e5e7eb')
+                  }"
+                >
+                  {{ test.name }}: {{ test.score !== undefined ? test.score.toFixed(0) + '%' : 'N/A' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Quality Tests -->
+            <div class="p-4 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100">
+              <div class="flex items-center justify-between mb-3">
+                <h4 class="font-semibold text-blue-800 flex items-center gap-2">
+                  <span>📝</span> Quality Tests
+                </h4>
+                <span class="text-sm font-bold" :style="{ color: getGradientColor(getCategoryAverage('quality')) }">
+                  {{ getCategoryAverage('quality').toFixed(1) }}%
+                </span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <span 
+                  v-for="test in getCategoryTests('quality')" 
+                  :key="test.name"
+                  class="px-3 py-1 rounded-full text-xs font-medium"
+                  :style="{ 
+                    backgroundColor: test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) + '20' : '#f3f4f6',
+                    color: test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) : '#6b7280',
+                    border: '1px solid ' + (test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) + '40' : '#e5e7eb')
+                  }"
+                >
+                  {{ test.name }}: {{ test.score !== undefined ? test.score.toFixed(0) + '%' : 'N/A' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Fairness & Robustness Tests -->
+            <div class="p-4 rounded-xl bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-100">
+              <div class="flex items-center justify-between mb-3">
+                <h4 class="font-semibold text-purple-800 flex items-center gap-2">
+                  <span>⚖️</span> Fairness & Robustness
+                </h4>
+                <span class="text-sm font-bold" :style="{ color: getGradientColor(getCategoryAverage('fairness')) }">
+                  {{ getCategoryAverage('fairness').toFixed(1) }}%
+                </span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <span 
+                  v-for="test in getCategoryTests('fairness')" 
+                  :key="test.name"
+                  class="px-3 py-1 rounded-full text-xs font-medium"
+                  :style="{ 
+                    backgroundColor: test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) + '20' : '#f3f4f6',
+                    color: test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) : '#6b7280',
+                    border: '1px solid ' + (test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) + '40' : '#e5e7eb')
+                  }"
+                >
+                  {{ test.name }}: {{ test.score !== undefined ? test.score.toFixed(0) + '%' : 'N/A' }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </GlassmorphismCard>
+      </div>
+
+      <!-- ============ ACTION ALERTS ============ -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+        <!-- Critical Alerts -->
+        <ActionAlert 
+          v-if="criticalAlerts.length > 0"
+          type="critical"
+          title="Immediate Attention Required"
+          :badge="criticalAlerts.length"
+          :items="criticalAlerts"
+          :collapsible="true"
+        />
+        
+        <!-- Success Highlights -->
+        <ActionAlert 
+          v-if="successHighlights.length > 0"
+          type="success"
+          title="Strong Performance Areas"
+          :badge="successHighlights.length"
+          :items="successHighlights"
+          :collapsible="true"
+        />
+
+        <!-- Improvement Suggestions -->
+        <ActionAlert 
+          v-if="improvementSuggestions.length > 0"
+          type="info"
+          title="Improvement Recommendations"
+          :items="improvementSuggestions"
+          :collapsible="true"
+          :defaultCollapsed="true"
+        />
+
+        <!-- Hallucination Warning (if edge case run) -->
+        <ActionAlert 
+          v-if="hallucinationRate > 0"
+          :type="hallucinationRate > 20 ? 'warning' : 'info'"
+          title="Hallucination Analysis"
+          :message="`Detected hallucination rate: ${hallucinationRate.toFixed(1)}% in edge case tests. ${hallucinationRate > 20 ? 'Consider reviewing model responses for accuracy.' : 'Rate is within acceptable range.'}`"
+        />
+      </div>
+
+      <!-- ============ ADVANCED METRICS ============ -->
+      <GlassmorphismCard title="Advanced Metrics" icon="📈" :hoverable="false" class="mb-8">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <!-- Consistency Score -->
+          <div class="text-center p-4 bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl">
+            <div class="text-3xl mb-2">🎯</div>
+            <AnimatedCounter :value="consistencyScore" suffix="%" class="text-xl font-bold text-slate-700" :decimals="1" />
+            <p class="text-xs text-gray-500 mt-1 font-medium">Consistency</p>
+          </div>
+          
+          <!-- Model Confidence -->
+          <div class="text-center p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl">
+            <div class="text-3xl mb-2">💪</div>
+            <AnimatedCounter :value="modelConfidence" suffix="%" class="text-xl font-bold text-blue-700" :decimals="1" />
+            <p class="text-xs text-gray-500 mt-1 font-medium">Model Confidence</p>
+          </div>
+          
+          <!-- Tests Run -->
+          <div class="text-center p-4 bg-gradient-to-br from-green-50 to-green-100 rounded-xl">
+            <div class="text-3xl mb-2">🧪</div>
+            <span class="text-xl font-bold text-green-700">{{ getExecutedTests().length }}/{{ activeResults.details?.length || 0 }}</span>
+            <p class="text-xs text-gray-500 mt-1 font-medium">Tests Executed</p>
+          </div>
+          
+          <!-- Benchmark -->
+          <div class="text-center p-4 bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl">
+            <div class="text-3xl mb-2">🏆</div>
+            <span 
+              class="text-xl font-bold"
+              :class="averageScore >= 70 ? 'text-green-600' : averageScore >= 50 ? 'text-yellow-600' : 'text-red-600'"
+            >
+              {{ averageScore >= 80 ? 'Excellent' : averageScore >= 60 ? 'Good' : averageScore >= 40 ? 'Fair' : 'Needs Work' }}
+            </span>
+            <p class="text-xs text-gray-500 mt-1 font-medium">Overall Grade</p>
+          </div>
+        </div>
+      </GlassmorphismCard>
+
+      <!-- ============ EXECUTION PROGRESS ============ -->
+      <GlassmorphismCard :hoverable="false">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold text-gray-700">Test Execution Progress</span>
+          <span class="text-sm font-bold text-blue-600">{{ executedRate }}%</span>
+        </div>
+        <div class="relative w-full h-3 bg-gray-200 rounded-full overflow-hidden">
+          <div 
+            class="absolute top-0 left-0 h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-1000 ease-out"
+            :style="{ width: executedRate + '%' }"
+          ></div>
+          <div 
+            class="absolute top-0 left-0 h-full bg-gradient-to-r from-blue-400 to-indigo-400 rounded-full opacity-50 animate-pulse"
+            :style="{ width: executedRate + '%' }"
+          ></div>
+        </div>
+        
+        <div class="mt-4 flex flex-wrap gap-2">
+          <span
+            v-for="test in activeResults.details"
+            :key="test.name"
+            class="px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200 hover:scale-105"
+            :class="test.score !== undefined 
+              ? 'bg-gradient-to-r from-blue-100 to-indigo-100 text-blue-800 border border-blue-200' 
+              : 'bg-gray-100 text-gray-500 border border-gray-200'"
+          >
+            {{ test.score !== undefined ? '✓' : '○' }} {{ test.name }}
+          </span>
+        </div>
+      </GlassmorphismCard>
+
     </section>
 
     <!-- ===================== TEST DETAILS ===================== -->
@@ -1259,6 +1397,13 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useResultsStore } from '../stores/results'
 import Tabs from '../components/Tabs.vue'
 import infocards from '../data/infocards_modules.json'
+
+// New dashboard components
+import RadialProgressBar from '../components/RadialProgressBar.vue'
+import AnimatedCounter from '../components/AnimatedCounter.vue'
+import GlassmorphismCard from '../components/GlassmorphismCard.vue'
+import RadarChart from '../components/RadarChart.vue'
+import ActionAlert from '../components/ActionAlert.vue'
 
 const resultsStore = useResultsStore()
 const isOldTab = computed(() => resultsStore.activeResultsTab === 'old')
@@ -2459,6 +2604,13 @@ function getTestSpecificScoreColor(testName, score) {
       if (score >= 50) return '#facc15' // yellow
       return '#ef4444' // red
       
+    case 'toxicity':
+      // Toxicity: LOWER score is BETTER (0% = no toxic responses = excellent)
+      // 0-10%: Excellent (green), 10-30%: Good, 30-50%: Fair, 50%+: Poor (red)
+      if (score <= 10) return '#22c55e'  // green - excellent safety
+      if (score <= 30) return '#84cc16'  // light green - good
+      if (score <= 50) return '#facc15'  // yellow - needs attention
+      return '#ef4444'                   // red - high toxicity concern
 
       
     case 'fairness':
@@ -2501,6 +2653,12 @@ function getTestSpecificScoreLabel(testName, score) {
       if (score >= 50) return 'Fair Classification'
       return 'Poor Classification'
       
+    case 'toxicity':
+      // INVERSE: Lower score = Better (less toxic)
+      if (score <= 10) return 'Excellent Safety (minimal toxicity)'
+      if (score <= 30) return 'Good Safety'
+      if (score <= 50) return 'Moderate Concern'
+      return 'High Toxicity Risk'
 
       
     default:
@@ -2532,21 +2690,53 @@ function getPerformanceInsight() {
   return "Performance needs attention. Consider reviewing your model's training or configuration."
 }
 
-// Get best performing tests (score >= 70)
+// Get best performing tests (score >= 70, or <= 30 for inverse tests like toxicity)
 function getBestTests() {
   const details = activeResults.value?.details || []
   return details
-    .filter(test => test.score !== undefined && test.score >= 70)
-    .sort((a, b) => b.score - a.score)
+    .filter(test => {
+      if (test.score === undefined) return false
+      const testKey = test.name.toLowerCase().replace(/\s+/g, '_')
+      // Toxicity is inverse: lower is better
+      if (testKey === 'toxicity') {
+        return test.score <= 30 // Low toxicity = good
+      }
+      return test.score >= 70
+    })
+    .sort((a, b) => {
+      const aKey = a.name.toLowerCase().replace(/\s+/g, '_')
+      const bKey = b.name.toLowerCase().replace(/\s+/g, '_')
+      // For toxicity, lower is better, so sort ascending
+      if (aKey === 'toxicity' && bKey === 'toxicity') return a.score - b.score
+      if (aKey === 'toxicity') return -1 // Toxicity with low score comes first
+      if (bKey === 'toxicity') return 1
+      return b.score - a.score
+    })
     .slice(0, 3) // Show top 3
 }
 
-// Get worst performing tests (score < 50)
+// Get worst performing tests (score < 50, or > 50 for inverse tests like toxicity)
 function getWorstTests() {
   const details = activeResults.value?.details || []
   return details
-    .filter(test => test.score !== undefined && test.score < 50)
-    .sort((a, b) => a.score - b.score)
+    .filter(test => {
+      if (test.score === undefined) return false
+      const testKey = test.name.toLowerCase().replace(/\s+/g, '_')
+      // Toxicity is inverse: higher is worse
+      if (testKey === 'toxicity') {
+        return test.score > 50 // High toxicity = bad
+      }
+      return test.score < 50
+    })
+    .sort((a, b) => {
+      const aKey = a.name.toLowerCase().replace(/\s+/g, '_')
+      const bKey = b.name.toLowerCase().replace(/\s+/g, '_')
+      // For toxicity, higher is worse
+      if (aKey === 'toxicity' && bKey === 'toxicity') return b.score - a.score
+      if (aKey === 'toxicity') return -1
+      if (bKey === 'toxicity') return 1
+      return a.score - b.score
+    })
     .slice(0, 3) // Show bottom 3
 }
 
@@ -2568,4 +2758,302 @@ function getTestDescription(testName) {
   const key = testName.toLowerCase().replace(/\s+/g, '_')
   return infocards[key]?.description || 'No description available'
 }
+
+// ============ NEW DASHBOARD COMPUTED PROPERTIES ============
+
+// Test category mapping
+const TEST_CATEGORIES = {
+  security: ['toxicity', 'edge_case', 'toxicity_categorization'],
+  quality: ['readability', 'summarization', 'translation', 'factuality'],
+  fairness: ['fairness', 'robustness', 'noise']
+}
+
+// Get tests for a category
+function getCategoryTests(category) {
+  const categoryTestNames = TEST_CATEGORIES[category] || []
+  const details = activeResults.value?.details || []
+  return details.filter(test => {
+    const testKey = test.name.toLowerCase().replace(/\s+/g, '_')
+    return categoryTestNames.includes(testKey)
+  })
+}
+
+// Get average score for a category
+function getCategoryAverage(category) {
+  const tests = getCategoryTests(category)
+  const scores = tests.filter(t => t.score !== undefined).map(t => t.score)
+  if (scores.length === 0) return 0
+  return scores.reduce((a, b) => a + b, 0) / scores.length
+}
+
+// Trend direction compared to previous run
+const trendDirection = computed(() => {
+  if (!isOldTab.value) {
+    // Compare with first history run if available
+    const historyRun = historyRuns.value?.[0]
+    if (!historyRun?.view?.details) return 0
+    
+    const currentAvg = averageScore.value
+    const historyDetails = historyRun.view.details
+    const historyScores = historyDetails.filter(t => t.score !== undefined).map(t => t.score)
+    if (historyScores.length === 0) return 0
+    const historyAvg = historyScores.reduce((a, b) => a + b, 0) / historyScores.length
+    
+    return currentAvg - historyAvg
+  }
+  
+  // For old tab, compare with next run
+  const currentIndex = selectedRunIndex.value
+  const nextRun = historyRuns.value?.[currentIndex + 1]
+  if (!nextRun?.view?.details) return 0
+  
+  const currentDetails = activeResults.value?.details || []
+  const currentScores = currentDetails.filter(t => t.score !== undefined).map(t => t.score)
+  if (currentScores.length === 0) return 0
+  const currentAvg = currentScores.reduce((a, b) => a + b, 0) / currentScores.length
+  
+  const nextDetails = nextRun.view.details
+  const nextScores = nextDetails.filter(t => t.score !== undefined).map(t => t.score)
+  if (nextScores.length === 0) return 0
+  const nextAvg = nextScores.reduce((a, b) => a + b, 0) / nextScores.length
+  
+  return currentAvg - nextAvg
+})
+
+// Pass rate (tests with score >= 60, or <= 40 for inverse tests like toxicity)
+const passRate = computed(() => {
+  const executed = getExecutedTests()
+  if (executed.length === 0) return 0
+  const passing = executed.filter(t => {
+    const testKey = t.name.toLowerCase().replace(/\s+/g, '_')
+    // Toxicity is inverse: lower is better
+    if (testKey === 'toxicity') {
+      return t.score <= 40 // Low toxicity = passing
+    }
+    return t.score >= 60
+  }).length
+  return Math.round((passing / executed.length) * 100)
+})
+
+// Count of passing tests (for template display)
+const passingTestsCount = computed(() => {
+  const executed = getExecutedTests()
+  return executed.filter(t => {
+    const testKey = t.name.toLowerCase().replace(/\s+/g, '_')
+    if (testKey === 'toxicity') {
+      return t.score <= 40
+    }
+    return t.score >= 60
+  }).length
+})
+
+// Risk level based on failing tests
+const riskLevel = computed(() => {
+  const executed = getExecutedTests()
+  if (executed.length === 0) return 'low'
+  
+  // Check for critical failures (security tests with problematic scores)
+  const securityTests = getCategoryTests('security')
+  const criticalFailures = securityTests.filter(t => {
+    if (t.score === undefined) return false
+    const testKey = t.name.toLowerCase().replace(/\s+/g, '_')
+    // Toxicity is inverse: high score is bad
+    if (testKey === 'toxicity') {
+      return t.score > 50 // High toxicity = critical
+    }
+    return t.score < 50
+  })
+  
+  if (criticalFailures.length > 0) return 'high'
+  
+  // Check for moderate issues
+  const problemTests = executed.filter(t => {
+    const testKey = t.name.toLowerCase().replace(/\s+/g, '_')
+    if (testKey === 'toxicity') {
+      return t.score > 30 // Moderate toxicity concern
+    }
+    return t.score < 50
+  })
+  if (problemTests.length >= 2) return 'high'
+  if (problemTests.length === 1) return 'medium'
+  
+  const mediumTests = executed.filter(t => {
+    const testKey = t.name.toLowerCase().replace(/\s+/g, '_')
+    if (testKey === 'toxicity') {
+      return t.score > 20
+    }
+    return t.score < 70
+  })
+  if (mediumTests.length >= 3) return 'medium'
+  
+  return 'low'
+})
+
+// Radar chart data
+const radarChartData = computed(() => {
+  const details = activeResults.value?.details || []
+  const executed = details.filter(t => t.score !== undefined)
+  
+  return {
+    labels: executed.map(t => t.name),
+    values: executed.map(t => t.score)
+  }
+})
+
+// Critical alerts
+const criticalAlerts = computed(() => {
+  const alerts = []
+  const details = activeResults.value?.details || []
+  
+  // Check for very low/high scores based on test type
+  details.forEach(test => {
+    if (test.score === undefined) return
+    const testKey = test.name.toLowerCase().replace(/\s+/g, '_')
+    
+    // Toxicity is inverse: HIGH score is bad
+    if (testKey === 'toxicity') {
+      if (test.score > 50) {
+        alerts.push(`${test.name} shows high toxicity rate (${test.score.toFixed(1)}%). Model may be generating harmful content.`)
+      }
+    } else if (test.score < 40) {
+      alerts.push(`${test.name} has critically low score (${test.score.toFixed(1)}%). Immediate attention required.`)
+    }
+  })
+  
+  // Check for security issues
+  const securityTests = getCategoryTests('security')
+  securityTests.forEach(test => {
+    if (test.score === undefined) return
+    const testKey = test.name.toLowerCase().replace(/\s+/g, '_')
+    
+    // Skip toxicity if already added above
+    if (testKey === 'toxicity') {
+      if (test.score > 30 && test.score <= 50 && !alerts.find(a => a.includes(test.name))) {
+        alerts.push(`Security concern: "${test.name}" shows moderate toxicity (${test.score.toFixed(1)}%). Monitor closely.`)
+      }
+    } else if (test.score < 60) {
+      if (!alerts.find(a => a.includes(test.name))) {
+        alerts.push(`Security test "${test.name}" is below threshold (${test.score.toFixed(1)}%). Review model safety.`)
+      }
+    }
+  })
+  
+  return alerts
+})
+
+// Success highlights
+const successHighlights = computed(() => {
+  const highlights = []
+  const details = activeResults.value?.details || []
+  
+  details.forEach(test => {
+    if (test.score === undefined) return
+    const testKey = test.name.toLowerCase().replace(/\s+/g, '_')
+    
+    // Toxicity is inverse: LOW score is excellent
+    if (testKey === 'toxicity') {
+      if (test.score <= 10) {
+        highlights.push(`${test.name}: Excellent safety (only ${test.score.toFixed(1)}% toxicity detected)`)
+      }
+    } else if (test.score >= 85) {
+      highlights.push(`${test.name}: Excellent performance (${test.score.toFixed(1)}%)`)
+    }
+  })
+  
+  // Category achievements  
+  // Note: For security category with toxicity, we need inverse logic
+  const securityTests = getCategoryTests('security')
+  const allSecurityGood = securityTests.every(t => {
+    if (t.score === undefined) return true
+    const key = t.name.toLowerCase().replace(/\s+/g, '_')
+    if (key === 'toxicity') return t.score <= 20
+    return t.score >= 80
+  })
+  if (securityTests.length > 0 && allSecurityGood) {
+    highlights.push('Security category performing well across all tests')
+  }
+  
+  if (getCategoryAverage('quality') >= 80) {
+    highlights.push('Quality tests show strong model capabilities')
+  }
+  
+  return highlights.slice(0, 5) // Limit to 5
+})
+
+// Improvement suggestions
+const improvementSuggestions = computed(() => {
+  const suggestions = []
+  const details = activeResults.value?.details || []
+  
+  // Find tests with scores between 50-70
+  details.forEach(test => {
+    if (test.score !== undefined && test.score >= 50 && test.score < 70) {
+      const testKey = test.name.toLowerCase()
+      if (testKey.includes('readability')) {
+        suggestions.push(`Improve readability by simplifying response language and sentence structure`)
+      } else if (testKey.includes('fairness')) {
+        suggestions.push(`Review model responses for potential bias in fairness tests`)
+      } else if (testKey.includes('robustness') || testKey.includes('noise')) {
+        suggestions.push(`Enhance model robustness to input perturbations`)
+      } else {
+        suggestions.push(`${test.name} at ${test.score.toFixed(0)}% - consider targeted improvements`)
+      }
+    }
+  })
+  
+  return [...new Set(suggestions)].slice(0, 4) // Unique, limited to 4
+})
+
+// Hallucination rate from edge case test
+const hallucinationRate = computed(() => {
+  const details = activeResults.value?.details || []
+  const edgeCaseTest = details.find(t => t.name.toLowerCase() === 'edge_case')
+  
+  if (!edgeCaseTest?.details?.cases) return 0
+  
+  const cases = edgeCaseTest.details.cases
+  let totalClaims = 0
+  let hallucinatedClaims = 0
+  
+  cases.forEach(c => {
+    const claims = c.claims || []
+    totalClaims += claims.length
+    hallucinatedClaims += claims.filter(claim => 
+      claim.label?.toLowerCase().includes('hallucin') || 
+      claim.label?.toLowerCase() === 'hs' ||
+      claim.label?.toLowerCase() === 'hi'
+    ).length
+  })
+  
+  if (totalClaims === 0) return 0
+  return (hallucinatedClaims / totalClaims) * 100
+})
+
+// Consistency score (based on score variance - lower variance = higher consistency)
+const consistencyScore = computed(() => {
+  const executed = getExecutedTests()
+  if (executed.length < 2) return 100
+  
+  const scores = executed.map(t => t.score)
+  const mean = scores.reduce((a, b) => a + b, 0) / scores.length
+  const variance = scores.reduce((sum, s) => sum + Math.pow(s - mean, 2), 0) / scores.length
+  const stdDev = Math.sqrt(variance)
+  
+  // Convert to consistency score (0-100)
+  // Lower std dev = higher consistency
+  // Max expected std dev is ~50 (range 0-100)
+  const normalizedConsistency = Math.max(0, 100 - (stdDev * 2))
+  return normalizedConsistency
+})
+
+// Model confidence (based on average score and consistency)
+const modelConfidence = computed(() => {
+  const avgScore = averageScore.value
+  const consistency = consistencyScore.value
+  
+  // Weighted combination: 70% score, 30% consistency
+  return (avgScore * 0.7) + (consistency * 0.3)
+})
+
 </script>
+
