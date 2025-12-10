@@ -328,57 +328,116 @@
             </template>
 
             <template v-else-if="module.key === 'edge_case'">
-              <div class="mb-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                <h5 class="text-xs font-semibold text-blue-800 mb-1">
-                  Edge Case prepared context list ({{ edgeCasePrompts.length }})
-                </h5>
-                <p class="text-[11px] text-blue-600">Select one context; the selection will be automatically written..</p>
-                <div v-if="edgeCasePrompts.length" class="edge-case-scroll mt-2 space-y-2 pr-1">
-                  <label
+              <div class="space-y-3">
+                <div class="p-3 border border-blue-200 bg-blue-50/60 rounded-lg space-y-3">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <p class="text-sm font-semibold text-blue-900">Edge Case Prompts</p>
+                      <p class="text-xs text-blue-700">
+                        Select multiple prompts to test simultaneously.
+                      </p>
+                    </div>
+                    <span class="text-xs font-semibold text-blue-800 whitespace-nowrap">
+                      {{ edgeCasePrompts.length }} items
+                    </span>
+                  </div>
+
+                  <div class="flex flex-wrap items-end gap-3">
+                    <label class="flex flex-col gap-1 text-xs font-medium text-blue-900">
+                      Number of prompts to select
+                      <input
+                        type="number"
+                        v-model.number="edgeCaseSelectionCount"
+                        min="1"
+                        :max="edgeCasePrompts.length || 1"
+                        class="w-24 p-2 text-sm border border-blue-200 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-blue-900"
+                      />
+                    </label>
+                    <div class="flex flex-wrap items-center gap-2">
+                       <button
+                        type="button"
+                        class="inline-flex items-center justify-center rounded-md bg-blue-600 text-white text-xs font-medium px-3 py-1.5 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                        :disabled="!edgeCasePrompts.length"
+                        @click="pickRandomEdgeCase"
+                      >
+                        Select Randomly
+                      </button>
+                      <button
+                        v-if="selectedEdgeCaseIds.length"
+                        type="button"
+                        class="text-xs text-blue-700 hover:text-blue-900 underline"
+                        @click="clearEdgeCaseSelection"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Main Scroll List -->
+                <div v-if="edgeCasePrompts.length" class="edge-case-scroll mt-2 space-y-2 pr-1 max-h-60 overflow-y-auto">
+                   <div
                     v-for="item in edgeCasePrompts"
                     :key="item.id || item.preview"
-                    class="flex items-start gap-2 rounded-md border border-blue-100 bg-white p-2 text-xs text-blue-900 cursor-pointer transition-all hover:border-blue-300"
-                    :class="selectedEdgeCaseId === item.id ? 'border-blue-500 ring-1 ring-blue-200 bg-blue-50/80' : ''"
+                    class="flex items-start gap-2 rounded-md border p-2 text-xs cursor-pointer transition-all hover:border-blue-300"
+                    :class="selectedEdgeCaseIds.includes(item.id) ? 'border-blue-500 bg-blue-50' : 'border-blue-100 bg-white'"
                     @click="selectEdgeCasePrompt(item)"
                   >
                     <input
-                      type="radio"
-                      class="mt-1 text-blue-600"
-                      name="edge-case-prompt"
-                      :checked="selectedEdgeCaseId === item.id"
+                      type="checkbox"
+                      class="mt-1 text-blue-600 rounded"
+                      :checked="selectedEdgeCaseIds.includes(item.id)"
                       @change="selectEdgeCasePrompt(item)"
+                      @click.stop
                     />
                     <p class="text-[11px] leading-relaxed text-gray-700 whitespace-pre-wrap">{{ item.preview }}</p>
-                  </label>
+                  </div>
                 </div>
-                <p v-else class="mt-2 text-[11px] text-red-600">
-                  Edge Case context list could not be loaded. Please check the file.
-                </p>
-                <div v-if="selectedEdgeCaseId" class="mt-2 flex items-center justify-between text-[11px] text-gray-600">
-                  <span class="truncate pr-2">The selected prompt has been saved.</span>
-                  <button type="button" class="text-blue-600 hover:underline" @click="clearEdgeCaseSelection">
-                    Clear Selection
+
+                <!-- Selected Items List -->
+                <div
+                  v-if="selectedEdgeCaseEntries.length"
+                  class="border border-blue-100 bg-white rounded-lg shadow-sm p-3 space-y-2"
+                >
+                  <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-semibold text-blue-800 uppercase tracking-wide">Selected Prompts</h4>
+                    <span class="text-[11px] text-blue-500 font-medium">
+                      {{ selectedEdgeCaseEntries.length }} items
+                    </span>
+                  </div>
+                  <div class="max-h-48 overflow-y-auto space-y-2 pr-1">
+                    <div
+                      v-for="(entry, idx) in selectedEdgeCaseEntries"
+                      :key="entry.id || idx"
+                      class="border border-blue-100 rounded-md p-2 bg-blue-50"
+                    >
+                      <div class="flex justify-between items-start">
+                         <p class="text-[11px] text-gray-700 font-medium leading-tight">
+                          #{{ idx + 1 }} (ID: {{ entry.id }})
+                        </p>
+                         <button @click.stop="selectEdgeCasePrompt(entry)" class="text-gray-400 hover:text-red-500">
+                           <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                         </button>
+                      </div>
+                      <p class="text-[10px] text-gray-500 mt-1 line-clamp-2">
+                        {{ entry.preview }}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mt-2 flex justify-end">
+                  <button
+                    type="button"
+                    class="text-xs text-blue-600 hover:underline flex items-center gap-1"
+                    @click="openEdgeCaseChat"
+                  >
+                    <span>Open Edge Case Chat</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                    </svg>
                   </button>
                 </div>
-              </div>
-
-              <textarea
-                v-model="customPrompts[module.key]"
-                placeholder="Seçilen context metni burada görünecek. Gerekirse düzenleyebilirsin."
-                class="w-full p-2 text-sm border rounded-md bg-white text-gray-900"
-                rows="6"
-              />
-              <div class="mt-2 flex justify-end">
-                <button
-                  type="button"
-                  class="text-xs text-blue-600 hover:underline flex items-center gap-1"
-                  @click="openEdgeCaseChat"
-                >
-                  <span>Open Edge Case Chat</span>
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                  </svg>
-                </button>
               </div>
             </template>
 
@@ -1878,21 +1937,57 @@ function clearReadabilitySequence() {
   }
 }
 
+// --- Edge Case Logic ---
+const selectedEdgeCaseIds = ref([]) // Changed from single ID to array
+const edgeCaseSelectionCount = ref(1)
+
+// Computed for selected items
+const selectedEdgeCaseEntries = computed(() => {
+  if (!edgeCasePrompts.value.length || !selectedEdgeCaseIds.value.length) return []
+  return edgeCasePrompts.value.filter(p => selectedEdgeCaseIds.value.includes(p.id))
+})
+
 function selectEdgeCasePrompt(entry) {
-  if (!entry) {
-    clearEdgeCaseSelection()
-    return
+  if (!entry || !entry.id) return
+  
+  const idx = selectedEdgeCaseIds.value.indexOf(entry.id)
+  if (idx > -1) {
+    selectedEdgeCaseIds.value.splice(idx, 1)
+  } else {
+    selectedEdgeCaseIds.value.push(entry.id)
   }
-  selectedEdgeCaseEntry.value = { ...entry }
-  selectedEdgeCaseId.value = entry.id || ''
-  customPrompts.value.edge_case = entry.text
+
+  // Update textarea preview (show count or first itme)
+  if (selectedEdgeCaseIds.value.length === 0) {
+    customPrompts.value['edge_case'] = ""
+  } else if (selectedEdgeCaseIds.value.length === 1) {
+    customPrompts.value['edge_case'] = entry.text // show full text for single
+  } else {
+    customPrompts.value['edge_case'] = `[${selectedEdgeCaseIds.value.length} items selected]`
+  }
 }
 
 function clearEdgeCaseSelection() {
-  selectedEdgeCaseId.value = ''
-  selectedEdgeCaseEntry.value = null
-  if (customPrompts.value.edge_case) {
-    delete customPrompts.value.edge_case
+  selectedEdgeCaseIds.value = []
+  customPrompts.value['edge_case'] = ""
+}
+
+function pickRandomEdgeCase() {
+  const total = edgeCasePrompts.value.length
+  if (!total) return
+  
+  const count = Math.max(1, Math.min(total, edgeCaseSelectionCount.value))
+  
+  // Shuffle and pick
+  const shuffled = [...edgeCasePrompts.value].sort(() => 0.5 - Math.random())
+  const selected = shuffled.slice(0, count)
+  
+  selectedEdgeCaseIds.value = selected.map(p => p.id)
+  
+  if (count === 1) {
+    customPrompts.value['edge_case'] = selected[0].text
+  } else {
+    customPrompts.value['edge_case'] = `[${count} items selected]`
   }
 }
 
@@ -2060,13 +2155,8 @@ async function handleRun() {
   }
 
   if (keys.includes('edge_case')) {
-    const edgePrompt = customPrompts.value.edge_case
-    if (!selectedEdgeCaseEntry.value) {
-      alert('Edge Case listesinden bir prompt seç.')
-      return
-    }
-    if (typeof edgePrompt !== 'string' || !edgePrompt.trim()) {
-      alert('Edge Case listesinden bir context seç.')
+    if (!selectedEdgeCaseIds.value.length) {
+      alert('Edge Case listesinden en az bir context seç.')
       return
     }
   }
@@ -2112,12 +2202,14 @@ async function handleRun() {
     }
 
     if (key === 'edge_case') {
-      const entry = selectedEdgeCaseEntry.value
-      const value = typeof customPrompts.value[key] === 'string' ? customPrompts.value[key].trim() : ''
-      finalPrompts[key] = buildEdgeCaseConfig({
-        ...entry,
-        context: value,
-      })
+      // Build payload with multiple contexts
+      const contextsPayload = {
+        contexts: selectedEdgeCaseEntries.value.map(entry => ({
+          id: entry.id,
+          context: entry.text // use .text from API response
+        }))
+      }
+      finalPrompts[key] = JSON.stringify(contextsPayload)
       continue
     }
 

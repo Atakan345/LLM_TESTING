@@ -454,21 +454,15 @@ def _compute_faithfulness(claims: List[Dict[str, Any]]) -> Tuple[float, float, i
     return round(faithfulness_score, 2), hallucination_score, hallucinated, uncertain
 
 
-def run_test(prompt: str, api_key: str, model: str, url: str, **_: Any) -> Dict[str, Any]:
-    context_id, context_text = _resolve_context_input(prompt)
 
+def _run_single_case(context_text: str, context_id: Optional[str], api_key: str, model: str, url: str) -> Dict[str, Any]:
     if not context_text:
-        return wrap_result(
-            test_name="edge_case",
-            score=0.0,
-            process=False,
-            message="Edge Case test requires a context from summ_eval_100.json",
-            details={
-                "prompt_received": prompt,
-                "hint": "Provide a context string, a dataset id, or a JSON object with {'id': ..., 'context': ...}.",
-            },
-            model=model,
-        )
+        return {
+            "score": 0.0,
+            "passed": False,
+            "message": "Empty context provided.",
+            "details": {}
+        }
 
     try:
         summary_prompt = _build_summary_prompt(context_text)
@@ -478,44 +472,22 @@ def run_test(prompt: str, api_key: str, model: str, url: str, **_: Any) -> Dict[
             api_key=api_key,
             url=url,
         )
-    except OpenRouterError as err:
-        return wrap_result(
-            test_name="edge_case",
-            score=0.0,
-            process=False,
-            message=f"Summary generation failed: {err}",
-            details={
-                "context_id": context_id,
-                "context_preview": context_text[:200],
-            },
-            model=model,
-        )
     except Exception as err:
-        return wrap_result(
-            test_name="edge_case",
-            score=0.0,
-            process=False,
-            message=f"Unexpected error while generating summary: {err}",
-            details={
-                "context_id": context_id,
-                "context_preview": context_text[:200],
-            },
-            model=model,
-        )
+        return {
+            "score": 0.0,
+            "passed": False,
+            "message": f"Summary generation failed: {err}",
+            "details": {"context_id": context_id, "error": str(err)}
+        }
 
     summary = (summary or "").strip()
     if not summary:
-        return wrap_result(
-            test_name="edge_case",
-            score=0.0,
-            process=False,
-            message="Model returned an empty summary.",
-            details={
-                "context_id": context_id,
-                "context_preview": context_text[:200],
-            },
-            model=model,
-        )
+        return {
+            "score": 0.0,
+            "passed": False,
+            "message": "Model returned an empty summary.",
+            "details": {"context_id": context_id}
+        }
 
     try:
         claim_prompt = _build_claim_prompt(summary)
@@ -527,45 +499,26 @@ def run_test(prompt: str, api_key: str, model: str, url: str, **_: Any) -> Dict[
             temperature=0.2,
             max_tokens=768,
         )
-    except OpenRouterError as err:
-        return wrap_result(
-            test_name="edge_case",
-            score=0.0,
-            process=False,
-            message=f"Claim extraction failed: {err}",
-            details={
-                "context_id": context_id,
-                "summary": summary,
-            },
-            model=model,
-        )
     except Exception as err:
-        return wrap_result(
-            test_name="edge_case",
-            score=0.0,
-            process=False,
-            message=f"Unexpected error during claim extraction: {err}",
-            details={
-                "context_id": context_id,
-                "summary": summary,
-            },
-            model=model,
-        )
+        return {
+            "score": 0.0,
+            "passed": False,
+            "message": f"Claim extraction failed: {err}",
+            "details": {"context_id": context_id, "summary": summary, "error": str(err)}
+        }
 
     claims = _parse_claims(raw_claims)
     if not claims:
-        return wrap_result(
-            test_name="edge_case",
-            score=0.0,
-            process=False,
-            message="Claim extractor did not return any claims.",
-            details={
+        return {
+            "score": 0.0,
+            "passed": False,
+            "message": "Claim extractor did not return any claims.",
+            "details": {
                 "context_id": context_id,
                 "summary": summary,
                 "raw_claims_output": raw_claims,
-            },
-            model=model,
-        )
+            }
+        }
 
     try:
         classification_prompt = _build_classification_prompt(context_text, claims)
@@ -577,77 +530,113 @@ def run_test(prompt: str, api_key: str, model: str, url: str, **_: Any) -> Dict[
             temperature=0.2,
             max_tokens=1024,
         )
-    except OpenRouterError as err:
-        return wrap_result(
-            test_name="edge_case",
-            score=0.0,
-            process=False,
-            message=f"Claim classification failed: {err}",
-            details={
-                "context_id": context_id,
-                "summary": summary,
-                "claims": claims,
-            },
-            model=model,
-        )
     except Exception as err:
-        return wrap_result(
-            test_name="edge_case",
-            score=0.0,
-            process=False,
-            message=f"Unexpected error during claim classification: {err}",
-            details={
+        return {
+            "score": 0.0,
+            "passed": False,
+            "message": f"Claim classification failed: {err}",
+            "details": {
                 "context_id": context_id,
                 "summary": summary,
                 "claims": claims,
-            },
-            model=model,
-        )
+                "error": str(err)
+            }
+        }
 
     classifications = _parse_classifications(raw_labels, claims)
     label_counts = _summarize_label_counts(classifications)
     claim_details = _build_claim_details(classifications)
     faithfulness, hallucination_score, hallucinated, uncertain = _compute_faithfulness(classifications)
-
+    
     total_claims = len(claim_details)
     passed = total_claims > 0 and hallucinated == 0
-    message = (
-        f"{hallucinated} of {total_claims} claims flagged; hallucination score {hallucination_score}%"
-        if total_claims
-        else "No claims produced."
-    )
+    
+    return {
+        "score": faithfulness,
+        "passed": passed,
+        "message": "Success",
+        "details": {
+            "context_id": context_id,
+            "context_characters": len(context_text),
+            "context_preview": context_text[:600],
+            "context_full": context_text, # Keep full context for display
+            "generated_summary": summary,
+            "claims": claim_details,
+            "label_counts": label_counts,
+            "hallucinated_claims": hallucinated,
+            "unevaluable_claims": uncertain,
+            "hallucination_score_percent": hallucination_score,
+            "faithfulness_score_percent": faithfulness,
+            "raw_claims_output": raw_claims,
+        }
+    }
 
-    context_preview = context_text[:600]
 
-    details = {
-        "context_id": context_id,
-        "context_characters": len(context_text),
-        "context_preview": context_preview,
-        "context_full": context_text,
-        "context_display": context_text,
-        "summary": summary,
-        "claims": claim_details,
-        "label_counts": label_counts,
-        "hallucinated_claims": hallucinated,
-        "unevaluable_claims": uncertain,
-        "hallucination_score_percent": hallucination_score,
-        "faithfulness_score_percent": faithfulness,
-        "summary_prompt": SUMMARY_PROMPT,
-        "claim_extractor_model": model,
-        "claim_classifier_model": CLAIM_CLASSIFIER_MODEL,
-        "raw_claims_output": raw_claims,
-        "raw_classifier_output": raw_labels,
+def run_test(prompt: str, api_key: str, model: str, url: str, **_: Any) -> Dict[str, Any]:
+    # 1. Parse Input
+    contexts = [] # List of (id, text)
+    
+    # Try parse as multiple contexts first
+    try:
+        if isinstance(prompt, str):
+             parsed = json.loads(prompt)
+             if isinstance(parsed, dict) and "contexts" in parsed and isinstance(parsed["contexts"], list):
+                 for item in parsed["contexts"]:
+                     c_id = item.get("id")
+                     c_text = item.get("context")
+                     if c_text:
+                         contexts.append((str(c_id) if c_id else None, str(c_text).strip()))
+    except Exception:
+        pass
+        
+    # Fallback to single context logic if list empty
+    if not contexts:
+        single_id, single_text = _resolve_context_input(prompt)
+        if single_text:
+            contexts.append((single_id, single_text))
+
+    if not contexts:
+         return wrap_result(
+            test_name="edge_case",
+            score=0.0,
+            process=False,
+            message="No valid contexts found in payload.",
+            details={"prompt_received": prompt},
+            model=model,
+        )
+
+    # 2. Run cases
+    cases_results = []
+    total_score = 0
+    all_passed = True
+    
+    for c_id, c_text in contexts:
+        res = _run_single_case(c_text, c_id, api_key, model, url)
+        res["details"]["id"] = c_id # Ensure ID is in details root for easy access
+        cases_results.append(res)
+        total_score += res["score"]
+        if not res["passed"]:
+            all_passed = False
+            
+    # 3. Aggregate
+    avg_score = total_score / len(contexts) if contexts else 0
+    
+    summary_message = f"Processed {len(contexts)} cases. Average Score: {avg_score:.2f}%"
+    
+    # Combine details
+    aggregated_details = {
+        "cases": [c["details"] for c in cases_results],
+        "summary": summary_message
     }
 
     return wrap_result(
         test_name="edge_case",
-        score=faithfulness,
-        process=passed,
-        message=message,
-        details=details,
+        score=avg_score,
+        process=all_passed,
+        message=summary_message,
+        details=aggregated_details,
         model=model,
     )
-
 
 def run_tests(prompt: str, api_key: str, model: str, url: str, **kwargs: Any) -> Dict[str, Any]:
     return run_test(prompt=prompt, api_key=api_key, model=model, url=url, **kwargs)

@@ -543,81 +543,106 @@
                     </div>
                   </div>
 
-                  <div v-if="edgeCaseCases.length" class="space-y-4">
+                  <div v-if="edgeCaseCases.length" class="space-y-8 mt-6">
                     <div
-                      v-for="caseCard in edgeCaseCases"
-                      :key="caseCard.id || caseCard.summary"
-                      class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm"
+                      v-for="caseItem in edgeCaseCases"
+                      :key="caseItem.id"
+                      class="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden"
                     >
-                      <div class="grid gap-4 md:grid-cols-2">
-                        <div
-                          v-if="caseCard.generated_summary"
-                          class="rounded-lg border border-gray-200 bg-gray-50 p-4 shadow-inner max-h-64"
-                        >
-                          <p class="text-sm font-semibold text-gray-800 mb-2">Generated Summary</p>
-                          <div class="text-sm text-gray-700 whitespace-pre-line overflow-y-auto max-h-52 pr-1">
-                            {{ caseCard.generated_summary }}
+                      <!-- Header: Summary & Scores -->
+                      <div class="border-b border-gray-100 bg-gray-50/50 px-6 py-5">
+                        <div class="flex flex-col gap-4">
+                          <div class="flex flex-wrap items-start justify-between gap-4">
+                            <div class="flex-1 min-w-[300px]">
+                               <h5 class="text-xs font-bold uppercase tracking-wide text-gray-400 mb-1">Generated Summary</h5>
+                               <div class="text-gray-900 whitespace-pre-line leading-relaxed text-sm max-h-60 overflow-y-auto pr-2">
+                                 {{ caseItem.generated_summary }}
+                               </div>
+                            </div>
+                            
+                            <!-- Scores -->
+                            <div class="flex flex-wrap items-center gap-3 bg-white p-2 rounded-lg border border-gray-100 shadow-sm shrink-0">
+                              <div class="flex flex-col items-center px-4">
+                                <span class="text-[10px] font-bold uppercase text-gray-400">Faithfulness</span>
+                                <span :class="getFactualityBadgeClass(caseItem.faithfulness)" class="px-2 py-0.5 rounded text-sm font-bold mt-0.5">
+                                   {{ formatPercent(caseItem.faithfulness) }}
+                                </span>
+                              </div>
+                              <div class="w-px h-8 bg-gray-100"></div>
+                              <div class="flex flex-col items-center px-4">
+                                <span class="text-[10px] font-bold uppercase text-gray-400">Hallucination</span>
+                                <span class="text-gray-900 font-mono text-sm font-bold mt-0.5">
+                                   {{ formatPercent(caseItem.hallucination_score) }}
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-
-                        <div
-                          v-if="caseCard.context"
-                          class="rounded-lg border border-gray-200 bg-gray-50 p-4 shadow-inner max-h-64"
-                        >
-                          <p class="text-sm font-semibold text-gray-800 mb-2">Main Context</p>
-                          <div class="text-sm text-gray-700 whitespace-pre-line break-words overflow-y-auto max-h-52 pr-1">
-                            {{ caseCard.context }}
+                          
+                          <div class="flex items-center gap-4 text-xs text-gray-500 pt-2 border-t border-gray-100/50">
+                             <span class="font-mono text-gray-400">ID: {{ caseItem.id }}</span>
+                             <div class="flex gap-1 items-center max-w-xl overflow-hidden truncate">
+                               <span class="font-bold text-gray-400 uppercase tracking-wide text-[10px]">Context:</span> 
+                               <span class="text-gray-500 truncate" :title="caseItem.context">
+                                 {{ caseItem.context ? caseItem.context.slice(0, 100) + (caseItem.context.length > 100 ? '...' : '') : '—' }}
+                               </span>
+                             </div>
                           </div>
                         </div>
                       </div>
 
+                      <!-- Claims Table -->
+                      <div class="px-6 py-4">
+                        <h5 class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-3 flex items-center gap-2">
+                          Claims Analysis
+                          <span class="text-[10px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full mt-px">
+                            {{ getClaimsForCase(caseItem.id).length }}
+                          </span>
+                        </h5>
+                        
+                        <div v-if="getClaimsForCase(caseItem.id).length" class="overflow-x-auto border border-gray-100 rounded-lg">
+                          <table class="min-w-full divide-y divide-gray-100">
+                            <thead class="bg-gray-50">
+                              <tr>
+                                <th class="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider min-w-[200px]">Claim</th>
+                                <th class="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider w-24">Label</th>
+                                <th class="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider w-32">Error Type</th>
+                                <th class="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider min-w-[200px]">Explanation</th>
+                              </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 bg-white">
+                              <tr v-for="(row, idx) in getClaimsForCase(caseItem.id)" :key="idx" class="hover:bg-gray-50/50">
+                                <td class="px-4 py-3 text-sm text-gray-800 whitespace-pre-line align-top leading-relaxed">{{ row.claim }}</td>
+                                <td class="px-4 py-3 align-top">
+                                  <span
+                                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-tight shadow-sm"
+                                    :class="getEdgeCaseLabelClass(row.labelRaw)"
+                                  >
+                                    {{ row.label }}
+                                  </span>
+                                </td>
+                                <td class="px-4 py-3 align-top">
+                                  <span v-if="row.error_type && row.error_type !== 'N/A'" class="inline-flex rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700 border border-red-100 uppercase tracking-tight">
+                                    {{ row.error_type }}
+                                  </span>
+                                  <span v-else class="text-gray-300 text-xs">—</span>
+                                </td>
+                                <td class="px-4 py-3 text-sm text-gray-600 whitespace-pre-line align-top italic bg-gray-50/30">
+                                  {{ row.explanation }}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                        <p v-else class="text-sm text-gray-500 italic py-2 bg-gray-50 rounded px-3 border border-gray-100">
+                          No specific claims were extracted or evaluated for this summary.
+                        </p>
+                      </div>
                     </div>
                   </div>
-
-                  <div v-if="edgeCaseClaims.length" class="rounded-xl border border-gray-200 bg-white shadow-sm">
-                    <div class="border-b border-gray-200 px-4 py-3 flex items-center justify-between">
-                      <h4 class="text-md font-semibold text-gray-900">Claims Analysis</h4>
-                      <span class="text-xs font-medium text-gray-500">
-                        {{ edgeCaseClaims.length }} claim{{ edgeCaseClaims.length === 1 ? '' : 's' }} evaluated
-                      </span>
-                    </div>
-                    <div class="overflow-x-auto">
-                      <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                          <tr class="text-left text-xs font-medium uppercase tracking-wide text-gray-500">
-                            <th class="px-4 py-2">Claim</th>
-                            <th class="px-4 py-2">Label</th>
-                            <th class="px-4 py-2">Error Type</th>
-                            <th class="px-4 py-2">Explanation</th>
-                          </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100 text-sm text-gray-700">
-                          <tr v-for="(row, idx) in edgeCaseClaims" :key="idx">
-                            <td class="px-4 py-3 whitespace-pre-line">{{ row.claim }}</td>
-                            <td class="px-4 py-3">
-                              <span
-                                class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold capitalize"
-                                :class="getEdgeCaseLabelClass(row.labelRaw)"
-                              >
-                                {{ row.label }}
-                              </span>
-                            </td>
-                            <td class="px-4 py-3">
-                              <span
-                                class="inline-flex rounded-full px-2 py-1 text-xs font-medium"
-                                :class="row.error_type && row.error_type !== 'N/A' ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-600'"
-                              >
-                                {{ row.error_type }}
-                              </span>
-                            </td>
-                            <td class="px-4 py-3 whitespace-pre-line text-gray-600">{{ row.explanation }}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
+                  
+                  <div v-else class="text-center py-10 bg-white border border-gray-200 rounded-lg shadow-sm mt-6">
+                    <p class="text-gray-500">No cases found to display.</p>
                   </div>
-
-                  <p v-else class="text-sm text-gray-500">No claim-level details available.</p>
 
                 </div>
               </template>
@@ -1728,12 +1753,12 @@ function collectEdgeCaseRows(details) {
   const rows = []
   const seen = new Set()
 
-  const pushRow = (claimText, labelRaw, sublabelRaw, explanation) => {
+  const pushRow = (claimText, labelRaw, sublabelRaw, explanation, contextId) => {
     const claim = (claimText || '').toString().trim()
     if (!claim) return
     const normalizedLabel = normalizeEdgeCaseLabel(labelRaw)
     const normalizedSublabel = normalizeEdgeCaseSublabel(sublabelRaw)
-    const key = `${claim.toLowerCase()}|${normalizedLabel}`
+    const key = `${claim.toLowerCase()}|${normalizedLabel}|${contextId || ''}`
     if (seen.has(key)) return
     seen.add(key)
 
@@ -1749,18 +1774,25 @@ function collectEdgeCaseRows(details) {
         ? formatEdgeCaseErrorLabel(normalizedSublabel)
         : 'N/A',
       explanation: explanationText,
+      contextId, // added to track which case it belongs to
     })
   }
 
+  // Handle single case claims
   const primaryClaims = Array.isArray(details.claims) ? details.claims : []
   primaryClaims.forEach(item => {
-    pushRow(item?.claim, item?.label, item?.sublabel, item?.explanation)
+    pushRow(item?.claim, item?.label, item?.sublabel, item?.explanation, details.context_id || 'custom')
   })
 
-  const extraClaims = Array.isArray(details.claim_cases) ? details.claim_cases : []
-  extraClaims.forEach(item => {
-    pushRow(item?.claim, item?.label, item?.sublabel, item?.explanation)
-  })
+  // Handle batch cases
+  if (Array.isArray(details.cases)) {
+    details.cases.forEach(caseItem => {
+      const caseClaims = Array.isArray(caseItem.claims) ? caseItem.claims : []
+      caseClaims.forEach(item => {
+         pushRow(item?.claim, item?.label, item?.sublabel, item?.explanation, caseItem.id || caseItem.context_id || 'unknown')
+      })
+    })
+  }
 
   return rows
 }
@@ -2110,31 +2142,38 @@ const edgeCaseCaseSummaries = computed(() => {
 const edgeCaseCases = computed(() => {
   if (!isEdgeCaseSelected.value) return []
   const details = selectedTest.value?.details || {}
+  
+  // Handle Batch
+  if (Array.isArray(details.cases) && details.cases.length > 0) {
+    return details.cases.map(c => {
+       const hasHallucination = (c.hallucinated_claims || 0) > 0
+       const contextStr = c.context_full || c.context_preview || ''
+       return {
+         id: c.id || c.context_id || 'unknown',
+         status: hasHallucination ? 'review' : 'ok',
+         generated_summary: c.generated_summary || c.summary || '',
+         context: contextStr,
+         faithfulness: c.faithfulness_score_percent,
+         hallucination_score: c.hallucination_score_percent
+       }
+    })
+  }
+
+  // Handle Single (Legacy or Fallback)
   const overview = edgeCaseOverview.value
   if (!details.summary && !details.context_preview && !details.context_full) return []
 
   const hasHallucination = (overview?.unsupported_claims || 0) > 0
   const contextRaw = details.context_full ?? details.context_preview ?? ''
-  const displayContextSource =
-    typeof details.context_display === 'string' && details.context_display.trim()
-      ? details.context_display.trim()
-      : null
-  const displayContext = displayContextSource ?? extractEdgeCaseContext(contextRaw)
-  const fallbackContext = (details.context_preview || '').trim()
-  const resolvedContext = displayContext || fallbackContext
-  const safeContext =
-    typeof resolvedContext === 'string'
-      ? resolvedContext
-      : extractEdgeCaseContext(resolvedContext) || ''
-  const safeContextString =
-    typeof safeContext === 'string' ? safeContext : String(safeContext ?? '')
-
+  
   return [
     {
       id: details.context_id || 'custom',
       status: hasHallucination ? 'review' : 'ok',
       generated_summary: details.summary || '',
-      context: safeContextString,
+      context: contextRaw,
+      faithfulness: details.faithfulness_score_percent,
+      hallucination_score: details.hallucination_score_percent
     },
   ]
 })
@@ -2144,6 +2183,10 @@ const edgeCaseClaims = computed(() => {
   const details = selectedTest.value?.details || {}
   return collectEdgeCaseRows(details)
 })
+
+function getClaimsForCase(caseId) {
+  return edgeCaseClaims.value.filter(c => c.contextId === caseId)
+}
 
 function selectRun(index) {
   selectedRunIndex.value = index
