@@ -73,7 +73,9 @@ def generate_with_openrouter(
     }
 
     try:
-        r = requests.post(url, headers=headers, json=payload, timeout=120)
+        # Use longer timeout for local Ollama
+        timeout = 300 if "localhost" in url or "127.0.0.1" in url else 120
+        r = requests.post(url, headers=headers, json=payload, timeout=timeout)
     except Exception as e:
         raise OpenRouterError(f"Request failed: {e}")
 
@@ -129,7 +131,9 @@ def chat_with_openrouter(
     for attempt in range(retries):
         try:
             print(f"DEBUG: Sending request to {url} with model {model} (Attempt {attempt + 1}/{retries})...")
-            r = requests.post(url, headers=headers, json=payload, timeout=120)
+            # Use longer timeout for local Ollama
+            timeout = 300 if "localhost" in url or "127.0.0.1" in url else 120
+            r = requests.post(url, headers=headers, json=payload, timeout=timeout)
             print(f"DEBUG: Response status: {r.status_code}")
             
             if r.status_code == 502:

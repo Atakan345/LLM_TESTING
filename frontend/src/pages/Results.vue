@@ -525,11 +525,11 @@
                           </th>
                           <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             <div class="flex items-center gap-1">
-                              Jaccard
+                              Judge Score
                               <div class="relative group">
                                 <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                <div class="absolute right-0 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-50 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
-                                  Measures word overlap.
+                                <div class="absolute right-0 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-50 w-48 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
+                                  LLM Judge semantic evaluation score (0-1). Hover rows for explanation.
                                   <div class="absolute top-[-4px] right-2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
                                 </div>
                               </div>
@@ -559,8 +559,31 @@
                           <td class="px-4 py-3 align-top font-mono text-sm text-gray-700">
                             {{ variant.bert_score !== undefined && variant.bert_score !== null ? variant.bert_score : '-' }}
                           </td>
-                          <td class="px-4 py-3 align-top font-mono text-sm text-gray-700">
-                            {{ variant.jaccard !== undefined && variant.jaccard !== null ? variant.jaccard : '-' }}
+                          <td class="px-4 py-3 align-top">
+                            <div class="flex flex-col gap-1">
+                              <span class="font-mono text-sm text-gray-700">
+                                {{ variant.judge_score !== undefined && variant.judge_score !== null ? variant.judge_score : '-' }}
+                              </span>
+                              <span 
+                                v-if="variant.judge_verdict" 
+                                class="inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded-full"
+                                :class="{
+                                  'bg-green-100 text-green-700': variant.judge_verdict === 'equivalent',
+                                  'bg-yellow-100 text-yellow-700': variant.judge_verdict === 'partial',
+                                  'bg-red-100 text-red-700': variant.judge_verdict === 'divergent',
+                                  'bg-gray-100 text-gray-600': !['equivalent', 'partial', 'divergent'].includes(variant.judge_verdict)
+                                }"
+                              >
+                                {{ variant.judge_verdict }}
+                              </span>
+                              <div v-if="variant.judge_explanation" class="relative group cursor-help">
+                                <span class="text-[10px] text-gray-400 underline decoration-dotted">explanation</span>
+                                <div class="absolute right-0 bottom-full mb-1 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-50 w-72 leading-relaxed whitespace-normal">
+                                  {{ variant.judge_explanation }}
+                                  <div class="absolute bottom-[-4px] right-4 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                                </div>
+                              </div>
+                            </div>
                           </td>
                         </tr>
                       </tbody>
@@ -2011,22 +2034,15 @@ const noiseMetrics = computed(() => {
   const details = selectedTest.value?.details || {}
   const specs = [
     { key: 'Average BERTScore', label: 'Average BERTScore' },
-    { key: 'Average Jaccard', label: 'Average Jaccard' },
+    { key: 'Average Judge Score', label: 'Average Judge Score' },
     { key: 'BERTScore Threshold', label: 'BERTScore Threshold' },
-    { key: 'Jaccard Threshold', label: 'Jaccard Threshold' },
-    { key: 'pass_rate_threshold', label: 'Pass Rate Threshold' },
+    { key: 'Weighted Score', label: 'Weighted Score', primary: true },
   ]
   const metrics = specs
-    .map(({ key, label }) => {
+    .map(({ key, label, primary }) => {
       const value = details[key]
       if (value === undefined || value === null || value === '') return null
-      if (key === 'pass_rate_threshold') {
-        const num = Number(value)
-        if (Number.isFinite(num)) {
-          return { label, value: `${Math.round(num * 100)}%` }
-        }
-      }
-      return { label, value }
+      return { label, value, primary }
     })
     .filter(Boolean)
 
@@ -2072,7 +2088,9 @@ const noiseVariants = computed(() => {
       const prompt = details[key]
       const response = details[`Noisy Response ${idx}`] ?? ''
       const bert_score = details[`Prompt ${idx} BERTScore`]
-      const jaccard = details[`Prompt ${idx} Jaccard Similarity`]
+      const judge_score = details[`Prompt ${idx} Judge Score`]
+      const judge_verdict = details[`Prompt ${idx} Judge Verdict`]
+      const judge_explanation = details[`Prompt ${idx} Judge Explanation`]
       const seed = details[`Prompt ${idx} Seed`]
       const opCounts = details[`Prompt ${idx} Operator Counts`] || {}
       const error = details[`Prompt ${idx} Error`]
@@ -2081,7 +2099,9 @@ const noiseVariants = computed(() => {
         prompt,
         response,
         bert_score,
-        jaccard,
+        judge_score,
+        judge_verdict,
+        judge_explanation,
         seed,
         operatorCounts: opCounts,
         opsDisplay: formatOperatorCounts(opCounts),

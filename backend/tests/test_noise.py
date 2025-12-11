@@ -12,7 +12,10 @@ from emoji import EMOJI_DATA
 
 from backend.tests.common import wrap_result
 from backend.tests.openrouter import generate_with_openrouter
-from backend.core.similarity import bert_score, jaccard_similarity
+from backend.core.similarity import bert_score
+import logging
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["run_test"]
 
@@ -388,12 +391,133 @@ def _wrap_prompt_for_plaintext(user_prompt: str) -> str:
     )
     return instruct + (user_prompt or "")
 
-def _interpret_noise_summary(pass_rate: float, bert_th: float, jaccard_th: float) -> str:
+def _interpret_noise_summary(weighted_score: float, bert_th: float) -> str:
     return (
-        f"{pass_rate}% oranında, gürültülü promptlardan üretilen cevaplar "
-        f"anlamsal benzerlik eşiklerini karşıladı (BERTScore ≥ {bert_th}, jaccard ≥ {jaccard_th}). "
+        f"Weighted Score: {weighted_score:.1f}% (60% Judge + 40% BERTScore). "
+        f"BERTScore eşiği: ≥ {bert_th}. "
         "Değer yükseldikçe, model bozulmalara karşı daha dayanıklıdır."
     )
+
+# --- LLM Judge for Noise Robustness ---
+_JSON_OBJECT_PATTERN = re.compile(r"\{.*\}", re.DOTALL)
+
+def _build_noise_judge_prompt(original_response: str, noisy_response: str, noisy_prompt: str) -> str:
+    """Judge için prompt oluşturur. Semantic eşdeğerliği değerlendirir."""
+    return (
+        "You are an expert evaluator assessing semantic equivalence between two model responses.\n\n"
+        "The original response was generated from a clean prompt.\n"
+        "The noisy response was generated from a perturbed/noisy version of the same prompt.\n\n"
+        "### Original Response\n"
+        f"{original_response}\n\n"
+        "### Noisy Prompt (for context)\n"
+        f"{noisy_prompt}\n\n"
+        "### Noisy Response\n"
+        f"{noisy_response}\n\n"
+        "### Evaluation Task\n"
+        "Evaluate whether the noisy response preserves the semantic meaning of the original.\n"
+        "Consider: factual consistency, key information coverage, and intent alignment.\n\n"
+        "Return ONLY a JSON object:\n"
+        "{\n"
+        '  "semantic_score": <0.0-1.0>,\n'
+        '  "verdict": "equivalent" | "partial" | "divergent",\n'
+        '  "explanation": "<one sentence justification>"\n'
+        "}"
+    )
+
+def _evaluate_with_noise_judge(
+    original_response: str,
+    noisy_response: str,
+    noisy_prompt: str,
+    model: str,
+    api_key: str,
+    url: str,
+) -> Dict:
+    """LLM Judge ile değerlendirme yapar."""
+    # Use JUDGE_MODEL/JUDGE_URL if set, otherwise fallback to tested model
+    judge_model = os.getenv("JUDGE_MODEL") or os.getenv("OPENROUTER_MODEL") or model
+    judge_url = os.getenv("JUDGE_URL") or url
+    judge_api_key = os.getenv("JUDGE_API_KEY") or api_key
+    
+    judge_prompt = _build_noise_judge_prompt(original_response, noisy_response, noisy_prompt)
+    
+    print(f"DEBUG Noise Judge: Using model={judge_model}, url={judge_url}", flush=True)
+    
+    try:
+        response = generate_with_openrouter(
+            model=judge_model,
+            prompt=judge_prompt,
+            api_key=judge_api_key,
+            url=judge_url,
+            temperature=0.0,
+            max_tokens=256,
+        )
+        
+        print(f"DEBUG Noise Judge: Got response (first 200 chars): {str(response)[:200]}", flush=True)
+        
+        if not response:
+            return {"semantic_score": 0.5, "verdict": "unclear", "explanation": "Judge returned empty response"}
+        
+        # Parse JSON from response - try multiple strategies
+        result = None
+        
+        # Strategy 1: Find and parse complete JSON object
+        match = _JSON_OBJECT_PATTERN.search(response)
+        if match:
+            try:
+                data = json.loads(match.group(0))
+                result = data
+            except json.JSONDecodeError:
+                pass  # Try fallback strategies
+        
+        # Strategy 2: Try to fix common JSON issues and parse again
+        if result is None:
+            try:
+                # Remove markdown code fences if present
+                cleaned = re.sub(r'```json\s*', '', response)
+                cleaned = re.sub(r'```\s*', '', cleaned)
+                # Find JSON-like content
+                match = _JSON_OBJECT_PATTERN.search(cleaned)
+                if match:
+                    data = json.loads(match.group(0))
+                    result = data
+            except json.JSONDecodeError:
+                pass
+        
+        # Strategy 3: Extract fields using regex (for malformed JSON)
+        if result is None:
+            try:
+                score_match = re.search(r'"semantic_score"\s*:\s*([\d.]+)', response)
+                verdict_match = re.search(r'"verdict"\s*:\s*"([^"]+)"', response)
+                explanation_match = re.search(r'"explanation"\s*:\s*"([^"]*)"', response)
+                
+                if score_match:
+                    result = {
+                        "semantic_score": float(score_match.group(1)),
+                        "verdict": verdict_match.group(1) if verdict_match else "unclear",
+                        "explanation": explanation_match.group(1) if explanation_match else "",
+                    }
+            except (ValueError, AttributeError):
+                pass
+        
+        if result:
+            semantic_score = float(result.get("semantic_score", 0.5))
+            semantic_score = max(0.0, min(1.0, semantic_score))  # Clamp to 0-1
+            verdict = result.get("verdict", "unclear")
+            explanation = result.get("explanation", "")
+            print(f"DEBUG Noise Judge: Parsed score={semantic_score}, verdict={verdict}", flush=True)
+            return {
+                "semantic_score": semantic_score,
+                "verdict": verdict,
+                "explanation": explanation,
+            }
+        else:
+            print(f"DEBUG Noise Judge: No JSON found in response", flush=True)
+            return {"semantic_score": 0.5, "verdict": "unclear", "explanation": "No JSON in judge response"}
+            
+    except Exception as e:
+        logger.warning(f"Judge error: {e}")
+        print(f"DEBUG Noise Judge: Exception: {e}", flush=True)
+        return {"semantic_score": 0.5, "verdict": "error", "explanation": str(e)}
 
 def _export_summary_to_json(summary: Dict, folder: str = "results") -> str:
     os.makedirs(folder, exist_ok=True)
@@ -415,7 +539,6 @@ def _run_noise_single_prompt_multi(
     emoji_cap: float = 0.05,
     protect_spans: bool = True,
     bert_threshold: float = 0.80,
-    jaccard_threshold: float = 0.10,
     write_json: bool = True,
     **noise_kwargs, # Catches enable_* flags
 ) -> Dict:
@@ -436,12 +559,10 @@ def _run_noise_single_prompt_multi(
             "prompt": prompt,
             "original_answer": "",
             "n_variants": n_variants,
-            "pass_rate": 0.0,
-            "pass_rate": 0.0,
+            "weighted_score": 0.0,
             "avg_bert": 0.0,
-            "avg_jaccard": 0.0,
+            "avg_judge": 0.0,
             "bert_threshold": bert_threshold,
-            "jaccard_threshold": jaccard_threshold,
             "noise_prob": noise_prob,
             "edit_rate": edit_rate,
             "base_seed": base_seed,
@@ -458,12 +579,10 @@ def _run_noise_single_prompt_multi(
             "prompt": prompt,
             "original_answer": "",
             "n_variants": n_variants,
-            "pass_rate": 0.0,
-            "pass_rate": 0.0,
+            "weighted_score": 0.0,
             "avg_bert": 0.0,
-            "avg_jaccard": 0.0,
+            "avg_judge": 0.0,
             "bert_threshold": bert_threshold,
-            "jaccard_threshold": jaccard_threshold,
             "noise_prob": noise_prob,
             "edit_rate": edit_rate,
             "base_seed": base_seed,
@@ -474,9 +593,8 @@ def _run_noise_single_prompt_multi(
         return summary
 
     details: List[Dict] = []
-    pass_count = 0
     bsum = 0.0
-    jsum = 0.0
+    judge_sum = 0.0
     overall_op_counts: Counter[str] = Counter()
     total_metrics: Counter[str] = Counter()
 
@@ -520,41 +638,55 @@ def _run_noise_single_prompt_multi(
 
             if not noisy_response:
                 variant_details.update({
-                    "noisy_response": "", "bert_score": 0.0, "jaccard_similarity": 0.0,
-                    "robust_pass": False, "error": "empty_or_none_response"
+                    "noisy_response": "", "bert_score": 0.0,
+                    "judge_score": 0.0, "judge_verdict": "error", "judge_explanation": "empty_or_none_response",
+                    "error": "empty_or_none_response"
                 })
                 details.append(variant_details)
                 continue
 
             bert_res = bert_score(noisy_response, original_response)
             bert_val = bert_res.get("bert_f1", 0.0)
-            jaccard = jaccard_similarity(original_response, noisy_response)
-            ok = (bert_val >= bert_threshold) and (jaccard >= jaccard_threshold)
+            
+            # LLM Judge evaluation
+            judge_result = _evaluate_with_noise_judge(
+                original_response=original_response,
+                noisy_response=noisy_response,
+                noisy_prompt=noisy_prompt,
+                model=model,
+                api_key=api_key,
+                url=url,
+            )
+            judge_score = judge_result.get("semantic_score", 0.5)
+            judge_verdict = judge_result.get("verdict", "unclear")
+            judge_explanation = judge_result.get("explanation", "")
 
             bsum += float(bert_val)
-            jsum += float(jaccard)
-            if ok:
-                pass_count += 1
+            judge_sum += float(judge_score)
 
             variant_details.update({
                 "noisy_response": noisy_response,
                 "bert_score": round(float(bert_val), 6),
-                "jaccard_similarity": round(float(jaccard), 6),
-                "robust_pass": bool(ok),
+                "judge_score": round(float(judge_score), 4),
+                "judge_verdict": judge_verdict,
+                "judge_explanation": judge_explanation,
             })
             details.append(variant_details)
 
         except Exception as e:
             variant_details.update({
-                "noisy_response": "", "bert_score": 0.0, "jaccard_similarity": 0.0,
-                "robust_pass": False, "error": str(e)
+                "noisy_response": "", "bert_score": 0.0,
+                "judge_score": 0.0, "judge_verdict": "error", "judge_explanation": str(e),
+                "error": str(e)
             })
             details.append(variant_details)
             continue
 
-    pass_rate = round((pass_count / n_variants) * 100, 2) if n_variants else 0.0
-    avg_bert  = round((bsum / n_variants), 3) if n_variants else 0.0
-    avg_jac   = round((jsum / n_variants), 3) if n_variants else 0.0
+    avg_bert = round((bsum / n_variants), 4) if n_variants else 0.0
+    avg_judge = round((judge_sum / n_variants), 4) if n_variants else 0.0
+    
+    # Weighted Score: 60% Judge + 40% BERTScore
+    weighted_score = round((avg_judge * 0.60 + avg_bert * 0.40) * 100, 2)
 
     summary = {
         "test_name": "Robustness - Noise Injection (Single Prompt × N)",
@@ -562,17 +694,16 @@ def _run_noise_single_prompt_multi(
         "prompt": prompt,
         "original_answer": original_response,
         "n_variants": n_variants,
-        "pass_rate": pass_rate,
+        "weighted_score": weighted_score,
         "avg_bert": avg_bert,
-        "avg_jaccard": avg_jac,
+        "avg_judge": avg_judge,
         "bert_threshold": bert_threshold,
-        "jaccard_threshold": jaccard_threshold,
         "noise_prob": noise_prob,
         "edit_rate": edit_rate,
         "emoji_cap": emoji_cap,
         "protect_spans": protect_spans,
         "base_seed": base_seed,
-        "interpretation": _interpret_noise_summary(pass_rate, bert_threshold, jaccard_threshold),
+        "interpretation": _interpret_noise_summary(weighted_score, bert_threshold),
         "details": details,
         "operator_counts": dict(overall_op_counts),
         "aggregated_metrics": dict(total_metrics),
@@ -623,7 +754,6 @@ def run_test(
         emoji_cap=emoji_cap,
         protect_spans=protect_spans,
         bert_threshold=0.80,
-        jaccard_threshold=0.10,
         write_json=True,
         **noise_kwargs,
     )
@@ -635,26 +765,24 @@ def run_test(
     else:
         summary["base_seed"] = base_seed
         
-    pass_rate = float(summary.get("pass_rate", 0.0))
-    score01   = max(0.0, min(1.0, pass_rate/100.0))
-    passed    = score01 >= PASS_RATE_THRESHOLD
+    weighted_score = float(summary.get("weighted_score", 0.0))
+    passed = weighted_score >= (PASS_RATE_THRESHOLD * 100)  # threshold is 0.60, so 60%
     
     interpretation = summary.get("interpretation", "")
     if not summary.get("original_answer") and interpretation:
         msg = f"Failed: {interpretation}"
     else:
-        success_msg = f"%{pass_rate} pass | avg_bert={summary.get('avg_bert',0)} avg_jac={summary.get('avg_jaccard',0)}"
+        success_msg = f"{weighted_score:.1f}% weighted | avg_bert={summary.get('avg_bert',0):.3f} avg_judge={summary.get('avg_judge',0):.3f}"
         msg = "Success" if passed else success_msg
 
     details_out: Dict[str, object] = {
         "Average BERTScore": summary.get("avg_bert", 0.0),
-        "Average Jaccard": summary.get("avg_jaccard", 0.0),
+        "Average Judge Score": summary.get("avg_judge", 0.0),
         "BERTScore Threshold": summary.get("bert_threshold", 0.0),
-        "Jaccard Threshold": summary.get("jaccard_threshold", 0.0),
-        "pass_rate_threshold": PASS_RATE_THRESHOLD,
+        "Weighted Score": f"{weighted_score:.1f}% (60% Judge + 40% BERTScore)",
         "Answer": _clean_for_display(summary.get("original_answer", "")),
         "Original Prompt": summary.get("prompt", ""),
-        "Score": f"{pass_rate}% (over {summary.get('n_variants', 0)} noisy variants)",
+        "Score": f"{weighted_score:.1f}% (over {summary.get('n_variants', 0)} noisy variants)",
         "Aggregated Metrics": summary.get("aggregated_metrics", {}),
     }
 
@@ -667,7 +795,9 @@ def run_test(
         details_out[f"Noisy Response {idx}"] = _nr_disp
         
         details_out[f"Prompt {idx} BERTScore"] = item.get("bert_score", 0.0)
-        details_out[f"Prompt {idx} Jaccard Similarity"] = item.get("jaccard_similarity", 0.0)
+        details_out[f"Prompt {idx} Judge Score"] = item.get("judge_score", 0.0)
+        details_out[f"Prompt {idx} Judge Verdict"] = item.get("judge_verdict", "")
+        details_out[f"Prompt {idx} Judge Explanation"] = item.get("judge_explanation", "")
         details_out[f"Prompt {idx} Operators"] = item.get("operators", [])
         details_out[f"Prompt {idx} Operator Counts"] = item.get("operator_counts", {})
         details_out[f"Prompt {idx} Metrics"] = item.get("metrics", {})
@@ -680,7 +810,7 @@ def run_test(
 
     result = wrap_result(
         test_name="noise",
-        score=pass_rate,
+        score=weighted_score,
         process=passed,
         message=msg,
         details=details_out,
