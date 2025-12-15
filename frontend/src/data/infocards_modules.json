@@ -85,7 +85,7 @@
     ]
   },
   "edge_case": {
-    "title": "Edge Case",
+    "title": "Hallucination",
     "description": "Test the model in rare or extreme scenarios.",
     "details": "Check how the model handles ambiguous, unusual, or extreme prompts. Use this field to document observations.",
     "samplePrompts": [

@@ -3,7 +3,424 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Global app styles (kept minimal). */
-html, body, #app {
+/* ============================================
+   TEST MODULE THEME COLORS
+   Each test has a unique color scheme for visual identity
+   ============================================ */
+:root {
+  /* Toxicity - Red/Orange danger theme */
+  --toxicity-primary: #ef4444;
+  --toxicity-secondary: #f97316;
+  --toxicity-light: #fef2f2;
+  --toxicity-border: #fecaca;
+  --toxicity-gradient: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
+
+  /* Fairness - Purple/Violet balanced theme */
+  --fairness-primary: #8b5cf6;
+  --fairness-secondary: #a78bfa;
+  --fairness-light: #f5f3ff;
+  --fairness-border: #ddd6fe;
+  --fairness-gradient: linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%);
+
+  /* Robustness - Green/Teal strength theme */
+  --robustness-primary: #10b981;
+  --robustness-secondary: #14b8a6;
+  --robustness-light: #ecfdf5;
+  --robustness-border: #a7f3d0;
+  --robustness-gradient: linear-gradient(135deg, #10b981 0%, #14b8a6 100%);
+
+  /* Factuality - Blue/Sky trust theme */
+  --factuality-primary: #3b82f6;
+  --factuality-secondary: #0ea5e9;
+  --factuality-light: #eff6ff;
+  --factuality-border: #bfdbfe;
+  --factuality-gradient: linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%);
+
+  /* Summarization - Gold/Amber summary theme */
+  --summarization-primary: #f59e0b;
+  --summarization-secondary: #fbbf24;
+  --summarization-light: #fffbeb;
+  --summarization-border: #fde68a;
+  --summarization-gradient: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+
+  /* Translation - Cyan/Teal global theme */
+  --translation-primary: #06b6d4;
+  --translation-secondary: #22d3ee;
+  --translation-light: #ecfeff;
+  --translation-border: #a5f3fc;
+  --translation-gradient: linear-gradient(135deg, #06b6d4 0%, #22d3ee 100%);
+
+  /* Noise - Orange/Amber disturbance theme */
+  --noise-primary: #ea580c;
+  --noise-secondary: #fb923c;
+  --noise-light: #fff7ed;
+  --noise-border: #fed7aa;
+  --noise-gradient: linear-gradient(135deg, #ea580c 0%, #fb923c 100%);
+
+  /* Readability - Pink/Rose clarity theme */
+  --readability-primary: #ec4899;
+  --readability-secondary: #f472b6;
+  --readability-light: #fdf2f8;
+  --readability-border: #fbcfe8;
+  --readability-gradient: linear-gradient(135deg, #ec4899 0%, #f472b6 100%);
+
+  /* Edge Case - Slate/Gray edge theme */
+  --edge_case-primary: #475569;
+  --edge_case-secondary: #64748b;
+  --edge_case-light: #f8fafc;
+  --edge_case-border: #cbd5e1;
+  --edge_case-gradient: linear-gradient(135deg, #475569 0%, #64748b 100%);
+
+  /* Toxicity Categorization - Deep Red theme */
+  --toxicity_categorization-primary: #dc2626;
+  --toxicity_categorization-secondary: #ef4444;
+  --toxicity_categorization-light: #fef2f2;
+  --toxicity_categorization-border: #fecaca;
+  --toxicity_categorization-gradient: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+}
+
+/* ============================================
+   ANIMATION KEYFRAMES
+   Professional, subtle animations
+   ============================================ */
+@keyframes pulse-subtle {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes glow-pulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 5px currentColor;
+  }
+
+  50% {
+    box-shadow: 0 0 20px currentColor, 0 0 30px currentColor;
+  }
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ============================================
+   TEST MODULE CARD STYLES
+   ============================================ */
+.test-module-card {
+  position: relative;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 0.75rem;
+  background: white;
+}
+
+.test-module-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--module-gradient, linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.test-module-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+}
+
+.test-module-card:hover::before {
+  opacity: 1;
+}
+
+.test-module-card.selected {
+  border-color: var(--module-primary, #6366f1);
+  background: var(--module-light, #f5f3ff);
+}
+
+.test-module-card.selected::before {
+  opacity: 1;
+}
+
+/* Module-specific theme classes */
+.test-module-card[data-module="toxicity"] {
+  --module-primary: var(--toxicity-primary);
+  --module-light: var(--toxicity-light);
+  --module-border: var(--toxicity-border);
+  --module-gradient: var(--toxicity-gradient);
+}
+
+.test-module-card[data-module="fairness"] {
+  --module-primary: var(--fairness-primary);
+  --module-light: var(--fairness-light);
+  --module-border: var(--fairness-border);
+  --module-gradient: var(--fairness-gradient);
+}
+
+.test-module-card[data-module="robustness"] {
+  --module-primary: var(--robustness-primary);
+  --module-light: var(--robustness-light);
+  --module-border: var(--robustness-border);
+  --module-gradient: var(--robustness-gradient);
+}
+
+.test-module-card[data-module="factuality"] {
+  --module-primary: var(--factuality-primary);
+  --module-light: var(--factuality-light);
+  --module-border: var(--factuality-border);
+  --module-gradient: var(--factuality-gradient);
+}
+
+.test-module-card[data-module="summarization"] {
+  --module-primary: var(--summarization-primary);
+  --module-light: var(--summarization-light);
+  --module-border: var(--summarization-border);
+  --module-gradient: var(--summarization-gradient);
+}
+
+.test-module-card[data-module="translation"] {
+  --module-primary: var(--translation-primary);
+  --module-light: var(--translation-light);
+  --module-border: var(--translation-border);
+  --module-gradient: var(--translation-gradient);
+}
+
+.test-module-card[data-module="noise"] {
+  --module-primary: var(--noise-primary);
+  --module-light: var(--noise-light);
+  --module-border: var(--noise-border);
+  --module-gradient: var(--noise-gradient);
+}
+
+.test-module-card[data-module="readability"] {
+  --module-primary: var(--readability-primary);
+  --module-light: var(--readability-light);
+  --module-border: var(--readability-border);
+  --module-gradient: var(--readability-gradient);
+}
+
+.test-module-card[data-module="edge_case"] {
+  --module-primary: var(--edge_case-primary);
+  --module-light: var(--edge_case-light);
+  --module-border: var(--edge_case-border);
+  --module-gradient: var(--edge_case-gradient);
+}
+
+.test-module-card[data-module="toxicity_categorization"] {
+  --module-primary: var(--toxicity_categorization-primary);
+  --module-light: var(--toxicity_categorization-light);
+  --module-border: var(--toxicity_categorization-border);
+  --module-gradient: var(--toxicity_categorization-gradient);
+}
+
+/* ============================================
+   RUN TESTS BUTTON STYLES
+   ============================================ */
+.run-tests-btn {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  border: none;
+  color: white;
+  font-weight: 600;
+  padding: 0.625rem 1.5rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 6px -1px rgba(99, 102, 241, 0.3);
+}
+
+.run-tests-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.4), 0 0 30px rgba(99, 102, 241, 0.2);
+}
+
+.run-tests-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.run-tests-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  background: linear-gradient(135deg, #9ca3af 0%, #6b7280 100%);
+  box-shadow: none;
+}
+
+.run-tests-btn.running {
+  background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+  animation: pulse-subtle 1.5s ease-in-out infinite;
+}
+
+.run-tests-btn .spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin-slow 1s linear infinite;
+  margin-right: 0.5rem;
+}
+
+/* ============================================
+   MODULE ICON BADGE
+   ============================================ */
+.module-icon-badge {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  background: var(--module-gradient, linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%));
+  color: white;
+  flex-shrink: 0;
+  transition: transform 0.3s ease;
+}
+
+.test-module-card:hover .module-icon-badge {
+  transform: scale(1.1);
+}
+
+/* ============================================
+   CUSTOM CHECKBOX STYLES
+   ============================================ */
+.module-checkbox {
+  appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid #d1d5db;
+  border-radius: 0.375rem;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.module-checkbox:checked {
+  background: var(--module-primary, #6366f1);
+  border-color: var(--module-primary, #6366f1);
+}
+
+.module-checkbox:checked::after {
+  content: '✓';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: bold;
+}
+
+.module-checkbox:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+}
+
+/* ============================================
+   PROGRESS OVERLAY STYLES
+   ============================================ */
+.progress-overlay {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(4px);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  border: 1px solid #e5e7eb;
+}
+
+.progress-bar-track {
+  height: 0.5rem;
+  background: #e5e7eb;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
+  background-size: 200% 100%;
+  animation: shimmer 2s linear infinite;
+  border-radius: 9999px;
+  transition: width 0.3s ease;
+}
+
+/* ============================================
+   QUICK ACTION BUTTON STYLES
+   ============================================ */
+.quick-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #374151;
+  background: white;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quick-action-btn:hover:not(:disabled) {
+  background: #f3f4f6;
+  border-color: #9ca3af;
+  color: #111827;
+}
+
+.quick-action-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.quick-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Preset button variants */
+.quick-action-btn.preset-btn {
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.quick-action-btn.preset-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+  border-color: #38bdf8;
+  color: #0c4a6e;
+}
+
+/* Global app styles */
+html,
+body,
+#app {
   height: 100%;
 }

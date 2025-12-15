@@ -1929,16 +1929,16 @@ const EDGE_CASE_SUBLABEL_TITLES = {
 }
 
 const EDGE_CASE_SUBLABEL_DESCRIPTIONS = {
-  number: 'Sayısal değerler kaynak metinle uyuşmuyor.',
-  entity: 'Yanlış kişi/kurum bilgisi kullanılmış.',
-  'false-concat': 'Farklı olay ya da varlıklar hatalı biçimde birleştirilmiş.',
-  'attribution-failure': 'Bilgi yanlış kaynağa atfedilmiş veya atıf eksik.',
-  overgeneralization: 'İddia, bağlamın desteklediğinden daha geniş bir genelleme yapıyor.',
-  'reasoning-error': 'Muhakeme hatası nedeniyle sonuç yanlış.',
-  hyperbole: 'İddia abartılı ifadeler içeriyor.',
-  temporal: 'Zaman, kip veya olasılık yanlış aktarılmış.',
-  'context-based-meaning': 'Bağlama dayalı anlam yanlış yorumlanmış.',
-  other: 'Farklı bir halüsinasyon hatası tespit edildi.',
+  number: 'The numerical values do not match the source text.',
+  entity: 'Incorrect person/organization information has been used.',
+  'false-concat': 'Different events or entities have been incorrectly combined.',
+  'attribution-failure': 'The information has been incorrectly attributed to a source, or the citation is missing/incomplete.',
+  overgeneralization: 'The claim makes a broader generalization than the context supports.',
+  'reasoning-error': 'The conclusion is incorrect due to a reasoning error.',
+  hyperbole: 'The claim contains exaggerated statements.',
+  temporal: 'The tense, mood, or possibility was misrepresented.',
+  'context-based-meaning': 'The contextual meaning has been misinterpreted.',
+  other: 'A different hallucination error was detected.',
 }
 
 function collectEdgeCaseRows(details) {

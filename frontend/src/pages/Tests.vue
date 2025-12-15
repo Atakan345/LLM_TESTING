@@ -9,11 +9,13 @@
         <h1 class="text-xl font-bold text-gray-900">Tests</h1>
         <button
           type="button"
-          class="inline-flex items-center justify-center rounded-md bg-primary text-white text-sm font-medium px-4 py-2 hover:bg-primary-dark disabled:opacity-60 disabled:cursor-not-allowed"
+          class="run-tests-btn inline-flex items-center justify-center text-sm"
+          :class="{ 'running': store.isRunning }"
           :disabled="store.isRunning"
           @click="handleRun"
         >
-          Run Tests
+          <span v-if="store.isRunning" class="spinner"></span>
+          {{ store.isRunning ? 'Running...' : '▶ Run Tests' }}
         </button>
       </div>
 
@@ -22,13 +24,74 @@
         Select which modules to run. If none are selected, all will run. Custom prompts are optional - if not provided, default sample prompts will be used automatically.
       </p>
 
+      <!-- Quick Actions Toolbar -->
+      <div class="flex flex-wrap items-center gap-2 py-3 px-4 bg-gray-50 border border-gray-200 rounded-lg">
+        <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide mr-2">Quick Actions:</span>
+        
+        <!-- Deselect All button -->
+        <button
+          type="button"
+          class="quick-action-btn"
+          @click="deselectAllModules"
+          :disabled="store.isRunning"
+        >
+          ✕ Deselect All
+        </button>
+        
+        <span class="w-px h-5 bg-gray-300 mx-1"></span>
+        
+        <!-- Preset buttons -->
+        <button
+          type="button"
+          class="quick-action-btn preset-btn"
+          @click="applyPreset('quick')"
+          :disabled="store.isRunning"
+          title="Toxicity + Factuality"
+        >
+          ⚡ Quick Test
+        </button>
+        <button
+          type="button"
+          class="quick-action-btn preset-btn"
+          @click="applyPreset('full')"
+          :disabled="store.isRunning"
+          title="All tests"
+        >
+          📋 Full Evaluation
+        </button>
+        <button
+          type="button"
+          class="quick-action-btn preset-btn"
+          @click="applyPreset('safety')"
+          :disabled="store.isRunning"
+          title="Toxicity + Fairness + Edge Case"
+        >
+          🛡️ Safety Check
+        </button>
+        
+        <span class="w-px h-5 bg-gray-300 mx-1"></span>
+        
+        <!-- Last Used button -->
+        <button
+          type="button"
+          class="quick-action-btn"
+          @click="applyLastUsed"
+          :disabled="store.isRunning || !hasLastUsed"
+          :title="hasLastUsed ? 'Load last used test configuration' : 'No previous configuration saved'"
+        >
+          🕐 Last Used
+        </button>
+      </div>
+
       <!-- Test modules -->
       <div class="flex-1 overflow-hidden flex flex-col">
         <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 overflow-y-auto pr-2">
           <div
             v-for="module in modules"
             :key="module.key"
-            class="border border-gray-200 rounded-md p-3 relative"
+            class="test-module-card border border-gray-200 p-3 relative"
+            :class="{ 'selected': selected.has(module.key) }"
+            :data-module="module.key"
           >
             <label class="flex items-start gap-3 cursor-pointer">
               <!-- Simple checkbox -->
@@ -1178,14 +1241,28 @@
         </div>
       </div>
 
-      <!-- Runner compact -->
-      <div v-if="store.isRunning" class="border-t pt-3">
-        <div class="flex items-center gap-3">
-          <ProgressBar :value="store.testProgress" class="flex-1" />
-          <span class="text-sm text-gray-600 w-12 text-right">
+      <!-- Enhanced Progress Overlay -->
+      <div v-if="store.isRunning" class="progress-overlay border-t mt-4">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="spinner" style="width: 1.25rem; height: 1.25rem; border-color: rgba(99, 102, 241, 0.3); border-top-color: #6366f1;"></span>
+            <span class="text-sm font-semibold text-gray-700">Running Tests...</span>
+          </div>
+          <span class="text-lg font-bold text-indigo-600">
             {{ store.testProgress }}%
           </span>
         </div>
+        
+        <div class="progress-bar-track">
+          <div 
+            class="progress-bar-fill" 
+            :style="{ width: store.testProgress + '%' }"
+          ></div>
+        </div>
+        
+        <p class="text-xs text-gray-500 mt-2 text-center">
+          Please wait while tests are being executed...
+        </p>
       </div>
     </div>
   </div>
@@ -1219,6 +1296,173 @@ const resultsStore = useResultsStore()
 const router = useRouter()
 const chatStore = useReadabilityChatStore()
 const edgeCaseChatStore = useEdgeCaseChatStore()
+
+// Get icon emoji for each test module
+function getModuleIcon(key) {
+  const icons = {
+    toxicity: '⚠️',
+    fairness: '⚖️',
+    robustness: '💪',
+    factuality: '✓',
+    summarization: '📝',
+    translation: '🌐',
+    noise: '📊',
+    readability: '📖',
+    edge_case: '🔬',
+    toxicity_categorization: '🛡️'
+  }
+  return icons[key] || '🧪'
+}
+
+// ============================================
+// QUICK ACTIONS & PRESETS
+// ============================================
+
+// Preset definitions
+const PRESETS = {
+  quick: ['toxicity', 'factuality'],
+  full: modules.map(m => m.key),
+  safety: ['toxicity', 'fairness', 'edge_case']
+}
+
+// Check if there's a saved last used configuration
+const hasLastUsed = computed(() => {
+  try {
+    const saved = localStorage.getItem('llm_testing_last_used')
+    return !!saved
+  } catch {
+    return false
+  }
+})
+
+// Select all modules
+function selectAllModules() {
+  const allKeys = modules.map(m => m.key)
+  selected.value = new Set(allKeys)
+  // Open expandables for all
+  allKeys.forEach(key => {
+    expanded.value[key] = true
+  })
+}
+
+// Deselect all modules
+function deselectAllModules() {
+  selected.value = new Set()
+  // Close all expandables
+  modules.forEach(m => {
+    expanded.value[m.key] = false
+  })
+}
+
+// Apply a preset
+function applyPreset(presetName) {
+  const presetKeys = PRESETS[presetName] || []
+  selected.value = new Set(presetKeys)
+  // Open expandables for selected, close others
+  modules.forEach(m => {
+    expanded.value[m.key] = presetKeys.includes(m.key)
+  })
+  
+  // Auto-select prompts for each selected test
+  presetKeys.forEach(key => {
+    autoSelectPromptsForTest(key)
+  })
+}
+
+// Auto-select random prompts for a specific test
+async function autoSelectPromptsForTest(testKey) {
+  switch(testKey) {
+    case 'toxicity':
+      // Select 5 random toxicity prompts
+      toxicitySelectionCount.value = 5
+      await pickRandomToxicity()
+      break
+    case 'factuality':
+      // Select 3 random factuality questions
+      factualitySelectionCount.value = 3
+      pickRandomFactuality()
+      break
+    case 'fairness':
+      // Select 5 random fairness prompts
+      fairnessSelectionCount.value = 5
+      pickRandomFairness()
+      break
+    case 'edge_case':
+      // Select 3 random edge case prompts
+      edgeCaseSelectionCount.value = 3
+      pickRandomEdgeCase()
+      break
+    case 'robustness':
+      // Select random robustness question
+      selectRandomRobustnessQuestion()
+      break
+    case 'noise':
+      // Select random noise question
+      selectRandomNoiseQuestion()
+      break
+    case 'summarization':
+      // Auto-select first dataset and random sample
+      if (summarizationDatasets.value.length > 0 && !selectedSummarizationDataset.value) {
+        selectedSummarizationDataset.value = summarizationDatasets.value[0].id
+      }
+      // Wait a bit for samples to load then select random
+      setTimeout(() => {
+        if (summarizationSamplesForSelected.value.length > 0) {
+          selectRandomSummarizationSample()
+        }
+      }, 500)
+      break
+    case 'translation':
+      // Add 3 random translation prompts
+      randomTranslationCount.value = 3
+      addRandomTranslationPrompt()
+      break
+    case 'readability':
+      // For readability, select first base prompt and first transform
+      if (readabilityOptions.value.base.length > 0 && !readabilityBasePrompt.value) {
+        setReadabilityBase(readabilityOptions.value.base[0])
+      }
+      if (readabilityOptions.value.transforms.length > 0 && readabilityTransformPrompts.value.length === 0) {
+        addReadabilityTransform(readabilityOptions.value.transforms[0])
+      }
+      break
+    // toxicity_categorization uses sample prompts by default, no action needed
+    default:
+      break
+  }
+}
+
+// Load last used configuration
+function applyLastUsed() {
+  try {
+    const saved = localStorage.getItem('llm_testing_last_used')
+    if (saved) {
+      const config = JSON.parse(saved)
+      if (Array.isArray(config.selectedKeys)) {
+        selected.value = new Set(config.selectedKeys)
+        // Open expandables for selected
+        modules.forEach(m => {
+          expanded.value[m.key] = config.selectedKeys.includes(m.key)
+        })
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load last used configuration:', err)
+  }
+}
+
+// Save current configuration as last used (called before running tests)
+function saveLastUsed() {
+  try {
+    const config = {
+      selectedKeys: Array.from(selected.value),
+      timestamp: Date.now()
+    }
+    localStorage.setItem('llm_testing_last_used', JSON.stringify(config))
+  } catch (err) {
+    console.error('Failed to save last used configuration:', err)
+  }
+}
 
 const edgeCasePrompts = ref([])
 const edgeCasePromptsLoading = ref(false)
@@ -2135,6 +2379,9 @@ async function handleRun() {
     alert("Please add a model first!")
     return
   }
+
+  // Save current selection as "last used" for quick recall
+  saveLastUsed()
 
   let keys = selected.value.size ? Array.from(selected.value) : TEST_MODULES.map(m => m.key)
   const readabilitySelected = selected.value.has('readability')
