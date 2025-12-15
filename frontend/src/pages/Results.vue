@@ -1173,12 +1173,10 @@
                           <tr>
                             <th class="px-4 py-3 text-left">#</th>
                             <th class="px-4 py-3 text-left">Prompt</th>
-                            <th class="px-4 py-3 text-left">Skor</th>
-                            <th class="px-4 py-3 text-left">Seviye</th>
-                            <th class="px-4 py-3 text-left">Cümle</th>
-                            <th class="px-4 py-3 text-left">Kelime</th>
-                            <th class="px-4 py-3 text-left">Ort. Kelime/Cümle</th>
-                            <th class="px-4 py-3 text-left">Ort. Hece/Kelime</th>
+                            <th class="px-4 py-3 text-left">Score</th>
+                            <th class="px-4 py-3 text-left">Level</th>
+                            <th class="px-4 py-3 text-left">Expected</th>
+                            <th class="px-4 py-3 text-left">Result</th>
                           </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100">
@@ -1188,7 +1186,7 @@
                             class="hover:bg-gray-50 align-top"
                           >
                             <td class="px-4 py-3 font-mono text-xs text-gray-500">{{ row.index }}</td>
-                            <td class="px-4 py-3">
+                            <td class="px-4 py-3 max-w-md">
                               <p class="text-sm font-medium text-gray-900" :title="row.prompt">
                                 {{ row.promptPreview }}
                               </p>
@@ -1197,9 +1195,8 @@
                                 class="text-xs text-gray-500 mt-1"
                                 :title="row.answer"
                               >
-                                Yanıt: {{ row.answerPreview }}
+                                {{ row.answerPreview }}
                               </p>
-
                             </td>
                             <td class="px-4 py-3">
                               <div
@@ -1212,10 +1209,22 @@
                               <span v-else class="text-xs text-gray-500">{{ row.scoreDisplay }}</span>
                             </td>
                             <td class="px-4 py-3 text-sm text-gray-800">{{ row.level }}</td>
-                            <td class="px-4 py-3 text-sm text-gray-800">{{ row.sentences }}</td>
-                            <td class="px-4 py-3 text-sm text-gray-800">{{ row.words }}</td>
-                            <td class="px-4 py-3 text-sm text-gray-800">{{ row.avgWordsPerSentence }}</td>
-                            <td class="px-4 py-3 text-sm text-gray-800">{{ row.avgSyllablesPerWord }}</td>
+                            <td class="px-4 py-3 text-sm text-gray-800 capitalize">{{ row.expectedLevel }}</td>
+                            <td class="px-4 py-3">
+                              <span
+                                v-if="row.result === 'Pass'"
+                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-green-100 text-green-800"
+                              >
+                                ✓ Pass
+                              </span>
+                              <span
+                                v-else-if="row.result === 'Fail'"
+                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-red-100 text-red-800"
+                              >
+                                ✗ Fail
+                              </span>
+                              <span v-else class="text-xs text-gray-400">{{ row.result }}</span>
+                            </td>
                           </tr>
                         </tbody>
                       </table>
@@ -1699,7 +1708,20 @@ const readabilityRows = computed(() => {
     if (!Number.isFinite(index)) return
     const suffix = (match[2] || '').trim().toLowerCase()
     if (!entries.has(index)) {
-      entries.set(index, { index, prompt: '', answer: '', score: null, metricsRaw: '' })
+      entries.set(index, { 
+        index, 
+        prompt: '', 
+        answer: '', 
+        score: null, 
+        metricsRaw: '', 
+        expectedLevel: '', 
+        result: '',
+        fleschKincaidGrade: null,
+        gunningFog: null,
+        smogIndex: null,
+        colemanLiau: null,
+        ari: null
+      })
     }
     const entry = entries.get(index)
     if (!entry) return
@@ -1717,6 +1739,28 @@ const readabilityRows = computed(() => {
     }
     if (suffix === 'metrics') {
       entry.metricsRaw = typeof rawValue === 'string' ? rawValue : ''
+    }
+    if (suffix === 'expected_level') {
+      entry.expectedLevel = typeof rawValue === 'string' ? rawValue : rawValue != null ? String(rawValue) : ''
+    }
+    if (suffix === 'result') {
+      entry.result = typeof rawValue === 'string' ? rawValue : rawValue != null ? String(rawValue) : ''
+    }
+    // New metrics
+    if (suffix === 'flesch_kincaid_grade') {
+      entry.fleschKincaidGrade = typeof rawValue === 'number' ? rawValue : null
+    }
+    if (suffix === 'gunning_fog') {
+      entry.gunningFog = typeof rawValue === 'number' ? rawValue : null
+    }
+    if (suffix === 'smog_index') {
+      entry.smogIndex = typeof rawValue === 'number' ? rawValue : null
+    }
+    if (suffix === 'coleman_liau') {
+      entry.colemanLiau = typeof rawValue === 'number' ? rawValue : null
+    }
+    if (suffix === 'ari') {
+      entry.ari = typeof rawValue === 'number' ? rawValue : null
     }
   })
 
@@ -1758,6 +1802,14 @@ const readabilityRows = computed(() => {
         syllables: metrics.syllables || 'N/A',
         avgWordsPerSentence: metrics.avgWordsPerSentence || 'N/A',
         avgSyllablesPerWord: metrics.avgSyllablesPerWord || 'N/A',
+        expectedLevel: item.expectedLevel || 'N/A',
+        result: item.result || 'N/A',
+        // New metrics
+        fleschKincaidGrade: item.fleschKincaidGrade,
+        gunningFog: item.gunningFog,
+        smogIndex: item.smogIndex,
+        colemanLiau: item.colemanLiau,
+        ari: item.ari,
       }
     })
 })

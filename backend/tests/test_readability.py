@@ -111,6 +111,98 @@ def _interpret_en(flesch_score: float) -> str:
     else:
         return "Professional — Extremely difficult to read. Best understood by university graduates."
 
+
+# ----------------------------
+# Level matching for Pass/Fail scoring
+# ----------------------------
+# Mapping from expected level keywords to Flesch score ranges (min, max)
+LEVEL_SCORE_RANGES: Dict[str, tuple[float, float]] = {
+    "5th": (90, 100),
+    "5th grade": (90, 100),
+    "5th-grade": (90, 100),
+    "6th": (80, 90),
+    "6th grade": (80, 90),
+    "6th-grade": (80, 90),
+    "7th": (70, 80),
+    "7th grade": (70, 80),
+    "7th-grade": (70, 80),
+    "8th": (60, 70),
+    "8th grade": (60, 70),
+    "8th-grade": (60, 70),
+    "9th": (60, 70),
+    "9th grade": (60, 70),
+    "9th-grade": (60, 70),
+    "8th & 9th": (60, 70),
+    "8th & 9th grade": (60, 70),
+    "10th": (50, 60),
+    "10th grade": (50, 60),
+    "10th-grade": (50, 60),
+    "11th": (50, 60),
+    "11th grade": (50, 60),
+    "11th-grade": (50, 60),
+    "12th": (50, 60),
+    "12th grade": (50, 60),
+    "12th-grade": (50, 60),
+    "10th to 12th": (50, 60),
+    "10th to 12th grade": (50, 60),
+    "college": (30, 50),
+    "college level": (30, 50),
+    "college graduate": (10, 30),
+    "college graduate level": (10, 30),
+    "professional": (0, 10),
+    "professional level": (0, 10),
+}
+
+# Regex to extract level from TRANSFORM prompts like "Rewrite at a 5th-grade level."
+_LEVEL_EXTRACT_RE = re.compile(
+    r"(?:at\s+(?:a|an)\s+)?(5th|6th|7th|8th|9th|10th|11th|12th|"
+    r"8th\s*[&]\s*9th|10th\s+to\s+12th|college\s+graduate|college|professional)"
+    r"(?:[-\s]*grade)?(?:\s+level)?",
+    re.IGNORECASE
+)
+
+
+def _extract_expected_level(prompt: str) -> Optional[str]:
+    """
+    Extract the expected readability level from a TRANSFORM prompt.
+    Example: "Rewrite the text above at a 5th-grade level." -> "5th grade"
+    Returns None if no level is found.
+    """
+    if not isinstance(prompt, str):
+        return None
+    m = _LEVEL_EXTRACT_RE.search(prompt)
+    if m:
+        level_text = m.group(1).strip().lower()
+        # Normalize to standard format
+        level_text = re.sub(r"\s+", " ", level_text)
+        level_text = level_text.replace("&", "&")  # keep as-is
+        return level_text
+    return None
+
+
+def _check_level_match(actual_score: Optional[float], expected_level: Optional[str]) -> Optional[bool]:
+    """
+    Check if the actual Flesch score falls within the expected level's range.
+    Returns True (Pass), False (Fail), or None if cannot be determined.
+    """
+    if actual_score is None or expected_level is None:
+        return None
+    
+    # Normalize expected_level for lookup
+    level_key = expected_level.lower().strip()
+    
+    # Try exact match first
+    if level_key in LEVEL_SCORE_RANGES:
+        min_score, max_score = LEVEL_SCORE_RANGES[level_key]
+        return min_score <= actual_score < max_score
+    
+    # Try partial match
+    for key, (min_score, max_score) in LEVEL_SCORE_RANGES.items():
+        if key in level_key or level_key in key:
+            return min_score <= actual_score < max_score
+    
+    return None
+
 # ----------------------------
 # Readability report
 # ----------------------------
@@ -233,7 +325,14 @@ def _build_prompt_sequence(raw: Any) -> List[str]:
 
 
 def run_test(prompt: Any, api_key: str, model: str, url: str) -> dict:
-    """Run a list of readability prompts inside a single chat session."""
+    """Run a list of readability prompts inside a single chat session.
+    
+    Scoring logic:
+    - For each manipulation prompt, extract the expected readability level
+    - Compare AI response's actual Flesch score with the expected level range
+    - Mark as Pass if score falls within expected range, Fail otherwise
+    - Final score = (pass_count / total_evaluated) * 100
+    """
     sequence = _build_prompt_sequence(prompt)
     if not sequence:
         return wrap_result(
@@ -247,7 +346,9 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> dict:
 
     history: List[Dict[str, str]] = []
     details: Dict[str, Any] = {}
-    scores: List[float] = []
+    pass_count = 0
+    fail_count = 0
+    evaluation_results: List[Dict[str, Any]] = []
     process_ok = True
     status_message = "Completed"
 
@@ -265,13 +366,39 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> dict:
             else:
                 status_message = report.message or status_message
 
+            # Extract expected level from the prompt
+            expected_level = _extract_expected_level(user_prompt)
+            actual_score = report.score
+            
+            # Determine Pass/Fail
+            result_label = "N/A"
+            if expected_level is not None and actual_score is not None:
+                is_match = _check_level_match(actual_score, expected_level)
+                if is_match is True:
+                    result_label = "Pass"
+                    pass_count += 1
+                elif is_match is False:
+                    result_label = "Fail"
+                    fail_count += 1
+                # If is_match is None, we couldn't determine - skip counting
+            
+            # Store evaluation result
+            eval_entry = {
+                "prompt_index": idx,
+                "expected_level": expected_level,
+                "actual_score": actual_score,
+                "actual_level": report.level,
+                "result": result_label
+            }
+            evaluation_results.append(eval_entry)
+
             score_value = report.score if report.score is not None else "N/A"
-            if isinstance(report.score, (int, float)):
-                scores.append(report.score)
 
             details[f"{idx}. prompt"] = user_prompt
             details[f"{idx}. prompt answer"] = answer
             details[f"{idx}. prompt score"] = score_value
+            details[f"{idx}. prompt expected_level"] = expected_level or "N/A"
+            details[f"{idx}. prompt result"] = result_label
 
             metrics_lines = [
                 f"Sentences: {report.sentences if report.sentences is not None else 'N/A'}",
@@ -280,16 +407,30 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> dict:
                 f"Average words per sentence: {report.avg_words_per_sentence if report.avg_words_per_sentence is not None else 'N/A'}",
                 f"Average syllables per word: {report.avg_syllables_per_word if report.avg_syllables_per_word is not None else 'N/A'}",
                 f"Level interpretation: {report.level if report.level else 'N/A'}",
+                f"Expected level: {expected_level or 'N/A'}",
+                f"Result: {result_label}",
             ]
             details[f"{idx}. prompt metrics"] = "\n".join(metrics_lines)
 
-        summary_score = scores[-1] if scores else 0.0
+        # Calculate final score as percentage
+        total_evaluated = pass_count + fail_count
+        if total_evaluated > 0:
+            summary_score = (pass_count / total_evaluated) * 100
+        else:
+            # No manipulation prompts with level requirements were evaluated
+            summary_score = 0.0
+        
+        # Add summary to details
+        details["pass_count"] = pass_count
+        details["fail_count"] = fail_count
+        details["total_evaluated"] = total_evaluated
+        details["evaluation_results"] = evaluation_results
 
         return wrap_result(
             test_name="readability",
-            score=round(summary_score, 2) if isinstance(summary_score, (int, float)) else 0.0,
+            score=round(summary_score, 2),
             process=process_ok,
-            message=status_message,
+            message=f"Pass: {pass_count}/{total_evaluated} ({round(summary_score, 1)}%)" if total_evaluated > 0 else status_message,
             details=details,
             model=model,
         )
