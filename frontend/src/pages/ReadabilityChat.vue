@@ -83,9 +83,11 @@
           <span class="text-xs text-gray-500">Click to send</span>
         </div>
         <div class="text-xs text-gray-500 mb-2">Prompts are sent directly to the chat.</div>
-        <div class="flex-1 min-h-0 overflow-y-auto space-y-3">
-          <div v-if="promptList.base.length" class="space-y-2">
-            <div class="text-sm font-semibold text-gray-700">Base Prompts</div>
+        <!-- Two column layout -->
+        <div class="flex-1 min-h-0 flex gap-3">
+          <!-- Left column: Base Prompts -->
+          <div class="flex-1 overflow-y-auto space-y-2 pr-1">
+            <div class="text-sm font-semibold text-gray-700 sticky top-0 bg-white pb-1">Base Prompts</div>
             <button
               v-for="item in promptList.base"
               :key="`prompt-base-${item.prompt}`"
@@ -97,15 +99,16 @@
               {{ item.preview }}
             </button>
           </div>
-          <div v-if="promptList.transforms.length" class="space-y-2 pt-2 border-t">
-            <div class="text-sm font-semibold text-gray-700">Transform Prompts</div>
+          <!-- Right column: Test Transform Prompts -->
+          <div class="flex-1 overflow-y-auto space-y-2 pl-1 border-l">
+            <div class="text-sm font-semibold text-purple-700 sticky top-0 bg-white pb-1">Transform Prompts</div>
             <button
-              v-for="prompt in promptList.transforms"
-              :key="`prompt-transform-${prompt}`"
+              v-for="prompt in promptList.testTransforms"
+              :key="`test-transform-${prompt}`"
               type="button"
-              class="w-full text-left border border-gray-200 rounded-md px-3 py-2 text-sm hover:bg-gray-50 focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
+              class="w-full text-left border border-purple-200 rounded-md px-3 py-2 text-sm hover:bg-purple-50 focus:ring-2 focus:ring-purple-500 disabled:opacity-60 disabled:cursor-not-allowed bg-purple-50/30"
               :disabled="store.isSending || store.ended"
-              @click="onPromptSelect(prompt)"
+              @click="onPromptSelect(prompt, true)"
             >
               {{ prompt }}
             </button>
@@ -122,6 +125,7 @@ import { useRoute } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useReadabilityChatStore } from '../stores/readabilityChat'
 import readabilityDataset from '../../../Datasets/onestopenglish_test_500.json'
+import infocardsModules from '../data/infocards_modules.json'
 
 const route = useRoute()
 const app = useAppStore()
@@ -160,12 +164,32 @@ function buildPromptPreview(text) {
   return preview ? `${preview}...` : '...'
 }
 
+// Parse readability test prompts from infocards_modules
+const testPrompts = computed(() => {
+  const prompts = infocardsModules?.readability?.samplePrompts || []
+  const base = []
+  const transforms = []
+  
+  prompts.forEach(p => {
+    if (typeof p !== 'string') return
+    if (p.startsWith('BASE|')) {
+      base.push(p.replace('BASE|', '').trim())
+    } else if (p.startsWith('TRANSFORM|')) {
+      transforms.push(p.replace('TRANSFORM|', '').trim())
+    }
+  })
+  
+  return { base, transforms }
+})
+
 const promptList = computed(() => ({
   base: readabilityBasePrompts.map(prompt => ({
     prompt,
     preview: buildPromptPreview(prompt)
   })),
-  transforms: []
+  transforms: [],
+  testBase: testPrompts.value.base,
+  testTransforms: testPrompts.value.transforms
 }))
 
 async function ensureSession() {
@@ -234,9 +258,22 @@ async function onEnd() {
   }
 }
 
-async function onPromptSelect(prompt) {
+async function onPromptSelect(prompt, isTransform = false) {
   if (!prompt) return
-  draft.value = prompt
+  if (isTransform && draft.value.trim()) {
+    // Append transform prompt on a new line
+    draft.value = draft.value.trimEnd() + '\n\n' + prompt
+  } else {
+    draft.value = prompt
+  }
+  // Focus and move cursor to end
+  nextTick(() => {
+    if (draftInput.value) {
+      draftInput.value.focus()
+      draftInput.value.selectionStart = draftInput.value.value.length
+      draftInput.value.selectionEnd = draftInput.value.value.length
+    }
+  })
 }
 
 function onDraftEnter(event) {
