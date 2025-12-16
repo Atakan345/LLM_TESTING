@@ -68,10 +68,44 @@
             </div>
             <p><span class="font-medium">Score:</span> {{ entry.readability.score ?? 'N/A' }}</p>
             <p><span class="font-medium">Level:</span> {{ entry.readability.level ?? 'N/A' }}</p>
-            <p><span class="font-medium">Words:</span> {{ entry.readability.words ?? 'N/A' }}</p>
-            <p><span class="font-medium">Sentences:</span> {{ entry.readability.sentences ?? 'N/A' }}</p>
-            <p><span class="font-medium">Syllables:</span> {{ entry.readability.syllables ?? 'N/A' }}</p>
-            <p><span class="font-medium">Avg syllables/word:</span> {{ entry.readability.avg_syllables_per_word ?? 'N/A' }}</p>
+            <!-- Pass/Fail section -->
+            <div v-if="entry.readability.expected_level" class="mt-2 pt-2 border-t border-gray-200">
+              <p><span class="font-medium">Expected:</span> {{ entry.readability.expected_level }}</p>
+              <p class="flex items-center gap-2">
+                <span class="font-medium">Result:</span>
+                <span
+                  v-if="entry.readability.result === 'Pass'"
+                  class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold bg-green-100 text-green-800"
+                >✓ Pass</span>
+                <span
+                  v-else-if="entry.readability.result === 'Fail'"
+                  class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-800"
+                >✗ Fail</span>
+                <span v-else class="text-gray-400">N/A</span>
+              </p>
+            </div>
+            <!-- Session stats -->
+            <div v-if="entry.readability.pass_count !== undefined || entry.readability.fail_count !== undefined" class="mt-2 pt-2 border-t border-gray-200 text-xs">
+              <div class="flex items-center justify-between">
+                <span>
+                  <span class="text-green-600 font-medium">{{ entry.readability.pass_count ?? 0 }} Pass</span>
+                  <span class="mx-1 text-gray-400">/</span>
+                  <span class="text-red-600 font-medium">{{ entry.readability.fail_count ?? 0 }} Fail</span>
+                </span>
+                <span v-if="entry.readability.success_rate !== null" class="font-semibold" :class="entry.readability.success_rate >= 70 ? 'text-green-600' : entry.readability.success_rate >= 40 ? 'text-yellow-600' : 'text-red-600'">
+                  {{ entry.readability.success_rate }}% Success
+                </span>
+              </div>
+            </div>
+            <details class="mt-2">
+              <summary class="text-xs text-gray-500 cursor-pointer">More details</summary>
+              <div class="mt-1 text-xs space-y-0.5">
+                <p><span class="font-medium">Words:</span> {{ entry.readability.words ?? 'N/A' }}</p>
+                <p><span class="font-medium">Sentences:</span> {{ entry.readability.sentences ?? 'N/A' }}</p>
+                <p><span class="font-medium">Syllables:</span> {{ entry.readability.syllables ?? 'N/A' }}</p>
+                <p><span class="font-medium">Avg syllables/word:</span> {{ entry.readability.avg_syllables_per_word ?? 'N/A' }}</p>
+              </div>
+            </details>
           </div>
         </div>
         <div v-else class="text-sm text-gray-500">There is no assistant response yet.</div>

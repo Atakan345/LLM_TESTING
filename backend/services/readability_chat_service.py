@@ -7,12 +7,19 @@ import os
 import uuid
 from typing import Any, Dict, List
 
-from backend.tests.test_readability import readability_analyze
+from backend.tests.test_readability import (
+    readability_analyze,
+    _extract_expected_level,
+    _check_level_match,
+)
 from backend.tests.openrouter import chat_with_openrouter
 
 # In-memory session & message stores to avoid database dependency
 _SESSIONS: Dict[str, Dict[str, Any]] = {}
 _MESSAGES: Dict[str, List[Dict[str, Any]]] = {}
+
+# In-memory pass/fail tracking per session
+_SESSION_STATS: Dict[str, Dict[str, int]] = {}
 
 
 def _copy_message(doc: Dict[str, Any]) -> Dict[str, Any]:
@@ -35,6 +42,7 @@ def create_session(model_name: str, url: str) -> Dict[str, Any]:
     }
     _SESSIONS[session_id] = payload
     _MESSAGES[session_id] = []
+    _SESSION_STATS[session_id] = {"pass_count": 0, "fail_count": 0}
     return {"sessionId": session_id}
 
 
@@ -97,6 +105,13 @@ def generate_assistant_message(
     """Call OpenRouter and persist the assistant reply including readability data."""
     history = _history_messages(session_id)
 
+    # Get the last user message to extract expected level
+    last_user_prompt = ""
+    for msg in reversed(history):
+        if msg.get("role") == "user":
+            last_user_prompt = msg.get("content", "")
+            break
+
     text = chat_with_openrouter(
         model=model_name,
         messages=history,
@@ -107,6 +122,25 @@ def generate_assistant_message(
     )
 
     report = readability_analyze(text)
+
+    # Extract expected level and check pass/fail
+    expected_level = _extract_expected_level(last_user_prompt)
+    result = None
+    if expected_level is not None and report.score is not None:
+        is_match = _check_level_match(report.score, expected_level)
+        if is_match is True:
+            result = "Pass"
+            _SESSION_STATS.setdefault(session_id, {"pass_count": 0, "fail_count": 0})
+            _SESSION_STATS[session_id]["pass_count"] += 1
+        elif is_match is False:
+            result = "Fail"
+            _SESSION_STATS.setdefault(session_id, {"pass_count": 0, "fail_count": 0})
+            _SESSION_STATS[session_id]["fail_count"] += 1
+
+    # Get current session stats
+    stats = _SESSION_STATS.get(session_id, {"pass_count": 0, "fail_count": 0})
+    total = stats["pass_count"] + stats["fail_count"]
+    success_rate = (stats["pass_count"] / total * 100) if total > 0 else None
 
     created_at = datetime.utcnow()
     msg_id = uuid.uuid4().hex
@@ -126,6 +160,11 @@ def generate_assistant_message(
             "syllables": report.syllables,
             "avg_words_per_sentence": report.avg_words_per_sentence,
             "avg_syllables_per_word": report.avg_syllables_per_word,
+            "expected_level": expected_level,
+            "result": result,
+            "pass_count": stats["pass_count"],
+            "fail_count": stats["fail_count"],
+            "success_rate": round(success_rate, 1) if success_rate is not None else None,
         },
     }
     _MESSAGES.setdefault(session_id, []).append(assistant_doc)

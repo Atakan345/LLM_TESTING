@@ -395,7 +395,7 @@
                 <div class="p-3 border border-blue-200 bg-blue-50/60 rounded-lg space-y-3">
                   <div class="flex items-start justify-between gap-3">
                     <div>
-                      <p class="text-sm font-semibold text-blue-900">Edge Case Prompts</p>
+                      <p class="text-sm font-semibold text-blue-900">Hallucination Prompts</p>
                       <p class="text-xs text-blue-700">
                         Select multiple prompts to test simultaneously.
                       </p>
