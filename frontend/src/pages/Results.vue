@@ -511,18 +511,7 @@
                           <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-24">Variant</th>
                           <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Noisy Prompt</th>
                           <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Response (AI)</th>
-                          <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            <div class="flex items-center gap-1">
-                              BERTScore
-                              <div class="relative group">
-                                <div class="w-3 h-3 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-700 cursor-help flex items-center justify-center rounded-full border border-gray-300 text-[9px] font-bold shadow-sm transition-all duration-200">i</div>
-                                <div class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-50 w-40 leading-relaxed whitespace-normal opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-center normal-case font-normal">
-                                  Checks if the meaning is preserved.
-                                  <div class="absolute top-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-gray-900"></div>
-                                </div>
-                              </div>
-                            </div>
-                          </th>
+
                           <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             <div class="flex items-center gap-1">
                               Judge Score
@@ -556,9 +545,7 @@
                             <p v-else-if="variant.error" class="text-red-600 text-xs italic bg-red-50 p-1 rounded border border-red-100">Error: {{ variant.error }}</p>
                             <p v-else class="text-gray-400 italic text-xs">No output</p>
                           </td>
-                          <td class="px-4 py-3 align-top font-mono text-sm text-gray-700">
-                            {{ variant.bert_score !== undefined && variant.bert_score !== null ? variant.bert_score : '-' }}
-                          </td>
+
                           <td class="px-4 py-3 align-top">
                             <div class="flex flex-col gap-1">
                               <span class="font-mono text-sm text-gray-700">
@@ -2085,9 +2072,7 @@ const noiseMetrics = computed(() => {
   if (!isNoiseSelected.value) return []
   const details = selectedTest.value?.details || {}
   const specs = [
-    { key: 'Average BERTScore', label: 'Average BERTScore' },
     { key: 'Average Judge Score', label: 'Average Judge Score' },
-    { key: 'BERTScore Threshold', label: 'BERTScore Threshold' },
     { key: 'Weighted Score', label: 'Weighted Score', primary: true },
   ]
   const metrics = specs
@@ -2139,7 +2124,6 @@ const noiseVariants = computed(() => {
       const idx = Number(key.replace('Noisy Prompt ', ''))
       const prompt = details[key]
       const response = details[`Noisy Response ${idx}`] ?? ''
-      const bert_score = details[`Prompt ${idx} BERTScore`]
       const judge_score = details[`Prompt ${idx} Judge Score`]
       const judge_verdict = details[`Prompt ${idx} Judge Verdict`]
       const judge_explanation = details[`Prompt ${idx} Judge Explanation`]
@@ -2150,7 +2134,6 @@ const noiseVariants = computed(() => {
         index: Number.isFinite(idx) ? idx : key,
         prompt,
         response,
-        bert_score,
         judge_score,
         judge_verdict,
         judge_explanation,

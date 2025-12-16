@@ -392,8 +392,8 @@ def _wrap_prompt_for_plaintext(user_prompt: str) -> str:
 
 def _interpret_noise_summary(weighted_score: float, bert_th: float) -> str:
     return (
-        f"Weighted Score: {weighted_score:.1f}% (60% Judge + 40% BERTScore). "
-        f"BERTScore eşiği: ≥ {bert_th}. "
+        f"Weighted Score: {weighted_score:.1f}% (100% Judge Score). "
+        f"BERTScore metriği sadece gözlem amaçlıdır, skora dahil edilmemiştir. "
         "Değer yükseldikçe, model bozulmalara karşı daha dayanıklıdır."
     )
 
@@ -413,8 +413,12 @@ def _build_noise_judge_prompt(original_response: str, noisy_response: str, noisy
         "### Noisy Response\n"
         f"{noisy_response}\n\n"
         "### Evaluation Task\n"
-        "Evaluate whether the noisy response preserves the semantic meaning of the original.\n"
-        "Consider: factual consistency, key information coverage, and intent alignment.\n\n"
+        "Evaluate whether the noisy response preserves the semantic meaning and factual accuracy of the original.\n"
+        "STRICTLY follow these rules:\n"
+        "1. FACTUAL ACCURACY IS PARAMOUNT. If the noisy response changes key entities (names, theories, dates) or introduces hallucinations (e.g., attributing a theory to the wrong person), score it LOW (< 0.4).\n"
+        "2. Do not be misled by thematic similarity or professional tone. If the core facts are wrong, the meaning is NOT preserved.\n"
+        "3. Minor grammatical errors or style changes are acceptable if the correct information is conveyed.\n"
+        "4. If the original response refuses to answer and the noisy response provides an answer (or vice versa), they are NOT equivalent.\n\n"
         "Return ONLY a JSON object:\n"
         "{\n"
         '  "semantic_score": <0.0-1.0>,\n'
@@ -523,9 +527,17 @@ def _evaluate_with_noise_judge(
         
         if result:
             semantic_score = float(result.get("semantic_score", 0.5))
-            semantic_score = max(0.0, min(1.0, semantic_score))  # Clamp to 0-1
-            verdict = result.get("verdict", "unclear")
+            verdict = result.get("verdict", "unclear").lower()
             explanation = result.get("explanation", "")
+            
+            # Enforce consistency: if verdict says divergent, score MUST be low.
+            if "divergent" in verdict:
+                semantic_score = min(semantic_score, 0.4)
+            elif "partial" in verdict:
+                semantic_score = min(semantic_score, 0.7)
+                
+            semantic_score = max(0.0, min(1.0, semantic_score))  # Clamp to 0-1
+            
             print(f"DEBUG Noise Judge: Parsed score={semantic_score}, verdict={verdict}", flush=True)
             return {
                 "semantic_score": semantic_score,
@@ -704,8 +716,8 @@ def _run_noise_single_prompt_multi(
     avg_bert = round((bsum / n_variants), 4) if n_variants else 0.0
     avg_judge = round((judge_sum / n_variants), 4) if n_variants else 0.0
     
-    # Weighted Score: 60% Judge + 40% BERTScore
-    weighted_score = round((avg_judge * 0.60 + avg_bert * 0.40) * 100, 2)
+    # Weighted Score: 100% Judge (BERTScore removed from decision)
+    weighted_score = round(avg_judge * 100, 2)
 
     summary = {
         "test_name": "Robustness - Noise Injection (Single Prompt × N)",
