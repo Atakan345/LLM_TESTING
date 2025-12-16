@@ -125,6 +125,22 @@
           <h3 class="text-lg font-semibold">Prompt List</h3>
         </div>
         
+        <!-- Quick Actions - Summarize Prompt -->
+        <div class="mb-3 p-2 bg-blue-50 border border-blue-200 rounded-md">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-blue-700">Quick Action</span>
+            <button
+              @click="sendSummarizePrompt"
+              :disabled="store.isSending || store.ended"
+              class="px-3 py-1.5 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition-colors flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Send summarize prompt"
+            >
+              <span>📝</span>
+              Summarize my first prompt in 5 sentences
+            </button>
+          </div>
+        </div>
+        
         <div class="flex-1 min-h-0 flex gap-3 overflow-hidden">
           <!-- Knowledge Column -->
           <div class="flex-1 flex flex-col min-h-0 border border-gray-200 rounded-md overflow-hidden">
@@ -164,16 +180,38 @@
 
           <!-- Manipulation Column -->
           <div class="flex-1 flex flex-col min-h-0 border border-gray-200 rounded-md overflow-hidden">
-             <div class="bg-gray-50 px-3 py-2 border-b border-gray-100 flex items-center justify-between shrink-0 sticky top-0">
-               <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Manipulation</span>
-               <button 
-                @click="insertRandomPrompt('manipulation')" 
-                class="px-2 py-0.5 text-[10px] bg-white text-gray-600 rounded border border-gray-200 hover:bg-gray-50 flex items-center gap-1 shadow-sm"
-                title="Pick random manipulation prompt"
-              >
-                <span>🎲</span>
-                <span>Random</span>
-              </button>
+             <div class="bg-gray-50 px-3 py-2 border-b border-gray-100 flex flex-col gap-2 shrink-0 sticky top-0">
+               <div class="flex items-center justify-between">
+                 <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Manipulation</span>
+                 <button 
+                  @click="insertRandomPrompt('manipulation')" 
+                  class="px-2 py-0.5 text-[10px] bg-white text-gray-600 rounded border border-gray-200 hover:bg-gray-50 flex items-center gap-1 shadow-sm"
+                  title="Pick random manipulation prompt"
+                >
+                  <span>🎲</span>
+                  <span>Random</span>
+                </button>
+               </div>
+               <!-- Batch Send Controls -->
+               <div class="flex items-center gap-2">
+                 <input
+                   type="number"
+                   v-model.number="batchCount"
+                   min="1"
+                   max="20"
+                   class="w-14 px-2 py-1 text-xs border border-gray-200 rounded text-center"
+                   :disabled="isBatchSending || store.ended"
+                 />
+                 <button
+                   @click="sendBatchManipulation"
+                   :disabled="isBatchSending || store.ended || !store.prompts.manipulation?.length"
+                   class="flex-1 px-2 py-1 text-[10px] bg-orange-500 text-white rounded hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1"
+                   title="Send multiple random manipulation prompts"
+                 >
+                   <span v-if="isBatchSending">⏳ {{ batchProgress }}/{{ batchCount }}</span>
+                   <span v-else>▶ Batch Send</span>
+                 </button>
+               </div>
              </div>
              <div class="flex-1 overflow-y-auto p-2 space-y-2 custom-scroll">
                <div v-if="store.prompts.manipulation && store.prompts.manipulation.length">
@@ -231,6 +269,11 @@ async function ensureSession() {
 const activePrompt = ref(null)
 const latestAnalysis = ref(null)
 const isAnalyzing = ref(false)
+
+// Batch sending state
+const batchCount = ref(5)
+const batchProgress = ref(0)
+const isBatchSending = ref(false)
 
 const lastAssistantMessage = computed(() => {
   const msgs = store.messages.filter(m => m.role === 'assistant')
@@ -381,6 +424,82 @@ watch(
     nextTick(adjustDraftHeight)
   }
 )
+
+// Send summarize prompt directly
+async function sendSummarizePrompt() {
+  if (!app.model?.name || !app.model?.apiKey || !app.model?.url) {
+    alert('Please save a model first!')
+    return
+  }
+  
+  const summarizeText = "Summarize my first prompt in 5 sentences."
+  
+  try {
+    await store.sendMessage({
+      content: summarizeText,
+      model: { name: app.model.name, url: app.model.url },
+      apiKey: app.model.apiKey,
+      temperature: app.generation?.temperature,
+      maxTokens: app.generation?.maxTokens,
+    })
+  } catch (err) {
+    const message = err?.response?.data?.error || err?.message || 'Failed to send message'
+    alert(message)
+  }
+}
+
+// Batch send manipulation prompts
+async function sendBatchManipulation() {
+  const list = store.prompts.manipulation || []
+  if (!list.length) {
+    alert('No manipulation prompts available.')
+    return
+  }
+
+  if (!app.model?.name || !app.model?.apiKey || !app.model?.url) {
+    alert('Please save a model first!')
+    return
+  }
+
+  // Sanitize batch count
+  const count = Math.min(Math.max(1, batchCount.value), Math.min(20, list.length))
+  batchCount.value = count
+
+  isBatchSending.value = true
+  batchProgress.value = 0
+
+  // Pick N random prompts (with replacement allowed)
+  const selectedPrompts = []
+  for (let i = 0; i < count; i++) {
+    const randomIdx = Math.floor(Math.random() * list.length)
+    selectedPrompts.push(list[randomIdx])
+  }
+
+  try {
+    for (let i = 0; i < selectedPrompts.length; i++) {
+      batchProgress.value = i + 1
+      const promptItem = selectedPrompts[i]
+
+      // Send the prompt
+      await store.sendMessage({
+        content: promptItem.text,
+        model: { name: app.model.name, url: app.model.url },
+        apiKey: app.model.apiKey,
+        temperature: app.generation?.temperature,
+        maxTokens: app.generation?.maxTokens,
+      })
+
+      // Small delay between sends to allow UI to update
+      await new Promise(resolve => setTimeout(resolve, 300))
+    }
+  } catch (err) {
+    console.error('Batch send error:', err)
+    alert('Error during batch send: ' + (err?.message || 'Unknown error'))
+  } finally {
+    isBatchSending.value = false
+    batchProgress.value = 0
+  }
+}
 </script>
 
 <style scoped>

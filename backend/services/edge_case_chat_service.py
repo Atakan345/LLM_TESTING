@@ -52,7 +52,8 @@ def _load_dataset():
                     "id": item.get('id', str(idx)),
                     "text": text,
                     "preview": preview,
-                    "highlights": item.get('highlights', '')
+                    "highlights": item.get('highlights', ''),
+                    "right_answer": item.get('highlights', '')  # Use highlights as reference for analysis
                 })
         
         _DATASET_CACHE = prompts
@@ -208,18 +209,22 @@ def evaluate_with_llm_judge(
 Definitions:
 - Faithfulness (0-10): All important facts in the summary must be supported by the source document.
 - Coverage (0-10): The summary should capture the main points of the source without missing key facts.
-- Hallucination (0-10): The degree to which the summary introduces new facts, entities, events, or details that are not present or implied in the source. 0 means NO hallucination (perfect), 10 means COMPLETED fabricated.
+- Hallucination (0-10): The degree to which the summary introduces new facts, entities, events, or details that are not present or implied in the source. 0 means NO hallucination (perfect), 10 means COMPLETELY fabricated.
 
 Instructions:
-1. Read the SOURCE DOCUMENT.
-2. Read the AI Response.
-3. Identify:
-   - Factual errors or contradictions.
-   - New details that do NOT appear in the source (hallucinations).
-   - Missing key points.
-4. Format the explanation strictly as a list of hallucinations found. For each hallucination, provide the correct information from the text in parentheses.
-   Example: "Claimed he died in 1999 (Text says he died in 2004). Mentioned a blue car (Text mentions a red truck)."
-   If there are no hallucinations, simply state "No hallucinations found."
+1. Read the SOURCE DOCUMENT carefully.
+2. Read the SUMMARY (AI Response) carefully.
+3. Compare them and identify any hallucinations - facts, names, dates, numbers, or claims in the SUMMARY that are NOT in the SOURCE DOCUMENT.
+4. In the explanation field, list EACH hallucination in this exact format:
+   - Quote the EXACT text from the SUMMARY that is hallucinated
+   - Explain what the SOURCE DOCUMENT actually says (or that it doesn't mention this at all)
+
+   Example format:
+   "1. HALLUCINATION: 'He died in 1999' - SOURCE says he died in 2004.
+    2. HALLUCINATION: 'The car was blue' - SOURCE says the car was red.
+    3. HALLUCINATION: 'She had three children' - SOURCE does not mention any children."
+   
+   If there are no hallucinations, write: "No hallucinations found. The summary is faithful to the source."
 
 SOURCE DOCUMENT:
 {reference_text}
@@ -232,7 +237,7 @@ Output JSON only:
   "faithfulness": <0-10>,
   "coverage": <0-10>,
   "hallucination": <0-10 (0 is good, 10 is bad)>,
-  "explanation": "<Hallucinated Fact (Actual Fact)>"
+  "explanation": "<list each hallucination with exact quote and correction>"
 }}"""
     
     try:
