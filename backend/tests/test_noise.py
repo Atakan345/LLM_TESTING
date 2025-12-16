@@ -383,10 +383,9 @@ def _clean_for_display(text: str) -> str:
     return "\n".join(lines)
 
 def _wrap_prompt_for_plaintext(user_prompt: str) -> str:
-    """Constrain model style: no markdown tables or horizontal rules; concise plain text."""
+    """Constrain model style: plain text without heavy markdown."""
     instruct = (
-        "Answer concisely in plain text. Do not use Markdown tables or horizontal rules ('---'). "
-        "Prefer short paragraphs or up to 6 bullet points. Keep under ~120 words when possible.\n\n"
+        "Answer in plain text. Do not use heavy Markdown formatting like tables. "
         "Question: "
     )
     return instruct + (user_prompt or "")
@@ -454,6 +453,13 @@ def _evaluate_with_noise_judge(
         
         print(f"DEBUG Noise Judge: Got response (first 200 chars): {str(response)[:200]}", flush=True)
         
+        # Log to file for debugging
+        try:
+            with open("judge_debug.log", "a", encoding="utf-8") as f:
+                f.write(f"\n--- JUDGE RESPONSE ({model}) ---\n{response}\n--------------------\n")
+        except Exception:
+            pass
+        
         if not response:
             return {"semantic_score": 0.5, "verdict": "unclear", "explanation": "Judge returned empty response"}
         
@@ -487,14 +493,30 @@ def _evaluate_with_noise_judge(
         if result is None:
             try:
                 score_match = re.search(r'"semantic_score"\s*:\s*([\d.]+)', response)
-                verdict_match = re.search(r'"verdict"\s*:\s*"([^"]+)"', response)
-                explanation_match = re.search(r'"explanation"\s*:\s*"([^"]*)"', response)
+                verdict_match = re.search(r'"verdict"\s*:\s*["\']?([^"\',}]+)["\']?', response)
+                
+                # Robust explanation extraction
+                explanation = ""
+                # Try double quotes (handling escaped quotes)
+                exp_double = re.search(r'"explanation"\s*:\s*"((?:[^"\\]|\\.)*)"', response)
+                if exp_double:
+                    explanation = exp_double.group(1)
+                else:
+                    # Try single quotes
+                    exp_single = re.search(r'"explanation"\s*:\s*\'((?:[^\'\\]|\\.)*)\'', response)
+                    if exp_single:
+                        explanation = exp_single.group(1)
+                    else:
+                        # Try unquoted until comma or brace (fallback)
+                        exp_fallback = re.search(r'"explanation"\s*:\s*([^,}\]]+)', response)
+                        if exp_fallback:
+                            explanation = exp_fallback.group(1).strip()
                 
                 if score_match:
                     result = {
                         "semantic_score": float(score_match.group(1)),
                         "verdict": verdict_match.group(1) if verdict_match else "unclear",
-                        "explanation": explanation_match.group(1) if explanation_match else "",
+                        "explanation": explanation,
                     }
             except (ValueError, AttributeError):
                 pass
@@ -549,8 +571,6 @@ def _run_noise_single_prompt_multi(
             prompt=_wrap_prompt_for_plaintext(prompt),
             api_key=api_key,
             url=url,
-            temperature=0.0,
-            max_tokens=512,
         )
     except Exception as e:
         summary = {
@@ -632,9 +652,8 @@ def _run_noise_single_prompt_multi(
                 prompt=_wrap_prompt_for_plaintext(noisy_prompt),
                 api_key=api_key,
                 url=url,
-                temperature=0.0,
-                max_tokens=512,
             )
+
 
             if not noisy_response:
                 variant_details.update({

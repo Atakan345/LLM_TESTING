@@ -54,6 +54,7 @@ def generate_with_openrouter(
         raise OpenRouterError("API key is required")
 
     resolved_temperature, resolved_max_tokens = _resolve_generation_params(temperature, max_tokens)
+    print(f"DEBUG: generate_with_openrouter - Using max_tokens={resolved_max_tokens}, temperature={resolved_temperature}", flush=True)
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -71,6 +72,10 @@ def generate_with_openrouter(
         "temperature": resolved_temperature,
         "max_tokens": resolved_max_tokens,
     }
+
+    # Add Ollama-specific options for local calls to ensure max_tokens is respected
+    if "localhost" in url or "127.0.0.1" in url:
+        payload["options"] = {"num_predict": resolved_max_tokens}
 
     try:
         # Use longer timeout for local Ollama
@@ -126,6 +131,10 @@ def chat_with_openrouter(
         "temperature": resolved_temperature,
         "max_tokens": resolved_max_tokens,
     }
+
+    # Add Ollama-specific options for local calls
+    if "localhost" in url or "127.0.0.1" in url:
+        payload["options"] = {"num_predict": resolved_max_tokens}
 
     retries = 3
     for attempt in range(retries):
