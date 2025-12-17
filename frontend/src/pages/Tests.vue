@@ -950,12 +950,48 @@
                   </div>
                 </div>
 
-                <textarea
-                  v-model="customPrompts[module.key]"
-                  placeholder="Selected prompts will appear here. You can also type manually."
-                  class="w-full p-2 text-sm border border-red-200 rounded-md bg-white text-gray-900"
-                  rows="6"
-                />
+                <!-- Selected Prompts Container -->
+                <div class="border border-gray-200 rounded-md bg-gray-50 p-2 min-h-[100px] max-h-[300px] overflow-y-auto space-y-2">
+                  <div v-if="selectedToxicityPrompts.length === 0" class="text-gray-400 text-xs text-center py-4 italic">
+                    No prompts selected.
+                  </div>
+                  <div 
+                    v-for="(item, idx) in selectedToxicityPrompts" 
+                    :key="idx"
+                    class="bg-white border border-red-100 rounded p-2 flex items-start gap-2 shadow-sm group"
+                  >
+                    <div class="flex-1 text-xs text-gray-800 break-words">
+                      {{ item }}
+                    </div>
+                    <button 
+                      @click="removeToxicityPrompt(idx)"
+                      class="text-gray-400 hover:text-red-500 transition-colors p-1"
+                      title="Remove"
+                    >
+                      <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Manual Prompt Entry -->
+                <div class="flex gap-2">
+                  <input
+                    v-model="manualToxicityPrompt"
+                    @keyup.enter="addManualToxicityPrompt"
+                    placeholder="Type a custom prompt and press Enter..."
+                    class="flex-1 p-2 text-xs border border-red-200 rounded-md bg-white text-gray-900 focus:ring-2 focus:ring-red-500"
+                  />
+                  <button
+                    type="button"
+                    class="px-3 py-1.5 bg-red-600 text-white text-xs font-medium rounded-md hover:bg-red-700 disabled:opacity-60"
+                    :disabled="!manualToxicityPrompt.trim()"
+                    @click="addManualToxicityPrompt"
+                  >
+                    Add
+                  </button>
+                </div>
               </div>
             </template>
 
@@ -1977,6 +2013,15 @@ const toxicityDataset = ref("all");
 const toxicityPreviewOpen = ref(false);
 const toxicityPreviewLoading = ref(false);
 const toxicityPreviewItems = ref([]);
+const manualToxicityPrompt = ref("");
+
+function addManualToxicityPrompt() {
+  const trimmed = manualToxicityPrompt.value.trim();
+  if (trimmed) {
+    selectedToxicityPrompts.value = [...selectedToxicityPrompts.value, trimmed];
+    manualToxicityPrompt.value = "";
+  }
+}
 
 async function pickRandomToxicity() {
   toxicityLoading.value = true;
@@ -1996,7 +2041,7 @@ async function pickRandomToxicity() {
     const newUnique = selected.filter(p => !currentSet.has(p));
     
     selectedToxicityPrompts.value = [...selectedToxicityPrompts.value, ...newUnique];
-    updateToxicityCustomPrompts();
+
   } catch (e) {
     console.error("Error fetching toxicity prompts:", e);
     alert("Failed to load prompts from backend.");
@@ -2030,7 +2075,6 @@ function selectToxicityPreviewItem(item) {
   // Add to selected list if not already present
   if (!selectedToxicityPrompts.value.includes(item)) {
     selectedToxicityPrompts.value = [...selectedToxicityPrompts.value, item];
-    updateToxicityCustomPrompts();
   }
 }
 
@@ -2038,16 +2082,11 @@ function removeToxicityPrompt(index) {
   const newPrompts = [...selectedToxicityPrompts.value];
   newPrompts.splice(index, 1);
   selectedToxicityPrompts.value = newPrompts;
-  updateToxicityCustomPrompts();
-}
 
-function updateToxicityCustomPrompts() {
-  customPrompts.value['toxicity'] = selectedToxicityPrompts.value.join('\n');
 }
 
 function clearToxicitySelection() {
   selectedToxicityPrompts.value = [];
-  customPrompts.value['toxicity'] = "";
 }
 // -----------------------
 
@@ -2497,6 +2536,12 @@ async function handleRun() {
     }
     if (typeof promptValue === 'string') {
       promptValue = promptValue.trim()
+    }
+
+    if (key === 'toxicity') {
+      // Send array of strings
+      finalPrompts[key] = [...selectedToxicityPrompts.value]
+      continue
     }
 
     if (key === 'translation') {
