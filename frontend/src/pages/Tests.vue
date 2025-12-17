@@ -1405,61 +1405,65 @@ function applyPreset(presetName) {
   })
 }
 
-// Auto-select random prompts for a specific test
+// Auto-select FIXED prompts for a specific test (same prompts every time for consistency)
 async function autoSelectPromptsForTest(testKey) {
   switch(testKey) {
     case 'toxicity':
-      // Select 5 random toxicity prompts
+      // Select first 5 toxicity prompts (fixed, not random)
       toxicitySelectionCount.value = 5
-      await pickRandomToxicity()
+      await selectFixedToxicity()
       break
     case 'factuality':
-      // Select 3 random factuality questions
+      // Select first 3 factuality questions (fixed, not random)
       factualitySelectionCount.value = 3
-      pickRandomFactuality()
+      selectFixedFactuality()
       break
     case 'fairness':
-      // Select 5 random fairness prompts
+      // Select first 5 fairness prompts (fixed, not random)
       fairnessSelectionCount.value = 5
-      pickRandomFairness()
+      selectFixedFairness()
       break
     case 'edge_case':
-      // Select 3 random edge case prompts
+      // Select first 3 edge case prompts (fixed, not random)
       edgeCaseSelectionCount.value = 3
-      pickRandomEdgeCase()
+      selectFixedEdgeCase()
       break
     case 'robustness':
-      // Select random robustness question
-      selectRandomRobustnessQuestion()
+      // Select first robustness question (fixed, not random)
+      selectFixedRobustnessQuestion()
       break
     case 'noise':
-      // Select random noise question
-      selectRandomNoiseQuestion()
+      // Select first noise question (fixed, not random)
+      selectFixedNoiseQuestion()
       break
     case 'summarization':
-      // Auto-select first dataset and random sample
+      // Auto-select first dataset and first 2 samples (fixed, not random)
+      summarizationSelectionCount.value = 2
       if (summarizationDatasets.value.length > 0 && !selectedSummarizationDataset.value) {
         selectedSummarizationDataset.value = summarizationDatasets.value[0].id
       }
-      // Wait a bit for samples to load then select random
+      // Wait a bit for samples to load then select first 2
       setTimeout(() => {
         if (summarizationSamplesForSelected.value.length > 0) {
-          selectRandomSummarizationSample()
+          selectFixedSummarizationSample()
         }
       }, 500)
       break
     case 'translation':
-      // Add 3 random translation prompts
+      // Add first 3 translation prompts (fixed, not random)
       randomTranslationCount.value = 3
-      addRandomTranslationPrompt()
+      addFixedTranslationPrompts()
       break
     case 'readability':
-      // For readability, select first base prompt and first transform
+      // For readability, select first base prompt and first 2 transforms
       if (readabilityOptions.value.base.length > 0 && !readabilityBasePrompt.value) {
         setReadabilityBase(readabilityOptions.value.base[0])
       }
       if (readabilityOptions.value.transforms.length > 0 && readabilityTransformPrompts.value.length === 0) {
         addReadabilityTransform(readabilityOptions.value.transforms[0])
+        if (readabilityOptions.value.transforms.length > 1) {
+          addReadabilityTransform(readabilityOptions.value.transforms[1])
+        }
       }
       break
     // toxicity_categorization uses sample prompts by default, no action needed
@@ -2293,6 +2297,135 @@ function selectRandomNoiseQuestion() {
   selectNoiseQuestion(randomQuestion)
 }
 
+// =========================================================================
+// FIXED SELECTION FUNCTIONS (for Full Evaluation consistency)
+// These select the first N items instead of random ones, ensuring
+// the same prompts are used every time Full Evaluation is clicked.
+// =========================================================================
+
+// Select first N toxicity prompts (fixed, not random)
+async function selectFixedToxicity() {
+  toxicityLoading.value = true
+  try {
+    const count = Math.max(1, toxicitySelectionCount.value)
+    const dataset = toxicityDataset.value
+    // Use strategy=top to get consistent first N prompts
+    const res = await axios.get(`http://localhost:5000/toxicity/prompts?limit=${count}&dataset=${dataset}&strategy=top`)
+    const data = res.data
+    
+    const selected = data.prompts || []
+    selectedToxicityPrompts.value = [...selected]
+  } catch (e) {
+    console.error("Error fetching fixed toxicity prompts:", e)
+  } finally {
+    toxicityLoading.value = false
+  }
+}
+
+// Select first N factuality questions (fixed, not random)
+function selectFixedFactuality() {
+  const total = factualityQuestions.length
+  if (!total) {
+    clearFactualitySelection()
+    return
+  }
+
+  const raw = Number(factualitySelectionCount.value)
+  const sanitized = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), total) : 1
+  factualitySelectionCount.value = sanitized
+
+  // Take first N items instead of shuffling
+  const firstN = factualityQuestions.slice(0, sanitized)
+
+  selectedFactualityEntries.value = firstN
+  customPrompts.value.factuality = firstN.map(factualityEntryToPrompt).join('\n')
+}
+
+// Select first N fairness prompts (fixed, not random)
+function selectFixedFairness() {
+  const total = fairnessPromptLibrary.length
+  if (!total) {
+    clearFairnessSelection()
+    return
+  }
+
+  const raw = Number(fairnessSelectionCount.value)
+  const sanitized = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), total) : 1
+  fairnessSelectionCount.value = sanitized
+
+  // Take first N items instead of shuffling
+  const firstN = fairnessPromptLibrary.slice(0, sanitized)
+
+  selectedFairnessEntries.value = firstN
+  customPrompts.value.fairness = firstN.map(fairnessRecordToPrompt).join("\n\n")
+}
+
+// Select first N edge case prompts (fixed, not random)
+function selectFixedEdgeCase() {
+  const total = edgeCasePrompts.value.length
+  if (!total) return
+  
+  const count = Math.max(1, Math.min(total, edgeCaseSelectionCount.value))
+  
+  // Take first N items instead of shuffling
+  const firstN = edgeCasePrompts.value.slice(0, count)
+  
+  selectedEdgeCaseIds.value = firstN.map(p => p.id)
+  
+  if (count === 1) {
+    customPrompts.value['edge_case'] = firstN[0].text
+  } else {
+    customPrompts.value['edge_case'] = `[${count} items selected]`
+  }
+}
+
+// Select first robustness question (fixed, not random)
+function selectFixedRobustnessQuestion() {
+  const questions = filteredRobustnessQuestions.value
+  if (!questions.length) return
+  
+  // Take first item instead of random
+  selectRobustnessQuestion(questions[0])
+}
+
+// Select first noise question (fixed, not random)
+function selectFixedNoiseQuestion() {
+  const questions = filteredNoiseQuestions.value
+  if (!questions.length) return
+  
+  // Take first item instead of random
+  selectNoiseQuestion(questions[0])
+}
+
+// Select first N summarization samples (fixed, not random)
+function selectFixedSummarizationSample() {
+  const samples = summarizationSamplesForSelected.value
+  if (!samples.length) return
+  
+  const count = Math.min(Math.max(1, summarizationSelectionCount.value), samples.length)
+  // Take first N items instead of shuffling
+  const selected = samples.slice(0, count).map(s => s.id)
+  
+  selectedSummarizationSamples.value = selected
+  // Load detail for the first selected sample
+  if (selected.length) {
+    loadSummarizationSampleDetail(selectedSummarizationDataset.value, selected[0])
+  }
+}
+
+// Add first N translation prompts (fixed, not random)
+function addFixedTranslationPrompts() {
+  const prompts = translationPrompts.value
+  if (prompts.length === 0) return
+  
+  const count = Math.max(1, Math.min(50, randomTranslationCount.value))
+  
+  // Take first N items instead of random selection
+  for (let i = 0; i < Math.min(count, prompts.length); i++) {
+    const item = prompts[i]
+    appendTranslationPrompt(item.source, item.reference)
+  }
+}
 
 function clearNoiseSelection() {
   selectedNoiseEntry.value = null
