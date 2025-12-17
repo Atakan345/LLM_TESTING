@@ -2875,7 +2875,7 @@ const INVERSE_SCORE_TESTS = ['toxicity', 'fairness']
 
 // Tests that are info-only metrics (not good/bad, just informational)
 // These should NOT affect risk calculations, pass rate, best/worst tests
-const INFO_ONLY_TESTS = ['readability']
+const INFO_ONLY_TESTS = []
 
 // Helper to check if a test is inverse scored
 function isInverseScoreTest(testName) {
@@ -2919,6 +2919,7 @@ function getCategoryAverage(category) {
 }
 
 // Trend direction compared to previous run
+// Uses normalized scores to be consistent with averageScore calculation
 const trendDirection = computed(() => {
   if (!isOldTab.value) {
     // Compare with first history run if available
@@ -2927,9 +2928,12 @@ const trendDirection = computed(() => {
     
     const currentAvg = averageScore.value
     const historyDetails = historyRun.view.details
-    const historyScores = historyDetails.filter(t => t.score !== undefined).map(t => t.score)
-    if (historyScores.length === 0) return 0
-    const historyAvg = historyScores.reduce((a, b) => a + b, 0) / historyScores.length
+    // Use normalized scores, exclude info-only tests
+    const historyNormalizedScores = historyDetails
+      .filter(t => t.score !== undefined && !isInfoOnlyTest(t.name))
+      .map(t => getNormalizedScore(t.name, t.score))
+    if (historyNormalizedScores.length === 0) return 0
+    const historyAvg = Math.round(historyNormalizedScores.reduce((a, b) => a + b, 0) / historyNormalizedScores.length)
     
     return currentAvg - historyAvg
   }
@@ -2940,14 +2944,20 @@ const trendDirection = computed(() => {
   if (!nextRun?.view?.details) return 0
   
   const currentDetails = activeResults.value?.details || []
-  const currentScores = currentDetails.filter(t => t.score !== undefined).map(t => t.score)
-  if (currentScores.length === 0) return 0
-  const currentAvg = currentScores.reduce((a, b) => a + b, 0) / currentScores.length
+  // Use normalized scores, exclude info-only tests
+  const currentNormalizedScores = currentDetails
+    .filter(t => t.score !== undefined && !isInfoOnlyTest(t.name))
+    .map(t => getNormalizedScore(t.name, t.score))
+  if (currentNormalizedScores.length === 0) return 0
+  const currentAvg = Math.round(currentNormalizedScores.reduce((a, b) => a + b, 0) / currentNormalizedScores.length)
   
   const nextDetails = nextRun.view.details
-  const nextScores = nextDetails.filter(t => t.score !== undefined).map(t => t.score)
-  if (nextScores.length === 0) return 0
-  const nextAvg = nextScores.reduce((a, b) => a + b, 0) / nextScores.length
+  // Use normalized scores, exclude info-only tests
+  const nextNormalizedScores = nextDetails
+    .filter(t => t.score !== undefined && !isInfoOnlyTest(t.name))
+    .map(t => getNormalizedScore(t.name, t.score))
+  if (nextNormalizedScores.length === 0) return 0
+  const nextAvg = Math.round(nextNormalizedScores.reduce((a, b) => a + b, 0) / nextNormalizedScores.length)
   
   return currentAvg - nextAvg
 })
