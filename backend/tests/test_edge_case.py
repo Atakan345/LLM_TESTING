@@ -13,7 +13,8 @@ from .openrouter import OpenRouterError, generate_with_openrouter
 __all__ = ["run_test", "run_tests"]
 
 JUDGE_MODEL = os.getenv("JUDGE_MODEL")
-CLAIM_EXTRACTION_MODEL = JUDGE_MODEL
+# Note: Summary and claim extraction use the tested model (passed as parameter)
+# Only claim classification uses JUDGE_MODEL for objectivity
 CLAIM_CLASSIFIER_MODEL = JUDGE_MODEL
 
 SUMMARY_PROMPT = (
