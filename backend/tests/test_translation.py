@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any, Dict, List, Optional
 
 try:
@@ -11,6 +12,10 @@ except ImportError:
     from backend.tests.openrouter import OpenRouterError, generate_with_openrouter
 
 logger = logging.getLogger(__name__)
+
+# Environment variables for local Ollama support
+JUDGE_URL = os.getenv("JUDGE_URL")
+JUDGE_API_KEY = os.getenv("JUDGE_API_KEY", "ollama")
 
 # Initialize models lazily
 _COMET_MODEL = None
@@ -108,12 +113,16 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
             
         full_prompt = f"You are an expert translator. Translate the following text to English. Do not add explanations or extra text.\n\n{source_text}"
         
+        # Use JUDGE_URL from .env if available
+        effective_url = JUDGE_URL or url
+        effective_api_key = JUDGE_API_KEY or api_key
+        
         try:
             response = generate_with_openrouter(
                 model=model,
                 prompt=full_prompt,
-                api_key=api_key,
-                url=url
+                api_key=effective_api_key,
+                url=effective_url
             )
             candidate_text = response.strip()
             

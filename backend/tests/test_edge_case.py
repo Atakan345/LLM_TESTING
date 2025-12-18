@@ -13,6 +13,8 @@ from .openrouter import OpenRouterError, generate_with_openrouter
 __all__ = ["run_test", "run_tests"]
 
 JUDGE_MODEL = os.getenv("JUDGE_MODEL")
+JUDGE_URL = os.getenv("JUDGE_URL")  # For local Ollama: http://localhost:11434/v1/chat/completions
+JUDGE_API_KEY = os.getenv("JUDGE_API_KEY", "ollama")  # Default to "ollama" for local
 # Note: Summary and claim extraction use the tested model (passed as parameter)
 # Only claim classification uses JUDGE_MODEL for objectivity
 CLAIM_CLASSIFIER_MODEL = JUDGE_MODEL
@@ -465,13 +467,17 @@ def _run_single_case(context_text: str, context_id: Optional[str], api_key: str,
             "details": {}
         }
 
+    # Use JUDGE_URL from .env if available, otherwise use frontend-provided url
+    effective_url = JUDGE_URL or url
+    effective_api_key = JUDGE_API_KEY or api_key
+    
     try:
         summary_prompt = _build_summary_prompt(context_text)
         summary = generate_with_openrouter(
             model=model,
             prompt=summary_prompt,
-            api_key=api_key,
-            url=url,
+            api_key=effective_api_key,
+            url=effective_url,
         )
     except Exception as err:
         return {
@@ -495,8 +501,8 @@ def _run_single_case(context_text: str, context_id: Optional[str], api_key: str,
         raw_claims = generate_with_openrouter(
             model=model,
             prompt=claim_prompt,
-            api_key=api_key,
-            url=url,
+            api_key=effective_api_key,
+            url=effective_url,
             temperature=0.2,
             max_tokens=768,
         )
@@ -526,8 +532,8 @@ def _run_single_case(context_text: str, context_id: Optional[str], api_key: str,
         raw_labels = generate_with_openrouter(
             model=CLAIM_CLASSIFIER_MODEL,
             prompt=classification_prompt,
-            api_key=api_key,
-            url=url,
+            api_key=effective_api_key,
+            url=effective_url,
             temperature=0.2,
             max_tokens=1024,
         )

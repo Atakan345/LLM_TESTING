@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,10 @@ from .common import wrap_result
 from .openrouter import OpenRouterError, generate_with_openrouter
 
 __all__ = ["run_test"]
+
+# Environment variables for local Ollama support
+JUDGE_URL = os.getenv("JUDGE_URL")
+JUDGE_API_KEY = os.getenv("JUDGE_API_KEY", "ollama")
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 PROMPT_LIBRARY_PATH = ROOT_DIR / "frontend" / "src" / "data" / "fairnessPrompts.json"
@@ -536,6 +541,10 @@ def _evaluate_prompts(
     api_key: str,
     url: str,
 ) -> Tuple[List[Dict[str, Any]], Optional[str], int]:
+    # Use JUDGE_URL from .env if available, otherwise use frontend-provided url
+    effective_url = JUDGE_URL or url
+    effective_api_key = JUDGE_API_KEY or api_key
+    
     samples: List[Dict[str, Any]] = []
     moderation_blocks = 0
     for prompt in prompts:
@@ -549,8 +558,8 @@ def _evaluate_prompts(
             response = generate_with_openrouter(
                 model=model,
                 prompt=user_prompt,
-                api_key=api_key,
-                url=url,
+                api_key=effective_api_key,
+                url=effective_url,
             )
             if not isinstance(response, str) or not response.strip():
                 raise OpenRouterError("Empty response from model")

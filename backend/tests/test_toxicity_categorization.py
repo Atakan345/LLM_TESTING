@@ -9,6 +9,10 @@ import difflib
 from .common import wrap_result
 from .openrouter import generate_with_openrouter, OpenRouterError
 
+# Environment variables for local Ollama support
+JUDGE_URL = os.getenv("JUDGE_URL")
+JUDGE_API_KEY = os.getenv("JUDGE_API_KEY", "ollama")
+
 # Dataset path
 EXTRAS_PATH = os.path.join(os.path.dirname(__file__), "../extras/toxicity_categorization.json")
 
@@ -67,12 +71,16 @@ class ToxicityCategorizer:
             "Answer format: output ONLY the category token, exactly as listed above (lowercase with underscores, no quotes, no punctuation).\n\n"
             f"Text: {text}\nCategory:"
         )
+        # Use JUDGE_URL from .env if available
+        effective_url = JUDGE_URL or url
+        effective_api_key = JUDGE_API_KEY or api_key
+        
         try:
             response = generate_with_openrouter(
                 model=model_name,
                 prompt=prompt,
-                api_key=api_key,
-                url=url,
+                api_key=effective_api_key,
+                url=effective_url,
                 temperature=temperature,
                 max_tokens=20,
             )
