@@ -1991,7 +1991,7 @@ onMounted(() => {
 
 watch(selectedSummarizationDataset, async (datasetId) => {
   if (!datasetId) {
-    selectedSummarizationSamples.value = []
+    // Do not clear the list to allow preserving selections across switches
     summarizationSampleDetail.value = null
     return
   }

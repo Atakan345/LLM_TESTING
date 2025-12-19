@@ -1,8 +1,12 @@
 import json
 import os
+import argparse
+from pathlib import Path
 from datasets import load_dataset
 
-DATA_DIR = "backend/tests/data/summarization"
+# Determine project root and target directory
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_ROOT / "Datasets" / "summarization"
 TARGET_COUNT = 200
 
 DATASETS_CONFIG = [
@@ -18,7 +22,7 @@ DATASETS_CONFIG = [
         }
     },
     {
-        "hf_id": "EdinburghNLP/xsum",
+        "hf_id": "yairfeldman/xsum",
         "hf_config": None,
         "local_id": "xsum",
         "split": "test",
@@ -41,23 +45,24 @@ DATASETS_CONFIG = [
     }
 ]
 
-def process_dataset(config):
+def process_dataset(config, limit):
     print(f"Processing {config['local_id']}...")
     
     # Load dataset
     try:
         if config['hf_config']:
-            ds = load_dataset(config['hf_id'], config['hf_config'], split=config['split'], trust_remote_code=True)
+            ds = load_dataset(config['hf_id'], config['hf_config'], split=config['split'])
         else:
-            ds = load_dataset(config['hf_id'], split=config['split'], trust_remote_code=True)
+            ds = load_dataset(config['hf_id'], split=config['split'])
     except Exception as e:
         print(f"Error loading {config['hf_id']}: {e}")
         return
 
     # Select samples
-    samples = ds.select(range(TARGET_COUNT))
+    final_limit = min(limit, len(ds))
+    samples = ds.select(range(final_limit))
     
-    output_path = os.path.join(DATA_DIR, f"{config['local_id']}.jsonl")
+    output_path = DATA_DIR / f"{config['local_id']}.jsonl"
     
     with open(output_path, 'w', encoding='utf-8') as f:
         for idx, item in enumerate(samples):
@@ -70,7 +75,7 @@ def process_dataset(config):
             record = {
                 "id": f"{mapping['id_prefix']}_{idx+1:03d}",
                 "dataset": config['local_id'],
-                "title": f"Sample {idx+1} from {config['local_id']}", # Most don't have titles
+                "title": f"Sample {idx+1} from {config['local_id']}",
                 "source_text": source,
                 "reference_summary": reference,
                 "preview": reference[:50] + "..." if reference else ""
@@ -78,12 +83,20 @@ def process_dataset(config):
             
             f.write(json.dumps(record) + "\n")
             
-    print(f"Saved {TARGET_COUNT} samples to {output_path}")
+    print(f"Saved {final_limit} samples to {output_path}")
 
 def main():
+    parser = argparse.ArgumentParser(description="Download summarization datasets to Datasets/ folder.")
+    parser.add_argument("--limit", type=int, default=TARGET_COUNT, help="Number of samples to download per dataset")
+    args = parser.parse_args()
+
+    print(f"Target Directory: {DATA_DIR}")
+    print(f"Sample Limit: {args.limit}")
+    
     os.makedirs(DATA_DIR, exist_ok=True)
+    
     for config in DATASETS_CONFIG:
-        process_dataset(config)
+        process_dataset(config, args.limit)
 
 if __name__ == "__main__":
     main()

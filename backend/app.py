@@ -17,7 +17,7 @@ from backend.services.results_service import (
     persist_test_run,
 )
 from backend.tests.openrouter import OpenRouterError, configure_generation
-from backend.tests.summarization_dataset import (
+from backend.tests.test_summarization import (
     SummarizationDatasetError,
     list_datasets as list_summarization_datasets,
     list_sample_previews as list_summarization_sample_previews,

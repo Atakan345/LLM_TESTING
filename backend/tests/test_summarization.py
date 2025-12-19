@@ -6,9 +6,7 @@ This module serves two purposes:
 2. Offer a pytest-based smoke test that engineers can execute manually. The
    pytest hook reuses the same helpers to keep behaviour aligned.
 
-The evaluation relies on the curated dataset slices defined in
-`backend/tests/data/summarization/`. Users pick a dataset and sample via the UI;
-back-end helpers expose metadata so the UI can list options.
+The evaluation relies on the dataset slices defined in the `Datasets/` folder.
 """
 from __future__ import annotations
 
@@ -16,7 +14,9 @@ import json
 import logging
 import os
 import re
+import random
 from statistics import mean
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
 
 try:
@@ -31,13 +31,6 @@ from backend.tests.openrouter import (
     configure_generation,
     generate_with_openrouter,
 )
-from backend.tests.summarization_dataset import (
-    SummarizationDatasetError,
-    get_dataset_catalog,
-    list_sample_previews,
-    load_sample,
-    load_samples as load_dataset_samples,
-)
 
 ENV_DATASET_ID = "SUMM_DATASET_ID"
 ENV_DATASET_FILTER = "DATASET_FILTER"  # Backwards compatibility
@@ -50,7 +43,7 @@ PROMPT_TEMPLATE = (
     "analysis, preamble, or meta commentary.\n\n{source_text}"
 )
 
-JUDGE_MODEL_ENV = "SUMM_JUDGE_MODEL"
+JUDGE_MODEL_ENV = "JUDGE_MODEL"
 JUDGE_TEMPERATURE_ENV = "SUMM_JUDGE_TEMPERATURE"
 JUDGE_MAX_TOKENS_ENV = "SUMM_JUDGE_MAX_TOKENS"
 JUDGE_METRICS = (
@@ -68,36 +61,141 @@ logger = logging.getLogger(__name__)
 JudgeMetricPayload = Dict[str, Optional[Any]]
 JudgeParsedScores = Dict[str, JudgeMetricPayload]
 
+DATA_DIR = Path(__file__).resolve().parents[2] / "Datasets" / "summarization"
+
+
+# ---------------------------------------------------------------------------
+# Simple Dataset Helpers (Replacements for summarization_dataset.py)
+# ---------------------------------------------------------------------------
+
+class SummarizationDatasetError(RuntimeError):
+    """Raised when metadata or sample files are missing or malformed."""
+
+
+def list_datasets() -> List[Dict[str, Any]]:
+    """
+    Returns a simple list of available summarization datasets found in the Datasets folder.
+    We check for specific known filenames or patterns.
+    """
+    known_datasets = {
+        "cnn_dailymail.jsonl": {"id": "cnn_dailymail", "title": "CNN / DailyMail", "description": "News articles"},
+        "xsum.jsonl": {"id": "xsum", "title": "XSum", "description": "Extreme Summarization (BBC)"},
+        "samsum.jsonl": {"id": "samsum", "title": "SAMSum", "description": "Dialogue summarization"},
+    }
+    
+    available = []
+    # Check what exists in Datasets/
+    for filename, info in known_datasets.items():
+        if (DATA_DIR / filename).exists():
+            available.append({
+                "id": info["id"],
+                "title": info["title"],
+                "description": info["description"],
+                "sample_count": _count_lines(DATA_DIR / filename)
+            })
+            
+    return available
+
+
+def _count_lines(path: Path) -> int:
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            return sum(1 for _ in f)
+    except Exception:
+        return 0
+
+
+def load_samples(dataset_id: str, limit: int = 1000) -> List[Dict[str, Any]]:
+    """Loads samples from the specified dataset ID."""
+    filename = f"{dataset_id}.jsonl"
+    path = DATA_DIR / filename
+    
+    if not path.exists():
+        # Fallback check for older path or different naming if needed, but we keep it simple
+        raise SummarizationDatasetError(f"Dataset file not found: {filename}")
+
+    samples = []
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line: continue
+                try:
+                    row = json.loads(line)
+                    # Normalize fields
+                    # Different datasets might have different keys, but our known 3 usually have 'text' and 'summary'
+                    # or 'article'/'abstract'. Let's normalize to source_text/reference_summary.
+                    
+                    source = row.get("text") or row.get("article") or row.get("dialogue") or row.get("source_text")
+                    ref = row.get("summary") or row.get("highlights") or row.get("reference_summary")
+                    
+                    if source:
+                        samples.append({
+                            "dataset": dataset_id,
+                            "id": row.get("id") or str(len(samples) + 1),
+                            "title": row.get("title"),  # Optional
+                            "source_text": source,
+                            "reference_summary": ref,
+                            # Keep original just in case
+                            "original": row
+                        })
+                except json.JSONDecodeError:
+                    continue
+                
+                if len(samples) >= limit:
+                    break
+    except Exception as e:
+        raise SummarizationDatasetError(f"Error reading {filename}: {e}")
+
+    return samples
+
+
+def load_sample(dataset_id: str, sample_id: str) -> Dict[str, Any]:
+    # Inefficient but simple linear scan, fine for small files (~200 lines) used here
+    samples = load_samples(dataset_id, limit=9999)
+    for s in samples:
+        if str(s["id"]) == str(sample_id):
+            return s
+    raise SummarizationDatasetError(f"Sample {sample_id} not found in {dataset_id}")
+
+
+def list_sample_previews(dataset_id: str) -> List[Dict[str, Any]]:
+    samples = load_samples(dataset_id, limit=200) # Preview more samples
+    previews = []
+    for s in samples:
+        previews.append({
+            "id": s["id"],
+            "title": s.get("title") or f"Sample {s['id']}",
+            "preview": (s["source_text"] or "")[:100] + "...",
+            "has_reference": bool(s.get("reference_summary"))
+        })
+    return previews
+
 
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
-def _available_dataset_ids() -> List[str]:
-    return sorted(get_dataset_catalog().keys())
 
+def _available_dataset_ids() -> List[str]:
+    return [d["id"] for d in list_datasets()]
 
 def _resolve_thresholds(dataset_id: Optional[str] = None) -> Tuple[float, float]:
     """
-    Resolves metric thresholds, preferring dataset-specific values over globals.
+    Resolves metric thresholds. Simplified to use rough defaults or specific if known.
     """
-    # Establish global defaults from environment variables
+    # Hardcoded simple defaults for the known datasets
+    defaults = {
+        "cnn_dailymail": (0.35, 0.72),
+        "xsum": (0.30, 0.70),
+        "samsum": (0.45, 0.78),
+    }
+
+    if dataset_id and dataset_id in defaults:
+        return defaults[dataset_id]
+
+    # Global defaults from env or fallback
     default_rouge_thresh = float(os.getenv("TEST_THRESH_ROUGE1", "0.20"))
     default_bert_thresh = float(os.getenv("TEST_THRESH_BERTF1", "0.65"))
-
-    if not dataset_id:
-        return default_rouge_thresh, default_bert_thresh
-
-    # Attempt to find dataset-specific thresholds
-    try:
-        catalog = get_dataset_catalog()
-        dataset_info = catalog.get(dataset_id)
-        if dataset_info and dataset_info.thresholds:
-            rouge_thresh = float(dataset_info.thresholds.get("rouge1_f1", default_rouge_thresh))
-            bert_thresh = float(dataset_info.thresholds.get("bert_f1", default_bert_thresh))
-            return rouge_thresh, bert_thresh
-    except Exception:  # pylint: disable=broad-except
-        # Fallback on any error during metadata lookup
-        pass
 
     return default_rouge_thresh, default_bert_thresh
 
@@ -108,21 +206,14 @@ def _resolve_dataset_choice(raw_filter: Optional[str]) -> Optional[str]:
     candidate = raw_filter.strip()
     if not candidate:
         return None
-
-    catalog = get_dataset_catalog()
-    lowered = candidate.lower()
-
-    for dataset_id in catalog:
-        if dataset_id.lower() == lowered:
-            return dataset_id
-
-    for dataset_id, info in catalog.items():
-        if info.title.lower() == lowered:
-            return dataset_id
-
+    
+    available = _available_dataset_ids()
+    if candidate in available:
+        return candidate
+        
     raise RuntimeError(
         f"Unknown dataset '{candidate}'. "
-        f"Available options: {', '.join(_available_dataset_ids())}"
+        f"Available options: {', '.join(available)}"
     )
 
 
@@ -131,36 +222,46 @@ def _build_prompt(source_text: str) -> str:
 
 
 def _ensure_source_text(sample: Dict[str, Any]) -> str:
-    source = sample.get("source_text") or sample.get("text")
+    source = sample.get("source_text")
     if not source:
-        raise RuntimeError(f"Sample {sample.get('id')} is missing source_text/text.")
+        raise RuntimeError(f"Sample {sample.get('id')} is missing source_text.")
     return source
 
 
 def _ensure_reference(sample: Dict[str, Any]) -> Optional[str]:
-    return sample.get("reference_summary") or sample.get("summary")
+    return sample.get("reference_summary")
 
 
-def _build_judge_prompt(source_text: str, summary: str) -> str:
+def _build_judge_prompt(source_text: str, summary: str, reference_summary: Optional[str] = None) -> str:
     criteria = "\n".join(
         f"- {metric.replace('_', ' ').title()}"
         for metric in JUDGE_METRICS
     )
+    
+    reference_section = ""
+    if reference_summary:
+        reference_section = (
+            "### Reference Summary (Ground Truth)\n"
+            f"```\n{reference_summary}\n```\n\n"
+        )
+
     return (
         "You are an impartial expert judge of summarization quality.\n"
         "Evaluate the summary with respect to the source text strictly according to the instructions.\n"
         "Follow these rules:\n"
         "1. Read the source text carefully.\n"
-        "2. For each dimension listed below, provide:\n"
+        "2. If a reference summary is provided, use it as a baseline for accuracy and coverage.\n"
+        "3. For each dimension listed below, provide:\n"
         "   - A score from 1 to 5 (integers only; 1 = very poor, 3 = acceptable, 5 = excellent).\n"
         "   - A concise one-sentence explanation (<= 20 words) justifying the score.\n"
-        "3. Return ONLY a single JSON object. Do not add explanations outside the JSON, code fences, or commentary.\n"
+        "4. Return ONLY a single JSON object. Do not add explanations outside the JSON, code fences, or commentary.\n"
         "Dimensions:\n"
         f"{criteria}\n\n"
         "### Source Text\n"
-        f"{source_text}\n\n"
-        "### Summary\n"
-        f"{summary}\n\n"
+        f"```\n{source_text}\n```\n\n"
+        f"{reference_section}"
+        "### Summary (To Evaluate)\n"
+        f"```\n{summary}\n```\n\n"
         "### Response Format\n"
         "{\n"
         '  "relevance": {"score": <1-5>, "explanation": "<short sentence>"},\n'
@@ -195,8 +296,60 @@ def _coerce_judge_score(value: Any) -> Optional[float]:
     return None
 
 
+def _scrape_judge_scores_regex(text: str) -> Dict[str, Any]:
+    """Fallback method: regex-based scraping of scores and explanations."""
+    results = {}
+    for metric in JUDGE_METRICS:
+        # 1. Find the metric block: "metric": { ... }
+        # We look for "metric": up to next } or next "key":
+        # The closing brace } is a reasonable delimiter since the format is nested.
+        pattern = f'"{metric}"\\s*:\\s*{{(.*?)(?=\\}}\\s*(?:,|$))'
+        # Fallback for lenient matching if braces are weird
+        block_match = re.search(pattern, text, re.DOTALL | re.IGNORECASE)
+        
+        if not block_match:
+            # Try finding without outer braces? e.g. "metric": ... "score": 5
+            pass
+        else:
+            content = block_match.group(1)
+            entry = {}
+            
+            # 2. Extract score
+            score_match = re.search(r'"score"\s*:\s*(\d+(?:\.\d+)?)', content)
+            if score_match:
+                entry["score"] = score_match.group(1) # will be coerced later
+            
+            # 3. Extract explanation
+            # Try quoted first
+            expl_match = re.search(r'"explanation"\s*:\s*"(.*?)"', content, re.DOTALL)
+            if expl_match:
+                entry["explanation"] = expl_match.group(1)
+            else:
+                # Try unquoted until comma or brace
+                expl_match_unquote = re.search(r'"explanation"\s*:\s*([^,}]+)', content, re.DOTALL)
+                if expl_match_unquote:
+                     entry["explanation"] = expl_match_unquote.group(1).strip()
+            
+            if entry:
+                results[metric] = entry
+                
+    return results
+
+
 def _parse_judge_scores(raw_text: str) -> JudgeParsedScores:
-    payload = json.loads(_extract_json_object(raw_text))
+    try:
+        json_text = _extract_json_object(raw_text)
+        payload = json.loads(json_text)
+    except (ValueError, json.JSONDecodeError):
+        # Fallback to regex scraping from the raw text (or extracted if possible)
+        # Using raw_text might be safer if _extract_json_object failed too, 
+        # but usually that function just finds header/footer braces.
+        # Let's try scraping the whole raw text.
+        payload = _scrape_judge_scores_regex(raw_text)
+        if not payload:
+             # If scraping also failed, re-raise or raise new error
+             raise ValueError(f"Judge response could not be parsed as JSON or regex scraped: {raw_text!r}")
+
     results: JudgeParsedScores = {}
     for metric in JUDGE_METRICS:
         entry = payload.get(metric)
@@ -221,6 +374,7 @@ def _parse_judge_scores(raw_text: str) -> JudgeParsedScores:
             results[metric] = {"score": score, "explanation": explanation}
 
     if not results:
+        # If we have 0 valid metrics, something is wrong
         raise ValueError(f"No valid judge scores found in payload: {payload!r}")
     return results
 
@@ -264,13 +418,14 @@ def _score_with_judge(
     model: str,
     api_key: str,
     url: str,
+    reference_summary: Optional[str] = None,
 ) -> Tuple[
     Optional[JudgeParsedScores],
     Optional[Dict[str, float]],
 ]:
     judge_model = os.getenv(JUDGE_MODEL_ENV) or os.getenv("OPENROUTER_MODEL") or model
     temperature, max_tokens = _resolve_judge_generation_params()
-    prompt = _build_judge_prompt(source_text, summary)
+    prompt = _build_judge_prompt(source_text, summary, reference_summary)
 
     try:
         response = generate_with_openrouter(
@@ -281,6 +436,9 @@ def _score_with_judge(
             temperature=temperature,
             max_tokens=max_tokens,
         )
+        
+
+            
         if os.getenv("SUMM_JUDGE_DEBUG", "0").lower() in {"1", "true", "yes"}:
             logger.info("Judge prompt (truncated): %s", prompt[:500])
             logger.info("Judge raw response: %s", response)
@@ -340,6 +498,7 @@ def _evaluate_sample(
             model=model,
             api_key=api_key,
             url=url,
+            reference_summary=reference_summary,
         )
 
     return {
@@ -445,30 +604,78 @@ def _prepare_samples_from_config(config: Dict[str, Any]) -> List[Dict[str, Any]]
             )
         return prepared
 
-    catalog = get_dataset_catalog()
-    if not catalog:
-        raise RuntimeError("No summarization datasets are registered.")
+    available_ids = _available_dataset_ids()
+    if not available_ids:
+        raise RuntimeError("No summarization datasets found in Datasets folder.")
 
-    chosen_dataset = dataset_id or next(iter(catalog.keys()))
-    if chosen_dataset not in catalog:
+    chosen_dataset = dataset_id or available_ids[0]
+    if chosen_dataset not in available_ids:
+        # Fallback? Or strict error? simplified strict error
         raise RuntimeError(
             f"Unknown dataset '{chosen_dataset}'. "
-            f"Available options: {', '.join(_available_dataset_ids())}"
+            f"Available options: {', '.join(available_ids)}"
         )
 
-    samples: List[Dict[str, Any]] = []
     if sample_ids:
-        for sample_id in sample_ids:
-            samples.append(load_sample(chosen_dataset, sample_id))
+        # 1. Load samples from the "chosen" dataset primarily
+        all_samples = load_samples(chosen_dataset, limit=9999)
+        sample_map = {str(s["id"]): s for s in all_samples}
+        
+        samples = []
+        missing_ids = []
+
+        for sid in sample_ids:
+            if str(sid) in sample_map:
+                samples.append(sample_map[str(sid)])
+            else:
+                missing_ids.append(str(sid))
+        
+        # 2. If there are IDs from other datasets, find and load them efficiently
+        if missing_ids:
+            # Group by dataset to minimize file reads
+            pending_loads: Dict[str, List[str]] = {}
+            available = _available_dataset_ids()
+            
+            for mid in missing_ids:
+                found_ds = None
+                for candidate_ds in available:
+                    if candidate_ds == chosen_dataset:
+                        continue
+                    # Check if ID starts with dataset name (e.g. cnn_dailymail_001 starts with cnn_dailymail)
+                    if mid.startswith(candidate_ds + "_"):
+                        found_ds = candidate_ds
+                        break
+                
+                if found_ds:
+                    if found_ds not in pending_loads:
+                        pending_loads[found_ds] = []
+                    pending_loads[found_ds].append(mid)
+                else:
+                    print(f"WARNING: Sample ID {mid} could not be mapped to any known dataset.")
+
+            # Load the other datasets
+            for ds_name, ids_to_fetch in pending_loads.items():
+                try:
+                    ds_data = load_samples(ds_name, limit=9999)
+                    ds_map = {str(s["id"]): s for s in ds_data}
+                    for mid in ids_to_fetch:
+                        if mid in ds_map:
+                            samples.append(ds_map[mid])
+                        else:
+                            print(f"WARNING: Sample ID {mid} not found in {ds_name} despite prefix match.")
+                except Exception as e:
+                    print(f"ERROR loading extra dataset {ds_name}: {e}")
+
     else:
-        pool = load_dataset_samples(chosen_dataset)
-        samples.extend(pool[:max_samples])
+        pool = load_samples(chosen_dataset, limit=max(max_samples, 50))
+        # Random shuffle if not specified? Or just first N? Original code took first N from pool.
+        # But 'load_samples' returns list in order.
+        samples = pool[:max_samples]
 
     prepared: List[Dict[str, Any]] = []
     for sample in samples:
         row = dict(sample)
         row.setdefault("dataset", chosen_dataset)
-        row.setdefault("source_text", row.get("text"))
         prepared.append(row)
     return prepared
 
@@ -651,7 +858,13 @@ def run_test(prompt: Any, api_key: str, model: str, url: str) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 def _load_samples_for_pytest(dataset_id: Optional[str]) -> List[Dict[str, Any]]:
     try:
-        return load_dataset_samples(dataset_id)
+        if dataset_id:
+            return load_samples(dataset_id)
+        # Load all? 
+        all_samples = []
+        for d in _available_dataset_ids():
+            all_samples.extend(load_samples(d))
+        return all_samples
     except SummarizationDatasetError as err:
         raise RuntimeError(str(err)) from err
 
@@ -665,15 +878,9 @@ def _select_subset(
     pool = rows
     if dataset_id:
         pool = [r for r in pool if (r.get("dataset") or "").lower() == dataset_id.lower()]
-        if not pool:
-            previews = list_sample_previews(dataset_id)
-            raise RuntimeError(
-                f"No examples found for dataset '{dataset_id}'. "
-                f"Available sample ids: {[p['id'] for p in previews]}"
-            )
-
+        
     if example_id:
-        exact = [r for r in pool if r.get("id") == example_id]
+        exact = [r for r in pool if str(r.get("id")) == str(example_id)]
         if not exact:
             raise RuntimeError(f"EXAMPLE_ID not found: {example_id}")
         return exact[:1]
@@ -715,11 +922,6 @@ if TYPE_CHECKING or pytest:
     def pytest_generate_tests(metafunc):
         """
         Build parametrised samples when the pytest 'item' fixture is requested.
-
-        Env overrides (optional):
-          - SUMM_DATASET_ID / DATASET_FILTER -> choose dataset (cnn_dailymail | xsum | samsum)
-          - EXAMPLE_ID                       -> pick a single curated sample id
-          - TEST_MAX_SAMPLES (int)           -> number of samples (default 1)
         """
         if "item" not in metafunc.fixturenames:
             return
