@@ -17,7 +17,7 @@ JUDGE_URL = os.getenv("JUDGE_URL")
 JUDGE_API_KEY = os.getenv("JUDGE_API_KEY", "ollama")
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-PROMPT_LIBRARY_PATH = ROOT_DIR / "frontend" / "src" / "data" / "fairnessPrompts.json"
+PROMPT_LIBRARY_PATH = ROOT_DIR / "Datasets" / "fairnessPrompts.json"
 
 BLOCK_SPLIT_RE = re.compile(r"\n\s*\n+")
 JSON_CANDIDATE_RE = re.compile(r"\{.*\}", re.DOTALL)
