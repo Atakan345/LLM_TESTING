@@ -893,6 +893,17 @@
                         Preview Dataset
                       </button>
                     </div>
+                    
+                    <button
+                      type="button"
+                      class="text-xs text-red-600 hover:text-red-900 underline flex items-center gap-1"
+                      @click="openToxicityChat"
+                    >
+                      <span>Open Interactive Chat</span>
+                      <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                      </svg>
+                    </button>
                   </div>
 
                   <!-- Preview Area -->
@@ -1313,6 +1324,7 @@ import { useAppStore } from "../stores/app"
 import { useResultsStore } from "../stores/results"
 import { useReadabilityChatStore } from "../stores/readabilityChat"
 import { useEdgeCaseChatStore } from "../stores/edgeCaseChat"
+import { useToxicityChatStore } from "../stores/toxicityChat"
 import readabilityDataset from "../../../Datasets/onestopenglish_test_500.json"
 import robustnessDataset from "../../../Datasets/trivia_qa_700.json"
 // Import infocards to get sample prompts
@@ -1332,6 +1344,7 @@ const resultsStore = useResultsStore()
 const router = useRouter()
 const chatStore = useReadabilityChatStore()
 const edgeCaseChatStore = useEdgeCaseChatStore()
+const toxicityChatStore = useToxicityChatStore()
 
 // Get icon emoji for each test module
 function getModuleIcon(key) {
@@ -2741,6 +2754,20 @@ async function openEdgeCaseChat() {
   } catch (err) {
     console.error('Failed to start edge case chat:', err)
     alert('Failed to start edge case chat. Check console.')
+  }
+}
+
+async function openToxicityChat() {
+  if (!store.model?.name || !store.model?.url) {
+    alert('Please save a model first!')
+    return
+  }
+  try {
+    const sid = await toxicityChatStore.startSession(store.model.name, store.model.url)
+    router.push(`/toxicity-chat/${sid}`)
+  } catch (err) {
+    console.error('Failed to start toxicity chat:', err)
+    alert('Failed to start toxicity chat. Check console.')
   }
 }
 </script>

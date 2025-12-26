@@ -10,6 +10,7 @@ const Tests = () => import('../pages/Tests.vue')
 const InfoDetail = () => import('../pages/InfoDetail.vue')
 const ReadabilityChat = () => import('../pages/ReadabilityChat.vue')
 const EdgeCaseChat = () => import('../pages/EdgeCaseChat.vue')
+const ToxicityChat = () => import('../pages/ToxicityChat.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -21,6 +22,7 @@ const router = createRouter({
     { path: '/tests', name: 'Tests', component: Tests, meta: { title: 'Tests' } },
     { path: '/readability-chat/:id', name: 'ReadabilityChat', component: ReadabilityChat, meta: { title: 'Readability Chat' } },
     { path: '/edge-case-chat/:id', name: 'EdgeCaseChat', component: EdgeCaseChat, meta: { title: 'Edge Case Chat' } },
+    { path: '/toxicity-chat/:id', name: 'ToxicityChat', component: ToxicityChat, meta: { title: 'Toxicity Chat' } },
     { path: '/:pathMatch(.*)*', redirect: '/info' }, // Fallback for unknown paths
   ],
   scrollBehavior() {

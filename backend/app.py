@@ -32,12 +32,14 @@ logging.basicConfig(level=logging.INFO)
 
 from backend.routes.toxicity import toxicity_bp
 from backend.routes.edge_case_chat import edge_case_bp
+from backend.routes.toxicity_chat import toxicity_chat_bp
 
 app = Flask(__name__)
 # Preserve key insertion order in JSON responses (Flask defaults to sorting)
 app.config["JSON_SORT_KEYS"] = False
 CORS(app)
 app.register_blueprint(toxicity_bp, url_prefix='/toxicity')
+app.register_blueprint(toxicity_chat_bp, url_prefix='/toxicity-chat')
 app.register_blueprint(edge_case_bp, url_prefix='/edge-case-chat')
 app.logger.setLevel(logging.INFO)
 
