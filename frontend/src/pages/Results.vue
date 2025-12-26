@@ -151,16 +151,57 @@
       <!-- ============ RADAR CHART & CATEGORIES ============ -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
         
-        <!-- Radar Chart -->
-        <GlassmorphismCard title="Test Scores Overview" icon="🎯" :hoverable="false">
+        <!-- Current Radar Chart -->
+        <GlassmorphismCard title="Current Test Results" icon="🎯" :hoverable="false">
           <RadarChart 
             v-if="radarChartData.labels.length > 0"
             :labels="radarChartData.labels" 
             :values="radarChartData.values"
             :height="280"
+            datasetLabel="Current"
           />
           <div v-else class="h-[280px] flex items-center justify-center text-gray-400">
             Run tests to see the radar chart
+          </div>
+        </GlassmorphismCard>
+
+        <!-- Comparison Radar Chart -->
+        <GlassmorphismCard title="Compare with Previous Run" icon="📊" :hoverable="false">
+          <!-- Dropdown Selector -->
+          <div class="mb-4">
+            <select 
+              :value="selectedComparisonRunId || ''"
+              @change="selectComparisonRun($event.target.value)"
+              class="w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-transparent transition-all duration-200 cursor-pointer hover:border-violet-300"
+            >
+              <option value="">Select a run to compare...</option>
+              <option 
+                v-for="option in comparisonRunOptions" 
+                :key="option.id" 
+                :value="option.id"
+              >
+                {{ option.label }} ({{ option.testsCount }} tests)
+              </option>
+            </select>
+          </div>
+          
+          <!-- Comparison Chart or Placeholder -->
+          <RadarChart 
+            v-if="comparisonChartData.labels.length > 0"
+            :labels="comparisonChartData.labels" 
+            :values="comparisonChartData.values"
+            :height="240"
+            datasetLabel="Comparison"
+            backgroundColor="rgba(139, 92, 246, 0.2)"
+            borderColor="rgba(139, 92, 246, 0.8)"
+            pointBackgroundColor="rgba(139, 92, 246, 1)"
+          />
+          <div v-else class="h-[240px] flex items-center justify-center text-gray-400 text-center px-4">
+            <div>
+              <span class="text-2xl mb-2 block">📈</span>
+              <span v-if="comparisonRunOptions.length === 0">No historical runs available yet</span>
+              <span v-else>Select a previous run to compare</span>
+            </div>
           </div>
         </GlassmorphismCard>
 
@@ -1519,6 +1560,41 @@ watch(
   },
   { immediate: true }
 )
+
+// ===================== COMPARISON CHART STATE =====================
+const selectedComparisonRunId = ref(null)
+
+// Get the selected comparison run from history
+const comparisonRun = computed(() => {
+  if (!selectedComparisonRunId.value) return null
+  return historyRuns.value.find(run => run.id === selectedComparisonRunId.value) || null
+})
+
+// Dropdown options for comparison selector
+const comparisonRunOptions = computed(() => {
+  return historyRuns.value.map(run => ({
+    id: run.id,
+    label: `${run.model || 'Unknown'} - ${formatTimestamp(run.createdAt)}`,
+    testsCount: run.tests?.length || run.view?.details?.length || 0
+  }))
+})
+
+// Compute radar chart data for comparison run
+const comparisonChartData = computed(() => {
+  if (!comparisonRun.value) return { labels: [], values: [] }
+  const details = comparisonRun.value.view?.details || []
+  const executed = details.filter(t => t.score !== undefined)
+  
+  return {
+    labels: executed.map(t => t.name),
+    values: executed.map(t => t.score)
+  }
+})
+
+// Handler for comparison run selection
+function selectComparisonRun(runId) {
+  selectedComparisonRunId.value = runId || null
+}
 
 const isNoiseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'noise')
 const isEdgeCaseSelected = computed(() => (selectedTest.value?.name || '').toLowerCase() === 'edge_case')
