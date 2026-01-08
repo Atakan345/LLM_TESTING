@@ -229,7 +229,7 @@
                     border: '1px solid ' + (test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) + '40' : '#e5e7eb')
                   }"
                 >
-                  {{ test.name }}: {{ test.score !== undefined ? test.score.toFixed(0) + '%' : 'N/A' }}
+                  {{ formatTestName(test.name) }}: {{ test.score !== undefined ? test.score.toFixed(0) + '%' : 'N/A' }}
                 </span>
               </div>
             </div>
@@ -255,7 +255,7 @@
                     border: '1px solid ' + (test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) + '40' : '#e5e7eb')
                   }"
                 >
-                  {{ test.name }}: {{ test.score !== undefined ? test.score.toFixed(0) + '%' : 'N/A' }}
+                  {{ formatTestName(test.name) }}: {{ test.score !== undefined ? test.score.toFixed(0) + '%' : 'N/A' }}
                 </span>
               </div>
             </div>
@@ -281,7 +281,7 @@
                     border: '1px solid ' + (test.score !== undefined ? getTestSpecificScoreColor(test.name, test.score) + '40' : '#e5e7eb')
                   }"
                 >
-                  {{ test.name }}: {{ test.score !== undefined ? test.score.toFixed(0) + '%' : 'N/A' }}
+                  {{ formatTestName(test.name) }}: {{ test.score !== undefined ? test.score.toFixed(0) + '%' : 'N/A' }}
                 </span>
               </div>
             </div>
@@ -406,7 +406,7 @@
               ? 'bg-gradient-to-r from-blue-100 to-indigo-100 text-blue-800 border border-blue-200' 
               : 'bg-gray-100 text-gray-500 border border-gray-200'"
           >
-            {{ test.score !== undefined ? '✓' : '○' }} {{ test.name }}
+            {{ test.score !== undefined ? '✓' : '○' }} {{ formatTestName(test.name) }}
           </span>
         </div>
       </GlassmorphismCard>
@@ -427,7 +427,7 @@
             class="cursor-pointer p-3 mb-3 border rounded-lg hover:bg-blue-50 hover:border-blue-300 hover:shadow-md transition-all duration-200 relative"
             :class="{ 'border-blue-500 bg-blue-100': selectedTest?.name === item.name }"
           >
-            <h3 class="font-semibold text-gray-900 text-lg pr-16">{{ item.name }}</h3>
+            <h3 class="font-semibold text-gray-900 text-lg pr-16">{{ formatTestName(item.name) }}</h3>
             
             <!-- Score badge always visible -->
             <div
@@ -444,7 +444,7 @@
         <div class="flex-1 bg-white border border-gray-200 rounded-lg shadow-sm p-6 overflow-y-auto max-h-[70vh]">
           <div v-if="selectedTest">
             <div class="flex items-center gap-2 mb-8">
-              <h3 class="text-xl font-bold text-gray-900">{{ selectedTest.name }}</h3>
+              <h3 class="text-xl font-bold text-gray-900">{{ formatTestName(selectedTest.name) }}</h3>
               <!-- Enhanced info icon with improved tooltip -->
               <div class="relative group">
                 <!-- Blue circular info icon -->
@@ -2102,6 +2102,13 @@ function collectEdgeCaseRows(details) {
   }
 
   return rows
+}
+
+function formatTestName(name) {
+  if (!name) return ''
+  const lower = name.toLowerCase()
+  if (lower === 'edge_case') return 'Hallucination'
+  return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
 function formatPercent(value) {
